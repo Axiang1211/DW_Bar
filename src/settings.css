@@ -383,3 +383,14 @@ details summary { cursor: pointer; width: max-content; }
 #updateStatus { color: var(--fg-2); font-size: 12px; }
 
 .legend .battery.big { width: 92px; align-self: center; }
+
+/* iPhone pairing */
+.phone-pair { display: flex; gap: 22px; align-items: flex-start; padding: 18px; }
+.phone-pair .qr { flex: none; width: 188px; height: 188px; padding: 10px; border-radius: 14px; background: #fff; box-sizing: border-box; }
+.phone-pair .qr svg { display: block; width: 100%; height: 100%; }
+.phone-steps { min-width: 0; color: var(--fg-2); }
+.phone-steps ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.7; }
+.phone-steps .warn-note { margin: 6px 0 12px; }
+.phone-status { margin: 0; color: var(--fg); font-weight: 600; }
+.phone-status.err { color: #ef5b5b; }
+@media (max-width: 700px) { .phone-pair { flex-direction: column; } }

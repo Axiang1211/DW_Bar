@@ -1,4 +1,4 @@
-import { $, invoke, listen, ringSVG, left, shortWin, longWin, level, tooltip, applyTheme, applyIconStyle, t, setLang, localizePage, gauge, logoOnly, batterySVG } from "./common.js";
+import { $, invoke, listen, ringSVG, left, shortWin, longWin, level, tooltip, applyTheme, applyIconStyle, t, setLang, localizePage, gauge, logoOnly, batterySVG, computerRingSVG, computerOnly } from "./common.js";
 import { applyMaterial } from "./material.js";
 
 const cap = $("#cap");
@@ -62,6 +62,7 @@ function render(state) {
     b.addEventListener("click", () => invoke("show_settings", { page: "agents" }));
     cap.append(b);
   } else {
+    if (state.battery && state.config.show_battery && !collapsed) cap.append(batteryItem(state.battery, state.platform, vertical));
     shown.forEach((q, i) => {
       const el = item(q.agent, q, collapsed ? `${tooltip(q)}\n${t("（點一下展開全部）")}` : tooltip(q));
       if (!q.ok) el.classList.add("off");
@@ -138,6 +139,36 @@ function item(agent, reading, title) {
   return b;
 }
 let batteryStyle = false;
+
+/** This computer's battery, first in the capsule (laptops; can be turned off in settings). */
+function batteryItem(battery, os, vertical) {
+  const b = document.createElement("button");
+  b.className = "item pc";
+  const label = t("電腦電量 {n}%", { n: battery.percent }) + (battery.charging ? ` · ${t("充電中")}` : "");
+  b.setAttribute("aria-label", label);
+  b.title = label;
+  const ring = document.createElement("span");
+  if (batteryStyle) {
+    ring.className = "ring mini";
+    ring.innerHTML = computerOnly(os, battery.charging);
+    b.append(ring);
+    const bat = document.createElement("span");
+    bat.className = "battery";
+    const reading = { ok: true, windows: [{ period: "five_hour", used_percent: 100 - battery.percent }] };
+    bat.innerHTML = batterySVG(reading, { number: !!last?.config.show_percent });
+    b.append(bat);
+  } else {
+    ring.className = "ring";
+    ring.innerHTML = computerRingSVG(battery, os);
+    b.append(ring);
+    if (last?.config.show_percent && !vertical) {
+      const p = text(`pct lv-${level(battery.percent)}`, "");
+      p.innerHTML = `${battery.percent}<small>%</small>`;
+      b.append(p);
+    }
+  }
+  return b;
+}
 
 /** Tell Rust how big the capsule wants to be (logical px); it sizes and places the window. */
 function reportSize() {

@@ -16,6 +16,8 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 # Online reading rules are signed with the updater's minisign key.
 minisign-verify = "0.2"
 base64 = "0.22"
+# iPhone widget sync: the usage is encrypted on this computer (AES-256-GCM) before upload.
+aes-gcm = "0.10"
 
 # windows-sys is plain declarations, so it builds on any OS; the code that calls it
 # is compiled only on Windows (or with `lint-win` for a Linux type-check).
@@ -24,6 +26,7 @@ windows-sys = { version = "0.61", features = [
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
   "Win32_System_LibraryLoader",
+  "Win32_System_Power",
   "Win32_System_Registry",
   "Win32_Storage_Packaging_Appx",
   "Win32_System_Threading",

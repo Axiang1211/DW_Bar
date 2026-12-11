@@ -3,6 +3,7 @@ import {
   t, tb, setLang, localizePage, locale, windowLevel, batterySVG,
 } from "./common.js";
 import { LANGS } from "./i18n.js";
+import qrcode from "qrcode-generator";
 import { KINDS, GRADIENTS, METALS, applyMaterial, osBlurs, prefersDark } from "./material.js";
 
 let state = null;
@@ -113,6 +114,25 @@ function bindControls() {
   $("#clearAccounts").addEventListener("click", () => {
     invoke("clear_accounts");
     toast(t("已清除登入資料"));
+  });
+  $("#phoneToggle").addEventListener("change", async (e) => {
+    const on = e.target.checked;
+    try {
+      state = await invoke(on ? "phone_pair" : "phone_unpair");
+      renderAll();
+    } catch (err) {
+      toast(tb(String(err)));
+    }
+  });
+  $("#phoneNew").addEventListener("click", async () => {
+    if (!confirm(t("重新產生後，已配對的 iPhone 要重新掃描。要繼續嗎？"))) return;
+    try {
+      state = await invoke("phone_pair");
+      renderAll();
+      toast(t("已產生新的配對"));
+    } catch (err) {
+      toast(tb(String(err)));
+    }
   });
   $("#reloadLog").addEventListener("click", loadLog);
   $("#copyDiag").addEventListener("click", copyDiag);
@@ -478,6 +498,32 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+let shownLink = null;
+function renderPhone() {
+  const on = !!config.phone?.enabled;
+  $("#phoneToggle").checked = on;
+  $("#phonePair").hidden = !on || !state.phone_link;
+  if (state.phone_link && state.phone_link !== shownLink) {
+    shownLink = state.phone_link;
+    const qr = qrcode(0, "M");
+    qr.addData(state.phone_link);
+    qr.make();
+    $("#phoneQR").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  }
+  const st = $("#phoneStatus");
+  const p = state.phone || {};
+  st.classList.toggle("err", !!p.error);
+  if (p.error) st.textContent = tb(p.error);
+  else if (p.uploaded) {
+    const time = new Date(p.uploaded * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false });
+    st.textContent = t("已同步 · {time}", { time });
+  } else st.textContent = t("等待第一次同步…");
+  const b = state.battery;
+  $("#batteryLine").textContent = b
+    ? `${b.percent}%` + (b.charging ? ` · ${t("充電中")}` : "")
+    : t("這台電腦沒有電池，iPhone 上不會顯示電量。");
+}
+
 function renderIconPreview() {
   const box = $("#iconPrev");
   if (box.dataset.built === "1") return;
@@ -517,6 +563,7 @@ function renderAll() {
   renderUsage();
   renderAgents();
   renderIconPreview();
+  renderPhone();
   renderDiag();
 }
 

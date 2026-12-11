@@ -8,5 +8,10 @@
     "binding": "ASSETS",
     // The Worker answers these before static files (and before _redirects).
     "run_worker_first": ["/download", "/download/*", "/api/*"]
-  }
+  },
+  // iPhone widget relay: one SQLite-backed Durable Object per pairing (works on the free plan).
+  "durable_objects": {
+    "bindings": [{ "name": "SYNC", "class_name": "SyncBox" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncBox"] }]
 }

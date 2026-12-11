@@ -7,10 +7,12 @@
 //! * [`log`]     – tiny rotating diagnostics log
 
 pub mod apps;
+pub mod battery;
 pub mod config;
 pub mod layout;
 pub mod locate;
 pub mod log;
+pub mod phone;
 pub mod quota;
 pub mod startup;
 pub mod style;

@@ -15,6 +15,8 @@
       <a href="#position" data-page="position">位置</a>
       <a href="#look" data-page="look">外觀</a>
       <a href="#agents" data-page="agents">AI 帳號</a>
+      <!-- iPhone sync: hidden until the iPhone app is released. -->
+      <a href="#phone" data-page="phone" hidden>iPhone</a>
       <a href="#general" data-page="general">一般</a>
       <a href="#diag" data-page="diag">診斷</a>
     </nav>
@@ -144,6 +146,10 @@
             <div class="lbl"><b>顯示百分比</b><span>在圖示旁顯示 5 小時額度剩餘 %。關閉時只顯示圖示，滑鼠停留可看詳細。</span></div>
             <label class="switch"><input type="checkbox" data-key="show_percent" /><i></i></label>
           </div>
+          <div class="row">
+            <div class="lbl"><b>顯示電腦電量</b><span>在膠囊最前面顯示這台筆電的電量（桌上型電腦沒有電池就不會顯示）。</span></div>
+            <label class="switch"><input type="checkbox" data-key="show_battery" /><i></i></label>
+          </div>
         </div>
         <div class="iconprev" id="iconPrev"></div>
         <div class="legend" id="legendBattery" hidden>
@@ -173,6 +179,36 @@
           <div class="row">
             <div class="lbl"><b>清除登入資料</b><span>登出 DW Bar 裡的所有帳號，並刪除這台電腦上 DW Bar 保存的登入狀態。</span></div>
             <button class="btn" id="clearAccounts">清除</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- iPhone -->
+      <section id="page-phone" class="page">
+        <header><h1>iPhone</h1></header>
+        <p class="hint">在 iPhone 主畫面放 DW Bar 小組件，隨時看各 AI 的用量和這台電腦的電量。</p>
+        <div class="group">
+          <div class="row">
+            <div class="lbl"><b>同步到 iPhone</b><span>用量會先在這台電腦加密，再經 DW Bar 網站轉給你的 iPhone，伺服器看不到內容。</span></div>
+            <label class="switch"><input type="checkbox" id="phoneToggle" /><i></i></label>
+          </div>
+        </div>
+        <div class="group phone-pair" id="phonePair" hidden>
+          <div class="qr" id="phoneQR" role="img" aria-label="配對 QR Code"></div>
+          <div class="phone-steps">
+            <ol>
+              <li>在 iPhone 安裝 DW Bar App。</li>
+              <li>用 iPhone 的相機掃描左邊的 QR Code，點跳出的連結就會打開 App 完成配對。</li>
+              <li>長按主畫面空白處 → 左上角「編輯」→「加入小工具」→ 選 DW Bar。</li>
+            </ol>
+            <p class="phone-status" id="phoneStatus"></p>
+            <p class="warn-note">這個 QR Code 就是解開用量的鑰匙，不要把截圖傳給別人。</p>
+            <button class="btn small" id="phoneNew">重新產生配對</button>
+          </div>
+        </div>
+        <div class="group">
+          <div class="row">
+            <div class="lbl"><b>這台電腦的電量</b><span id="batteryLine"></span></div>
           </div>
         </div>
       </section>

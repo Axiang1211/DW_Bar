@@ -151,3 +151,9 @@ body.vertical { align-items: flex-start; justify-content: center; }
 .vertical .ring.mini { width: 34vw; height: auto; }
 .vertical .item .battery { width: 70vw; height: auto; }
 .vertical[data-gauge="battery"] .item, [data-gauge="battery"] .vertical .item { flex-direction: column; gap: 3px; }
+
+/* This computer's battery comes first, set off from the AIs by a hairline. */
+.item.pc { position: relative; margin-right: 5px; }
+.item.pc::after { content: ""; position: absolute; right: -4px; top: 24%; bottom: 24%; width: 1px; background: var(--track); }
+.vertical .item.pc { margin: 0 0 5px; }
+.vertical .item.pc::after { left: 24%; right: 24%; top: auto; bottom: -3px; width: auto; height: 1px; }

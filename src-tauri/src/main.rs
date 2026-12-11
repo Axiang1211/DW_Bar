@@ -3,6 +3,7 @@
 
 mod accounts;
 mod i18n;
+mod phone;
 mod updates;
 mod platform;
 mod state;
@@ -213,19 +214,47 @@ fn start_quota_thread(app: &AppHandle) {
             };
             broadcast(&app);
             let readings = accounts::read_all(&app);
+            let battery = dwbar_core::battery::read();
             {
                 let state = app.state::<AppState>();
                 let mut s = state.inner.lock().unwrap();
                 s.quotas = readings;
+                s.battery = battery;
                 s.refreshing = false;
             }
             broadcast(&app);
+            phone::after_refresh(&app);
             let wait = Duration::from_secs(config.refresh_minutes as u64 * 60);
             match rx.recv_timeout(wait) {
                 Ok(()) | Err(mpsc::RecvTimeoutError::Timeout) => {
                     while rx.try_recv().is_ok() {} // collapse repeated clicks
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        })
+        .ok();
+}
+
+/// The capsule's battery item: check once a minute, redraw only when it changed.
+fn start_battery_thread(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::Builder::new()
+        .name("dwbar-battery".into())
+        .spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(60));
+            let now = dwbar_core::battery::read();
+            let changed = {
+                let state = app.state::<AppState>();
+                let mut s = state.inner.lock().unwrap();
+                if s.quitting {
+                    break;
+                }
+                let changed = s.battery != now;
+                s.battery = now;
+                changed
+            };
+            if changed {
+                broadcast(&app);
             }
         })
         .ok();
@@ -398,6 +427,8 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
         for agent in dwbar_core::config::AGENTS {
             config.agent_mut(agent).connected = s.config.agent(agent).connected;
         }
+        // Phone pairing is owned by phone_pair / phone_unpair.
+        config.phone = s.config.phone.clone();
         let changed = dwbar_core::config::AGENTS.iter().any(|a| s.config.agent(a) != config.agent(a))
             || s.config.refresh_minutes != config.refresh_minutes;
         if s.config.style != config.style {
@@ -430,6 +461,41 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
 #[tauri::command]
 async fn refresh_quotas(app: AppHandle) {
     request_refresh(&app);
+}
+
+/// Start iPhone sync with a fresh pairing (the old box, if any, is deleted).
+#[tauri::command]
+async fn phone_pair(app: AppHandle) -> Result<Snapshot, String> {
+    let old = set_phone(&app, dwbar_core::phone::new_pairing())?;
+    phone::forget(&old).await;
+    phone::reset();
+    phone::after_refresh(&app);
+    log::write("phone", "paired");
+    Ok(app.state::<AppState>().inner.lock().unwrap().snapshot())
+}
+
+/// Stop iPhone sync and delete the box on the relay.
+#[tauri::command]
+async fn phone_unpair(app: AppHandle) -> Result<Snapshot, String> {
+    let old = set_phone(&app, Default::default())?;
+    phone::forget(&old).await;
+    app.state::<AppState>().inner.lock().unwrap().phone = Default::default();
+    broadcast(&app);
+    log::write("phone", "unpaired");
+    Ok(app.state::<AppState>().inner.lock().unwrap().snapshot())
+}
+
+/// Replace the pairing, save, and return the previous one.
+fn set_phone(app: &AppHandle, new: dwbar_core::config::PhoneConfig) -> Result<dwbar_core::config::PhoneConfig, String> {
+    let (old, to_save) = {
+        let state = app.state::<AppState>();
+        let mut s = state.inner.lock().unwrap();
+        let old = std::mem::replace(&mut s.config.phone, new);
+        (old, s.config.clone())
+    };
+    to_save.save().map_err(|e| format!("無法儲存設定：{e}"))?;
+    broadcast(app);
+    Ok(old)
 }
 
 #[tauri::command]
@@ -655,6 +721,8 @@ fn main() {
             install_update,
             save_config,
             refresh_quotas,
+            phone_pair,
+            phone_unpair,
             capsule_resize,
             show_settings,
             read_log,
@@ -685,6 +753,7 @@ fn main() {
             apply_style(handle.state::<AppState>().inner.lock().unwrap().config.style.clone());
             dwbar_core::quota::rules::load_cached(env!("CARGO_PKG_VERSION"));
             start_quota_thread(&handle);
+            start_battery_thread(&handle);
             updates::start(&handle);
             let autostart = handle.state::<AppState>().inner.lock().unwrap().config.autostart;
             sync_autostart(&handle, autostart);

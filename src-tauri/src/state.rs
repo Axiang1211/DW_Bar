@@ -38,6 +38,10 @@ pub struct Inner {
     /// Language the pages resolved ("zh-TW" / "zh-CN" / "en"), for native text.
     pub ui_lang: String,
     pub update: crate::updates::Status,
+    /// This computer's battery (laptops), read with each refresh.
+    pub battery: Option<dwbar_core::battery::Battery>,
+    /// iPhone widget sync.
+    pub phone: crate::phone::Status,
 }
 
 pub struct AppState {
@@ -53,6 +57,8 @@ impl AppState {
             inner: Mutex::new(Inner {
                 ui_lang,
                 update: Default::default(),
+                battery: None,
+                phone: Default::default(),
                 config,
                 quotas: Vec::new(),
                 refreshing: false,
@@ -90,6 +96,11 @@ pub struct Snapshot {
     pub update: crate::updates::Status,
     /// Online reading rules in use (version), if any.
     pub rules_version: Option<u32>,
+    pub battery: Option<dwbar_core::battery::Battery>,
+    pub phone: crate::phone::Status,
+    /// `dwbar://pair?…` for the QR code, while phone sync is on.
+    pub phone_link: Option<String>,
+    pub device_name: String,
 }
 
 impl Inner {
@@ -109,6 +120,11 @@ impl Inner {
             updater: crate::updates::supported(),
             update: self.update.clone(),
             rules_version: dwbar_core::quota::rules::version(),
+            battery: self.battery,
+            phone: self.phone.clone(),
+            phone_link: (self.config.phone.enabled && !self.config.phone.id.is_empty())
+                .then(|| dwbar_core::phone::pair_link(&self.config.phone, &dwbar_core::phone::device_name())),
+            device_name: dwbar_core::phone::device_name(),
         }
     }
 }

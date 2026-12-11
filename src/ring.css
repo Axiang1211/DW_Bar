@@ -57,3 +57,9 @@
 .bat-wtrk { fill: var(--track); }
 .bat-wk { fill: var(--weekly); }
 .off .bat-body { stroke-dasharray: 2.5 2.5; }
+
+/* This computer's battery */
+.pc-glyph { fill: none; stroke: var(--fg, #f2f0f7); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.pc-charge circle { fill: var(--ok, #3ccf6e); stroke: var(--logo-bg, #18161f); stroke-width: 3; }
+.pc-charge path { fill: #fff; }
+.ring .mini-bg { fill: var(--logo-bg, #18161f); }

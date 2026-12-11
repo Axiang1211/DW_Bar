@@ -159,6 +159,35 @@ export function batterySVG(reading, { number = true } = {}) {
     ${weekly}</svg>`;
 }
 
+/** A computer glyph (laptop on macOS, monitor elsewhere) in a 100×100 box. */
+function computerGlyph(os) {
+  return os === "macos"
+    ? `<g class="pc-glyph"><rect x="33" y="37" width="34" height="22" rx="3"/><path d="M27 64h46"/></g>`
+    : `<g class="pc-glyph"><rect x="31" y="35" width="38" height="25" rx="3"/><path d="M44 66h12M50 60v6"/></g>`;
+}
+
+/** This computer's battery as a ring: one full circle in the level colour, a computer inside. */
+export function computerRingSVG(battery, os) {
+  const v = Math.max(0, Math.min(100, battery.percent));
+  const bolt = battery.charging ? chargingBadge() : "";
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="trk trk-5" cx="50" cy="50" r="43.5"/>
+    <circle class="arc arc-5 lap lv-${level(v)}" cx="50" cy="50" r="43.5" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${100 - v}"/>
+    <circle class="mini-bg" cx="50" cy="50" r="28"/>
+    ${computerGlyph(os)}${bolt}</svg>`;
+}
+
+/** A small lightning badge at the lower right (plugged in). */
+function chargingBadge() {
+  return `<g class="pc-charge"><circle cx="76" cy="76" r="15"/><path d="M78 64 L69 78 H76 L73 89 L83 74 H76 Z"/></g>`;
+}
+
+/** Just the computer glyph on a disc, for the battery style. */
+export function computerOnly(os, charging = false) {
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="mini-bg" cx="50" cy="50" r="50"/>
+    <g transform="translate(50 50) scale(1.35) translate(-50 -50)">${computerGlyph(os)}</g>${charging ? chargingBadge() : ""}</svg>`;
+}
+
 export function ringSVG(agent, reading) {
   return ringOnly(agent, reading) + logoHTML(agent);
 }
