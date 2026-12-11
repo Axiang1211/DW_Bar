@@ -1,6 +1,6 @@
 import {
   $, $$, invoke, listen, ringSVG, left, win, level, applyTheme, applyIconStyle, resetText, untilText, AGENTS,
-  t, tb, setLang, localizePage, locale, windowLevel,
+  t, tb, setLang, localizePage, locale, windowLevel, batterySVG,
 } from "./common.js";
 import { LANGS } from "./i18n.js";
 import { KINDS, GRADIENTS, METALS, applyMaterial, osBlurs, prefersDark } from "./material.js";
@@ -506,6 +506,10 @@ function renderAll() {
   });
   applyTheme(config.theme);
   applyIconStyle(config.icon_style);
+  const bat = config.gauge_style === "battery";
+  $("#legendBattery").hidden = !bat;
+  $("#legendRings").hidden = bat;
+  if (bat) $("#legendBat").innerHTML = batterySVG({ ok: true, windows: [{ period: "five_hour", used_percent: 36 }, { period: "week", used_percent: 45 }] });
   $("#ver").textContent = "v" + state.version;
   $("#autostartNote").hidden = !state.autostart_blocked;
   renderUpdate();

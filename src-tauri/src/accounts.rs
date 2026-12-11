@@ -90,10 +90,10 @@ fn eval_json(win: &WebviewWindow, js: &str, timeout: Duration) -> Option<Value> 
 /// Read usage through the linked account. Opens and closes a hidden window.
 pub fn read_web(app: &AppHandle, service: Service) -> Outcome {
     let _guard = busy(&service).lock().unwrap_or_else(|e| e.into_inner());
-    let label = format!("probe-{}", service.agent);
-    if let Some(old) = app.get_webview_window(&label) {
-        let _ = old.destroy();
-    }
+    // A fresh label each time: closing the previous reader finishes asynchronously, so
+    // reusing its label right away fails with "a webview with label … already exists".
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let label = format!("probe-{}-{}", service.agent, SEQ.fetch_add(1, Ordering::Relaxed));
     let (loaded_tx, loaded_rx) = mpsc::channel::<()>();
     let built = WebviewWindowBuilder::new(
         app,

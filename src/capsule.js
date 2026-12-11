@@ -1,4 +1,4 @@
-import { $, invoke, listen, ringSVG, left, shortWin, longWin, level, tooltip, applyTheme, applyIconStyle, t, setLang, localizePage, gauge } from "./common.js";
+import { $, invoke, listen, ringSVG, left, shortWin, longWin, level, tooltip, applyTheme, applyIconStyle, t, setLang, localizePage, gauge, logoOnly, batterySVG } from "./common.js";
 import { applyMaterial } from "./material.js";
 
 const cap = $("#cap");
@@ -28,6 +28,8 @@ function mostUrgent(list) {
 let lastLang = null;
 function render(state) {
   last = state;
+  batteryStyle = state.config.gauge_style === "battery";
+  document.documentElement.dataset.gauge = batteryStyle ? "battery" : "ring";
   const resolved = setLang(state.config.language);
   localizePage();
   // The tray menu and native window titles follow the language the pages resolved.
@@ -67,7 +69,7 @@ function render(state) {
       if (q.ok && !q.windows.length && q.balance) {
         // Balance-only AIs (DeepSeek API) have no rings to fill; show the balance itself.
         if (!vertical) el.append(text("pct", q.balance));
-      } else if (state.config.show_percent && q.ok && !vertical) {
+      } else if (state.config.show_percent && q.ok && !vertical && !batteryStyle) {
         const g = gauge(q);
         const r = g.main;
         if (r != null) {
@@ -122,11 +124,20 @@ function item(agent, reading, title) {
   b.setAttribute("aria-label", title.split("\n").join("，"));
   if (agent !== "dw") hoverOn(b, agent);
   const ring = document.createElement("span");
-  ring.className = "ring";
-  ring.innerHTML = ringSVG(agent, reading);
+  // Battery style: the AI's logo, then a battery (except for the DW Bar placeholder).
+  const battery = batteryStyle && agent !== "dw" && reading && (reading.windows?.length || !reading.ok);
+  ring.className = battery ? "ring mini" : "ring";
+  ring.innerHTML = battery ? logoOnly(agent) : ringSVG(agent, reading);
   b.append(ring);
+  if (battery) {
+    const bat = document.createElement("span");
+    bat.className = "battery";
+    bat.innerHTML = batterySVG(reading, { number: !!last?.config.show_percent && reading.ok });
+    b.append(bat);
+  }
   return b;
 }
+let batteryStyle = false;
 
 /** Tell Rust how big the capsule wants to be (logical px); it sizes and places the window. */
 function reportSize() {

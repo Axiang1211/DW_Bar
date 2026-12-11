@@ -141,3 +141,13 @@ body.vertical { align-items: flex-start; justify-content: center; }
 .expanding .item { animation: pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
 @media (prefers-reduced-motion: reduce) { .expanding .item { animation: none; } }
+
+/* Battery style: small logo + battery; the battery carries the number. */
+.ring.mini { height: 50vh; }
+.item:hover .ring.mini { transform: none; }
+.item .battery { height: 52vh; transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.item:hover .battery { transform: scale(1.08); }
+[data-gauge="battery"] .item { gap: 5px; padding: 0 4px; }
+.vertical .ring.mini { width: 34vw; height: auto; }
+.vertical .item .battery { width: 70vw; height: auto; }
+.vertical[data-gauge="battery"] .item, [data-gauge="battery"] .vertical .item { flex-direction: column; gap: 3px; }

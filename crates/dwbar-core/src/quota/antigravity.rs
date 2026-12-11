@@ -1,11 +1,15 @@
 //! Google Antigravity: read the quota the Antigravity app shows in its Model Quota
 //! panel, from the app's own local language server (only while the app is open).
 //!
-//! The server listens on 127.0.0.1 with a self-signed certificate and a per-launch
-//! CSRF token passed on its command line. A short PowerShell script (hidden window)
-//! finds the process, its token and listening ports, and asks it for
-//! `RetrieveUserQuotaSummary` (falling back to `GetUserStatus`). Approach documented
-//! by CodexBar (MIT); this is an independent implementation.
+//! Antigravity 2.34+ (the "hub"): the server announces itself in
+//! `~/.gemini/antigravity/daemon/hub_<port>.json` (`pid`, `httpPort`, `httpsPort`,
+//! `csrfToken`) for local clients, and no longer puts the token on its command line.
+//! DW Bar reads that file and asks `RetrieveUserQuotaSummary` / `GetUserStatus` over
+//! plain HTTP on 127.0.0.1. Works on Windows and macOS.
+//!
+//! Older builds: the token is on the command line, so a short PowerShell script
+//! (hidden window) finds the process, its token and listening ports (Windows only).
+//! Approach documented by CodexBar (MIT); this is an independent implementation.
 use super::{Period, Reading, Window};
 use serde_json::Value;
 
@@ -25,10 +29,12 @@ try {
   $all = @(Get-CimInstance Win32_Process)
   # Anything that looks like Antigravity, for the diagnostics log (names only, never command lines).
   $out.candidates = @($all | Where-Object { ($_.Name + ' ' + $_.ExecutablePath) -match 'antigravity|language_server|agy' } |
-    Select-Object -First 12 | ForEach-Object { @{ name = $_.Name; token = [bool]($_.CommandLine -match 'csrf_token') } })
+    Select-Object -First 12 | ForEach-Object {
+      $flags = if ($_.Name -match 'language_server') { (@([regex]::Matches([string]$_.CommandLine, '(?<=\s)--?[A-Za-z][\w-]*') | ForEach-Object { $_.Value } | Select-Object -Unique) -join ' ') } else { '' }
+      @{ name = $_.Name; token = [bool]($_.CommandLine -match 'csrf[_-]token'); flags = $flags } })
   # Antigravity's language server: carries a CSRF token and an Antigravity path / data dir.
   $procs = @($all | Where-Object {
-    ($_.CommandLine -match 'csrf_token') -and (($_.CommandLine + ' ' + $_.ExecutablePath) -match 'antigravity')
+    ($_.CommandLine -match 'csrf[_-]token') -and (($_.CommandLine + ' ' + $_.ExecutablePath) -match 'antigravity')
   })
   if ($procs.Count -eq 0) { $out.error = 'not_running'; $out | ConvertTo-Json -Compress -Depth 30; exit }
   $out.found = $true
@@ -41,7 +47,7 @@ public class DwBarTrust : ICertificatePolicy { public bool CheckValidationResult
   $body = '{"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en","ideVersion":"unknown"}}'
   foreach ($p in $procs) {
     $cmd = $p.CommandLine
-    $token = if ($cmd -match '-?-csrf_token[= ]+"?([^\s"]+)') { $Matches[1] } else { '' }
+    $token = if ($cmd -match '-?-csrf[_-]token[= ]+"?([^\s"]+)') { $Matches[1] } else { '' }
     $ports = @(Get-NetTCPConnection -OwningProcess $p.ProcessId -State Listen | Select-Object -ExpandProperty LocalPort -Unique)
     if ($cmd -match '--extension_server_port[= ]+(\d+)') { $ports += [int]$Matches[1] }
     foreach ($port in $ports) {
@@ -68,6 +74,21 @@ $out | ConvertTo-Json -Compress -Depth 30
 
 /// Whether the Antigravity app (or IDE) language server is running, and its answer.
 pub fn read() -> Reading {
+    // Antigravity 2.34+: the hub's own discovery file.
+    let hubs = hub_files();
+    if !hubs.is_empty() {
+        match read_hubs(&hubs) {
+            Some(v) => {
+                let mut r = parse(&v);
+                r.source = Some("app".into());
+                if !r.ok && r.notice.is_none() {
+                    r.notice = Some("Antigravity 正在啟動，稍後自動重試".into());
+                }
+                return r;
+            }
+            None => crate::log!("antigravity", "hub files={} but none answered", hubs.len()),
+        }
+    }
     #[cfg(windows)]
     {
         match run_probe() {
@@ -76,7 +97,15 @@ pub fn read() -> Reading {
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .map(|c| format!("{}{}", c["name"].as_str().unwrap_or("?"), if c["token"] == true { "*" } else { "" }))
+                    .map(|c| {
+                        let flags = c["flags"].as_str().unwrap_or("");
+                        format!(
+                            "{}{}{}",
+                            c["name"].as_str().unwrap_or("?"),
+                            if c["token"] == true { "*" } else { "" },
+                            if flags.is_empty() { String::new() } else { format!(" [{flags}]") }
+                        )
+                    })
                     .collect();
                 crate::log!(
                     "antigravity",
@@ -112,9 +141,139 @@ pub fn read() -> Reading {
     }
     #[cfg(not(windows))]
     {
-        let mut r = Reading::failed("antigravity", NAME, "Antigravity 用量目前只支援 Windows 版");
-        r.installed = false;
+        let mut r = Reading::failed("antigravity", NAME, "打開 Antigravity 後就會顯示用量");
+        r.source = Some("app".into());
         r
+    }
+}
+
+/// One running Antigravity hub, from `~/.gemini/antigravity/daemon/hub_<port>.json`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hub {
+    pub http_port: Option<u16>,
+    pub token: String,
+    modified: std::time::SystemTime,
+}
+
+/// Parse one hub file. The token stays in memory only: never logged, never on a command line.
+pub fn parse_hub(text: &str) -> Option<(Option<u16>, String)> {
+    let v: Value = serde_json::from_str(text.trim().trim_start_matches('\u{feff}')).ok()?;
+    let token = v["csrfToken"].as_str().or_else(|| v["csrf_token"].as_str())?.trim().to_owned();
+    if token.is_empty() {
+        return None;
+    }
+    let port = |k: &str| v[k].as_u64().filter(|p| (1..=65535).contains(p)).map(|p| p as u16);
+    Some((port("httpPort").or_else(|| port("http_port")), token))
+}
+
+/// Hub files, newest first (stale ones from earlier launches simply refuse the connection).
+fn hub_files() -> Vec<Hub> {
+    let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) else {
+        return Vec::new();
+    };
+    let dir = std::path::PathBuf::from(home).join(".gemini").join("antigravity").join("daemon");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut hubs: Vec<Hub> = entries
+        .flatten()
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().to_lowercase();
+            n.starts_with("hub_") && n.ends_with(".json")
+        })
+        .filter_map(|e| {
+            let modified = e.metadata().ok()?.modified().ok()?;
+            let text = std::fs::read_to_string(e.path()).ok()?;
+            let (http_port, token) = parse_hub(&text)?;
+            // The file name carries the HTTP port too (hub_<port>.json).
+            let http_port = http_port.or_else(|| {
+                let n = e.file_name().to_string_lossy().to_lowercase();
+                n.trim_start_matches("hub_").trim_end_matches(".json").parse().ok()
+            });
+            Some(Hub { http_port, token, modified })
+        })
+        .collect();
+    hubs.sort_by_key(|h| std::cmp::Reverse(h.modified));
+    hubs.truncate(6);
+    hubs
+}
+
+/// Ask the newest hub that answers; returns the same shape as the PowerShell probe.
+fn read_hubs(hubs: &[Hub]) -> Option<Value> {
+    const BODY: &str = r#"{"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en","ideVersion":"unknown"}}"#;
+    for hub in hubs {
+        let Some(port) = hub.http_port else { continue };
+        let summary = rpc(port, "RetrieveUserQuotaSummary", BODY, &hub.token);
+        if matches!(summary, Err(RpcError::Unreachable)) {
+            continue;
+        }
+        let status = rpc(port, "GetUserStatus", BODY, &hub.token);
+        let (summary, status) = (summary.ok(), status.ok());
+        if summary.is_none() && status.is_none() {
+            crate::log!("antigravity", "hub on port {port} answered but gave no quota");
+            continue;
+        }
+        return Some(serde_json::json!({
+            "found": true,
+            "summary": summary.unwrap_or(Value::Null),
+            "status": status.unwrap_or(Value::Null),
+        }));
+    }
+    None
+}
+
+#[derive(Debug)]
+enum RpcError {
+    Unreachable,
+    Status,
+    Bad,
+}
+
+/// One Connect-RPC (JSON) call to the hub on 127.0.0.1 over plain HTTP/1.0.
+fn rpc(port: u16, method: &str, body: &str, token: &str) -> Result<Value, RpcError> {
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream};
+    use std::time::Duration;
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(1500)).map_err(|_| RpcError::Unreachable)?;
+    let _ = s.set_read_timeout(Some(Duration::from_secs(8)));
+    let _ = s.set_write_timeout(Some(Duration::from_secs(4)));
+    let req = format!(
+        "POST /exa.language_server_pb.LanguageServerService/{method} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nConnect-Protocol-Version: 1\r\nX-Codeium-Csrf-Token: {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    s.write_all(req.as_bytes()).map_err(|_| RpcError::Unreachable)?;
+    let mut raw = Vec::new();
+    let _ = s.take(8 << 20).read_to_end(&mut raw);
+    let (code, payload) = split_http(&raw).ok_or(RpcError::Bad)?;
+    if code != 200 {
+        crate::log!("antigravity", "hub {method} → HTTP {code}");
+        return Err(RpcError::Status);
+    }
+    serde_json::from_slice(&payload).map_err(|_| RpcError::Bad)
+}
+
+/// Status code and body of a raw HTTP response (handles chunked bodies too).
+pub fn split_http(raw: &[u8]) -> Option<(u16, Vec<u8>)> {
+    let head_end = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
+    let head = String::from_utf8_lossy(&raw[..head_end]).to_ascii_lowercase();
+    let code: u16 = head.split_whitespace().nth(1)?.parse().ok()?;
+    let body = &raw[head_end + 4..];
+    if !head.contains("transfer-encoding: chunked") {
+        return Some((code, body.to_vec()));
+    }
+    let mut out = Vec::new();
+    let mut rest = body;
+    loop {
+        let line_end = rest.windows(2).position(|w| w == b"\r\n")?;
+        let size_text = String::from_utf8_lossy(&rest[..line_end]);
+        let size = usize::from_str_radix(size_text.split(';').next()?.trim(), 16).ok()?;
+        rest = &rest[line_end + 2..];
+        if size == 0 {
+            return Some((code, out));
+        }
+        out.extend_from_slice(rest.get(..size)?);
+        rest = rest.get(size + 2..).unwrap_or(&[]);
     }
 }
 
@@ -294,6 +453,54 @@ mod tests {
         // tightest five-hour window first
         assert_eq!(r.window(Period::FiveHour).unwrap().label, "Claude and GPT models · 5 小時");
         assert!((r.window(Period::Week).unwrap().used_percent - 60.0).abs() < 1e-9);
+        assert_eq!(r.account.as_deref(), Some("a@b.c"));
+    }
+
+    #[test]
+    fn hub_file() {
+        let (port, token) = parse_hub(r#"{"pid":44772,"httpsPort":5739,"httpPort":5740,"lsVersion":"2.39.0","csrfToken":"abc-123"}"#).unwrap();
+        assert_eq!(port, Some(5740));
+        assert_eq!(token, "abc-123");
+        assert!(parse_hub(r#"{"pid":1,"httpPort":5740}"#).is_none());
+        assert!(parse_hub("not json").is_none());
+    }
+
+    #[test]
+    fn http_bodies() {
+        let (c, b) = split_http(b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n{\"a\":1}").unwrap();
+        assert_eq!((c, b.as_slice()), (200, &b"{\"a\":1}"[..]));
+        let (c, b) = split_http(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\n{\"a\r\n4\r\n\":1}\r\n0\r\n\r\n").unwrap();
+        assert_eq!((c, b.as_slice()), (200, &b"{\"a\":1}"[..]));
+        assert_eq!(split_http(b"HTTP/1.1 401 Unauthorized\r\n\r\n{}").unwrap().0, 401);
+    }
+
+    #[test]
+    fn hub_round_trip() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut s, _) = listener.accept().unwrap();
+                let mut buf = vec![0u8; 4096];
+                let n = s.read(&mut buf).unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let body = if !req.contains("X-Codeium-Csrf-Token: tok") {
+                    "HTTP/1.0 401 Unauthorized\r\n\r\n{}".to_string()
+                } else if req.contains("RetrieveUserQuotaSummary") {
+                    "HTTP/1.0 200 OK\r\n\r\n{\"groups\":[{\"displayName\":\"Gemini\",\"buckets\":[{\"bucketId\":\"gemini-5h\",\"remaining\":{\"remainingFraction\":0.75}}]}]}".to_string()
+                } else {
+                    "HTTP/1.0 200 OK\r\n\r\n{\"userStatus\":{\"email\":\"a@b.c\"}}".to_string()
+                };
+                s.write_all(body.as_bytes()).unwrap();
+            }
+        });
+        let hub = Hub { http_port: Some(port), token: "tok".into(), modified: std::time::SystemTime::now() };
+        let v = read_hubs(&[hub]).unwrap();
+        server.join().unwrap();
+        let r = parse(&v);
+        assert!(r.ok);
+        assert_eq!(r.window(Period::FiveHour).unwrap().used_percent, 25.0);
         assert_eq!(r.account.as_deref(), Some("a@b.c"));
     }
 

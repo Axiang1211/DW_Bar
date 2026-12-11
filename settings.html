@@ -127,6 +127,10 @@
 
         <div class="group">
           <div class="row">
+            <div class="lbl"><b>顯示樣式</b><span>像 iPhone／Mac 的電量圖示，或原本的圓環。</span></div>
+            <div class="seg" data-key="gauge_style"><button value="ring">圓環</button><button value="battery">電池</button></div>
+          </div>
+          <div class="row">
             <div class="lbl"><b>圖示風格</b><span>圈圈中間顯示各家的官方圖示（從官網載入），可選擇不同風格。</span></div>
             <div class="seg" data-key="icon_style">
               <button value="mono">極簡線條</button><button value="neon">賽博霓虹</button><button value="acrylic">毛玻璃</button><button value="pixel">像素風</button><button value="color">原色</button>
@@ -142,7 +146,15 @@
           </div>
         </div>
         <div class="iconprev" id="iconPrev"></div>
-        <div class="legend">
+        <div class="legend" id="legendBattery" hidden>
+          <span class="battery big" id="legendBat"></span>
+          <ul>
+            <li><i class="sw sw-ok"></i>電量：可用的額度（5 小時，只有每週額度的 AI 就是每週）</li>
+            <li><i class="sw sw-w"></i>下方細線：每週額度剩餘</li>
+            <li><i class="sw sw-ok"></i>綠 ≥ 50%　<i class="sw sw-warn"></i>黃 ≥ 20%　<i class="sw sw-crit"></i>紅 &lt; 20%　每週用完時變灰</li>
+          </ul>
+        </div>
+        <div class="legend" id="legendRings">
           <span class="ring big" id="legendRing"></span>
           <ul>
             <li><i class="sw sw-5"></i>外圈上半弧：5 小時額度剩餘</li>

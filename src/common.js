@@ -125,6 +125,40 @@ function logoHTML(agent) {
     src="${urls[0]}" data-alt="${urls.slice(1).join("|")}"></span>`;
 }
 
+/** Just the AI's logo (with its letter underneath as a fallback), for the battery style. */
+export function logoOnly(agent) {
+  const mono = AGENTS[agent]?.mono || agent.slice(0, 1).toUpperCase();
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="mini-bg" cx="50" cy="50" r="50"/>
+    <text class="mono${mono.length > 1 ? " mono-2" : ""}" x="50" y="50" dominant-baseline="central" text-anchor="middle">${mono}</text></svg>${logoHTML(agent)}`;
+}
+
+let batSeq = 0;
+/**
+ * iPhone / Mac style battery: the fill is what is usable now (5-hour window, or the weekly
+ * one for weekly-only AIs), coloured like the rings (grey when the weekly limit is spent);
+ * the number sits inside and turns white over the fill. A thin line underneath is the
+ * weekly limit when there is a 5-hour one.
+ */
+export function batterySVG(reading, { number = true } = {}) {
+  const g = gauge(reading);
+  const v = Math.max(0, Math.min(100, g.main ?? 0));
+  const id = `bat${++batSeq}`;
+  const W = 33;
+  const fillW = (W * v) / 100;
+  const n = g.main == null ? "–" : Math.round(v);
+  const txt = (cls) => `<text class="${cls}" x="19.5" y="10.4" dominant-baseline="central" text-anchor="middle">${n}</text>`;
+  const weekly = g.mode === "split" && g.wk != null
+    ? `<rect class="bat-wtrk" x="1" y="20.4" width="37" height="1.6" rx="0.8"/><rect class="bat-wk" x="1" y="20.4" width="${(37 * Math.max(0, Math.min(100, g.wk))) / 100}" height="1.6" rx="0.8"/>`
+    : "";
+  return `<svg viewBox="0 0 44 22.5" aria-hidden="true">
+    <defs><clipPath id="${id}"><rect x="3" y="3.5" width="${fillW}" height="13"/></clipPath></defs>
+    <rect class="bat-body" x="1" y="1.5" width="37" height="17" rx="5"/>
+    <rect class="bat-nub" x="39.4" y="7" width="3" height="6" rx="1.5"/>
+    <rect class="bat-fill lv-${g.level}" x="3" y="3.5" width="${fillW}" height="13" rx="3.2"/>
+    ${number ? txt("bat-num") + `<g clip-path="url(#${id})">${txt("bat-num on-fill")}</g>` : ""}
+    ${weekly}</svg>`;
+}
+
 export function ringSVG(agent, reading) {
   return ringOnly(agent, reading) + logoHTML(agent);
 }

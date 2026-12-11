@@ -1,4 +1,4 @@
-import { $, invoke, listen, ringSVG, left, shortWin, longWin, level, applyTheme, applyIconStyle, resetText, untilText, AGENTS, t, tb, setLang, localizePage, locale, gauge } from "./common.js";
+import { $, invoke, listen, ringSVG, left, shortWin, longWin, level, applyTheme, applyIconStyle, resetText, untilText, AGENTS, t, tb, setLang, localizePage, locale, gauge, logoOnly, batterySVG } from "./common.js";
 import { applyMaterial } from "./material.js";
 
 let state = null;
@@ -11,6 +11,7 @@ function close() {
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+let battery = false;
 function card(q) {
   const a = AGENTS[q.agent] || {};
   const s = shortWin(q);
@@ -39,7 +40,9 @@ function card(q) {
   }
   return `<article class="mc${q.agent === focusAgent ? " focus" : ""}">
     <div class="mc-glow" style="background:${glow}"></div>
-    <div class="mc-grid"><span class="ring">${ringSVG(q.agent, q)}</span>
+    <div class="mc-grid">${battery && (q.windows.length || !q.ok)
+      ? `<span class="mc-bat"><span class="ring mini">${logoOnly(q.agent)}</span><span class="battery">${batterySVG(q, { number: q.ok })}</span></span>`
+      : `<span class="ring">${ringSVG(q.agent, q)}</span>`}
       <div><div class="mc-top"><span class="mc-name">${esc(q.name)}</span>${q.plan ? `<span class="chip">${esc(q.plan)}</span>` : ""}</div>${body}</div>
     </div></article>`;
 }
@@ -50,6 +53,7 @@ function render() {
   localizePage();
   applyTheme(state.config.theme);
   applyIconStyle(state.config.icon_style);
+  battery = state.config.gauge_style === "battery";
   applyMaterial(state.config.material, { theme: state.config.theme, blur: true, platform: state.platform, round: state.round_corners });
   const shown = state.quotas.filter((q) => q.installed);
   const newest = Math.max(0, ...state.quotas.filter((q) => q.ok).map((q) => q.updated));

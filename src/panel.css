@@ -83,3 +83,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; font: 13px/1.
 .lv-ok { stroke: var(--ok); } .lv-warn { stroke: var(--warn); } .lv-crit { stroke: var(--crit); } .lv-none { stroke: transparent; }
 .mono { fill: var(--fg); font: 700 30px var(--font); } .mono-2 { font-size: 24px; letter-spacing: -0.04em; }
 @media (prefers-reduced-motion: reduce) { .panel, .arc { animation: none; transition: none; } }
+
+/* Battery style: logo above a battery, in the ring's place. */
+.mc-bat { width: 72px; display: grid; justify-items: center; gap: 7px; }
+.mc-bat .ring.mini { width: 30px; height: 30px; }
+.mc-bat .battery { width: 66px; }
+.mc-bat .bat-num { font-size: 11px; }

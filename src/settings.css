@@ -381,3 +381,5 @@ details summary { cursor: pointer; width: max-content; }
 .upd-line { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
 .upd-line:empty, #updateStatus:empty { display: none; }
 #updateStatus { color: var(--fg-2); font-size: 12px; }
+
+.legend .battery.big { width: 92px; align-self: center; }

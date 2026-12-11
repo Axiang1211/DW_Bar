@@ -39,3 +39,21 @@
 .ring .arc.lap.lv-ok { stroke: var(--ok); }
 .ring .arc.lap.lv-warn { stroke: var(--warn); }
 .ring .arc.lap.lv-crit { stroke: var(--crit); }
+
+/* ── Battery style (外觀 → 顯示樣式 → 電池) ── */
+.ring.mini .logo { inset: 0; }
+.ring.mini .mini-bg { fill: var(--logo-bg, #18161f); }
+.battery { display: inline-grid; flex: none; aspect-ratio: 44 / 22.5; }
+.battery svg { width: 100%; height: 100%; overflow: visible; }
+.bat-body { fill: none; stroke: var(--fg-3, #8a8698); stroke-width: 1.3; opacity: 0.8; }
+.bat-nub { fill: var(--fg-3, #8a8698); opacity: 0.8; }
+.bat-fill { fill: var(--ok); transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.bat-fill.lv-ok { fill: var(--ok); }
+.bat-fill.lv-warn { fill: var(--warn); }
+.bat-fill.lv-crit { fill: var(--crit); }
+.bat-fill.lv-off, .bat-fill.lv-none { fill: var(--fg-3, #8a8698); opacity: 0.55; }
+.bat-num { fill: var(--fg); font: 700 11.5px var(--font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.bat-num.on-fill { fill: #fff; }
+.bat-wtrk { fill: var(--track); }
+.bat-wk { fill: var(--weekly); }
+.off .bat-body { stroke-dasharray: 2.5 2.5; }

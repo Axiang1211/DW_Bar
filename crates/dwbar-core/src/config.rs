@@ -163,6 +163,8 @@ pub struct Config {
     pub show_percent: bool,
     /// Logo style inside the rings: mono / neon / acrylic / pixel / color.
     pub icon_style: String,
+    /// How each AI's usage is drawn: "ring" (rings) or "battery" (iPhone / Mac battery).
+    pub gauge_style: String,
     /// Background of the panel, hover card and capsule.
     pub material: Material,
     /// UI language: auto (follow the system) / zh-TW / zh-CN / en.
@@ -257,6 +259,7 @@ impl Default for Config {
             theme: Theme::Auto,
             show_percent: false,
             icon_style: "mono".into(),
+            gauge_style: "ring".into(),
             material: Material::default(),
             language: "auto".into(),
             hide_fullscreen: true,

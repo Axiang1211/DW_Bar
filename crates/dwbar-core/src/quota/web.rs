@@ -96,31 +96,82 @@ pub const CHATGPT: Service = Service {
     flow: DEFAULT_FLOW,
 };
 
-// Gemini app: the persisted UsagePageQuery that gemini.google.com/usage runs.
+// Gemini app: the persisted UsagePageQuery that gemini.google.com/usage runs (signature
+// rediscovered from the usage page's own script when Google ships a new one).
 const GEMINI_SCRIPT: &str = r#"
 window.__dwbar = null;
 (async () => {
-  try {
-    const sig = "2/dWbCvkVB0X16r9NPnxifeOAAqdCqMf0xeWvau9yPy7g=";
-    const vars = JSON.stringify({
-      g1Request: { entrypoints: ["GEMINI_USAGE_SETTINGS_UPGRADE_BANNER"] },
-      workspaceRequest: { recommendationsForSurfaceRequests: [] },
-    });
+  // gemini.google.com/usage runs a persisted GraphQL query (UsagePageQuery). Its signature
+  // changes when Google ships a new build, so: try the last one that worked, then the known
+  // ones, then read the current one from the usage page's own script.
+  const KNOWN = ["2/5lDNmBrHIZkSoin7wYb4bP/STTnKMgWgTsrorauoKeg=", "2/dWbCvkVB0X16r9NPnxifeOAAqdCqMf0xeWvau9yPy7g="];
+  const VARS = JSON.stringify({
+    g1Request: { entrypoints: ["GEMINI_USAGE_SETTINGS_UPGRADE_BANNER"] },
+    workspaceRequest: { recommendationsForSurfaceRequests: [] },
+  });
+  const KEY = "dwbar.gemini.sig";
+  const store = {
+    get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
+    set(v) { try { localStorage.setItem(KEY, v); } catch (e) {} },
+  };
+  // The usage object: { pools: [{ poolType, percentageUsed, gxu: { windowRefreshesAt } }], subscriptionTier }.
+  // It sits under aliased branches (viewer.if_can_see_usage_limits.rpcs.getUsageInfo), so search for it.
+  const find = (node, depth) => {
+    if (!node || typeof node !== "object" || depth > 12) return null;
+    if (Array.isArray(node.pools) && node.pools.some((p) => p && typeof p.percentageUsed === "number")) return node;
+    for (const k of Object.keys(node)) {
+      const hit = find(node[k], depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  let signedOut = false;
+  const run = async (sig) => {
     const url = "/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery?query_signature=" +
-      encodeURIComponent(sig) + "&variables=" + encodeURIComponent(vars);
+      encodeURIComponent(sig) + "&variables=" + encodeURIComponent(VARS);
     const r = await fetch(url, { credentials: "include", headers: { accept: "application/json" } });
-    if (r.status === 401 || r.status === 403) throw new Error("not_signed_in");
-    if (!r.ok) throw new Error("http_" + r.status);
+    if (r.status === 401 || r.status === 403) { signedOut = true; return null; }
+    if (!r.ok) return null;
     let text = (await r.text()).trim();
-    if (text.startsWith("<")) throw new Error("not_signed_in");
+    if (text.startsWith("<")) { signedOut = true; return null; }
     text = text.replace(/^\)\]\}'\s*/, "");
-    const parsed = JSON.parse(text);
+    let parsed;
+    try { parsed = JSON.parse(text); } catch (e) { return null; }
     const list = Array.isArray(parsed) ? parsed : [parsed];
-    const data = list.map((x) => x && x.data).filter(Boolean).find((d) => "viewer" in d);
-    if (!data) throw new Error("unrecognised_response");
-    if (data.viewer === null) throw new Error("not_signed_in");
-    const usage = data.viewer.rpcs && data.viewer.rpcs.getUsageInfo;
-    if (!usage) throw new Error("unrecognised_response");
+    if (list.some((x) => x && x.data && x.data.viewer === null)) { signedOut = true; return null; }
+    let usage = null;
+    for (const x of list) { usage = usage || find(x && x.data, 0); }
+    if (!usage) return null;
+    // Some branches carry only remainingCredits; keep the fullest copy's tier.
+    if (!usage.subscriptionTier) {
+      for (const x of list) {
+        const s = JSON.stringify((x && x.data) || {}).match(/"subscriptionTier":"(\w+)"/);
+        if (s) { usage = Object.assign({}, usage, { subscriptionTier: s[1] }); break; }
+      }
+    }
+    return usage;
+  };
+  const discover = async () => {
+    const html = await (await fetch("/usage", { credentials: "include" })).text();
+    const src = (html.match(/https:\/\/www\.gstatic\.com\/[^"'\s\\]*UsagePageSurface[^"'\s\\]*\.js/) || [])[0];
+    if (!src) return null;
+    const js = await (await fetch(src)).text();
+    const m = js.match(/id:[`"'](2\/[A-Za-z0-9+\/=]+)[`"'],metadata:\{\},name:[`"']UsagePageQuery[`"']/);
+    return m ? m[1] : null;
+  };
+  try {
+    const tried = new Set();
+    const tryOne = async (sig) => {
+      if (!sig || tried.has(sig)) return null;
+      tried.add(sig);
+      const u = await run(sig);
+      if (u) store.set(sig);
+      return u;
+    };
+    let usage = await tryOne(store.get());
+    for (const sig of KNOWN) { if (usage || signedOut) break; usage = await tryOne(sig); }
+    if (!usage && !signedOut) { usage = await tryOne(await discover().catch(() => null)); }
+    if (!usage) throw new Error(signedOut ? "not_signed_in" : "unrecognised_response");
     window.__dwbar = { done: true, ok: true, data: { usage } };
   } catch (e) {
     window.__dwbar = { done: true, ok: false, error: String((e && e.message) || e) };
