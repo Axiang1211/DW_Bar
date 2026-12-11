@@ -60,9 +60,9 @@ struct AgentLogo: View {
                 Circle().fill(Palette.logoBg)
                 if let img = LogoStore.image(agent) {
                     Image(uiImage: img)
-                        .fullColorInWidgets()
                         .resizable()
                         .interpolation(.high)
+                        .fullColorInWidgets()
                         .scaledToFill()
                         .clipShape(Circle())
                 } else {
@@ -179,12 +179,14 @@ struct BatteryRing: View {
 }
 
 extension Image {
-    /// Keep full-colour icons on tinted home screens (iOS 18+).
-    func fullColorInWidgets() -> Image {
+    /// Keep full-colour icons on tinted home screens (iOS 18+). Call after `resizable()`.
+    @ViewBuilder
+    func fullColorInWidgets() -> some View {
         if #available(iOS 18.0, *) {
-            return self.widgetAccentedRenderingMode(.fullColor)
+            self.widgetAccentedRenderingMode(.fullColor)
+        } else {
+            self
         }
-        return self
     }
 }
 

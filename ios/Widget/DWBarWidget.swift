@@ -114,8 +114,8 @@ struct BrandMark: View {
     var body: some View {
         HStack(spacing: 5) {
             Image("DWLogo")
-                .fullColorInWidgets()
                 .resizable()
+                .fullColorInWidgets()
                 .scaledToFit()
                 .frame(width: size, height: size)
             if let s = snapshot {
