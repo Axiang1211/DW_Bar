@@ -5,10 +5,10 @@ on:
     # test/* branches build everything (MSIX included) without publishing a release.
     branches: [main, "test/**"]
     tags: ["v*"]
-    # Website-only changes are deployed by Cloudflare; no need to rebuild the app.
-    paths-ignore: ["site/**", "**.md"]
+    # Website-only changes are deployed by Cloudflare; the iPhone app has its own workflow.
+    paths-ignore: ["site/**", "**.md", "ios/**", ".github/workflows/ios.yml"]
   pull_request:
-    paths-ignore: ["site/**", "**.md"]
+    paths-ignore: ["site/**", "**.md", "ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 concurrency:

@@ -7,3 +7,5 @@ src-tauri/gen/
 Thumbs.db
 .wrangler/
 *.key
+ios/DWBar.xcodeproj/
+ios/build/

@@ -1,0 +1,24 @@
+# Compile check for the iPhone app and widget (simulator, unsigned). Signing and
+# App Store uploads happen in Xcode on a Mac with the developer account.
+name: iOS
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Build (simulator)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project DWBar.xcodeproj -scheme DWBar -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 \
+            | tee build.log | grep -E "error:|warning: .*\.swift|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log

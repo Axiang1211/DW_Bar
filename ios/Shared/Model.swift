@@ -1,0 +1,115 @@
+import Foundation
+
+/// What DW Bar on the computer uploads (decrypted). Mirrors `dwbar_core::phone::snapshot`.
+struct SyncSnapshot: Codable, Equatable {
+    var v: Int
+    var at: Int
+    var device: Device
+    var battery: Battery?
+    var agents: [Agent]
+
+    struct Device: Codable, Equatable {
+        var name: String
+        var os: String
+    }
+
+    struct Battery: Codable, Equatable {
+        var percent: Int
+        var charging: Bool
+    }
+
+    var updated: Date { Date(timeIntervalSince1970: TimeInterval(at)) }
+
+    /// The computer uploads at least every 30 minutes while it is on.
+    func isStale(now: Date = .now) -> Bool { now.timeIntervalSince(updated) > 50 * 60 }
+}
+
+struct Agent: Codable, Equatable, Identifiable {
+    var agent: String
+    var name: String
+    var ok: Bool
+    var plan: String?
+    var notice: String?
+    var updated: Int?
+    var windows: [UsageWindow]
+
+    var id: String { agent }
+}
+
+struct UsageWindow: Codable, Equatable {
+    var period: String
+    var label: String
+    var used: Double
+    var resets_at: Int?
+
+    var left: Double { max(0, min(100, 100 - used)) }
+    var resetDate: Date? { resets_at.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
+    var isLong: Bool { period == "week" || period == "month" }
+}
+
+enum Level: String {
+    case ok, warn, crit, off, none
+
+    init(remaining: Double?) {
+        guard let r = remaining else { self = .none; return }
+        self = r >= 50 ? .ok : r >= 20 ? .warn : .crit
+    }
+}
+
+/// How one AI is drawn — the same rules as the desktop capsule (`gauge()` in common.js).
+/// * split: the short window (5 h / day) as the upper half arc, the long one (week / month)
+///   as the inner circle. A spent long window blocks the short one (drawn grey).
+/// * laps: only a long window, drawn as two full circles in the level colour.
+struct Gauge {
+    enum Mode { case split, laps }
+    var mode: Mode
+    /// Remaining percent to show.
+    var main: Double?
+    var short: Double?
+    var long: Double?
+    var blocked: Bool
+    var level: Level
+    /// When the shown number comes back.
+    var reset: Date?
+
+    init(_ a: Agent) {
+        let s = a.windows.first { $0.period == "five_hour" } ?? a.windows.first { $0.period == "day" }
+        let l = a.windows.first { $0.period == "week" } ?? a.windows.first { $0.period == "month" }
+        short = s?.left
+        long = l?.left
+        if s == nil, let l {
+            mode = .laps
+            main = l.left
+            blocked = false
+            level = Level(remaining: l.left)
+            reset = l.resetDate
+        } else {
+            mode = .split
+            blocked = (s != nil && (long ?? 100) < 0.5)
+            main = short ?? long
+            level = blocked ? .off : Level(remaining: short)
+            reset = blocked ? l?.resetDate : (s?.resetDate ?? l?.resetDate)
+        }
+        if !a.ok { level = .none; main = nil }
+    }
+}
+
+extension SyncSnapshot {
+    /// Sample data for the widget gallery and the app's demo mode.
+    static let demo: SyncSnapshot = {
+        let now = Int(Date().timeIntervalSince1970)
+        func w(_ p: String, _ used: Double, _ hours: Double) -> UsageWindow {
+            UsageWindow(period: p, label: p == "five_hour" ? "5 小時" : "每週", used: used, resets_at: now + Int(hours * 3600))
+        }
+        return SyncSnapshot(
+            v: 1, at: now,
+            device: .init(name: "MacBook", os: "macos"),
+            battery: .init(percent: 60, charging: true),
+            agents: [
+                Agent(agent: "claude", name: "Claude", ok: true, plan: "Pro", notice: nil, updated: now, windows: [w("five_hour", 7, 4.4), w("week", 64, 99)]),
+                Agent(agent: "codex", name: "Codex", ok: true, plan: "Plus", notice: nil, updated: now, windows: [w("five_hour", 58, 1.2), w("week", 35, 70)]),
+                Agent(agent: "gemini", name: "Gemini", ok: true, plan: "Pro", notice: nil, updated: now, windows: [w("five_hour", 0, 4.9), w("week", 42, 69)]),
+                Agent(agent: "antigravity", name: "Antigravity", ok: true, plan: nil, notice: nil, updated: now, windows: [w("week", 18, 40)]),
+            ])
+    }()
+}
