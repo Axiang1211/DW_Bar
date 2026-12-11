@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 /// DW Bar's colours (same as the desktop capsule, dark / light).
 enum Palette {
@@ -59,11 +60,11 @@ struct AgentLogo: View {
                 Circle().fill(Palette.logoBg)
                 if let img = LogoStore.image(agent) {
                     Image(uiImage: img)
+                        .fullColorInWidgets()
                         .resizable()
                         .interpolation(.high)
                         .scaledToFill()
                         .clipShape(Circle())
-                        .widgetAccentedRenderingIfAvailable()
                 } else {
                     let mono = Monogram.of(agent)
                     Text(mono)
@@ -177,15 +178,13 @@ struct BatteryRing: View {
     }
 }
 
-extension View {
+extension Image {
     /// Keep full-colour icons on tinted home screens (iOS 18+).
-    @ViewBuilder
-    func widgetAccentedRenderingIfAvailable() -> some View {
+    func fullColorInWidgets() -> Image {
         if #available(iOS 18.0, *) {
-            self.widgetAccentedRenderingMode(.fullColor)
-        } else {
-            self
+            return self.widgetAccentedRenderingMode(.fullColor)
         }
+        return self
     }
 }
 

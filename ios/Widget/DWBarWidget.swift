@@ -114,10 +114,10 @@ struct BrandMark: View {
     var body: some View {
         HStack(spacing: 5) {
             Image("DWLogo")
+                .fullColorInWidgets()
                 .resizable()
                 .scaledToFit()
                 .frame(width: size, height: size)
-                .widgetAccentedRenderingIfAvailable()
             if let s = snapshot {
                 Circle()
                     .fill(s.isStale(now: now) ? Color.secondary : Palette.ok)
