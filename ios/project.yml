@@ -1,6 +1,7 @@
 # DW Bar for iPhone: the app and its home / lock screen widgets.
 # Generate the Xcode project with XcodeGen:  brew install xcodegen && cd ios && xcodegen
 # Then open DWBar.xcodeproj, pick your Team under Signing & Capabilities for both targets.
+# CI (.github/workflows/ios.yml) passes the team and build number on the command line.
 name: DWBar
 options:
   bundleIdPrefix: app.dwbar
@@ -15,7 +16,8 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
-    TARGETED_DEVICE_FAMILY: "1"
+    # iPhone and iPad.
+    TARGETED_DEVICE_FAMILY: "1,2"
     LOCALIZATION_PREFERS_STRING_CATALOGS: NO
 targets:
   DWBar:
@@ -43,6 +45,11 @@ targets:
             CFBundleURLSchemes: [dwbar]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: App/DWBar.entitlements
