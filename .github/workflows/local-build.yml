@@ -66,16 +66,23 @@ jobs:
             echo "::warning::App Store Connect API key is not set: signed but not notarized"
           fi
 
-      - name: Build
-        run: npx tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      # One build per architecture (each in its own run of the Tauri CLI): the single
+      # universal build stopped on this Mac when it looked up the second architecture
+      # ("cargo metadata … No such file or directory").
+      - name: Build (Apple Silicon)
+        run: npx tauri build --target aarch64-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Build (Intel)
+        run: npx tauri build --target x86_64-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Check signature
         if: env.APPLE_SIGNING_IDENTITY != ''
         shell: bash
         run: |
-          APP="$(ls -d target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          if [ -n "$APPLE_API_KEY" ]; then spctl -a -vv -t exec "$APP"; fi
+          for T in aarch64-apple-darwin x86_64-apple-darwin; do
+            APP="$(ls -d target/$T/release/bundle/macos/*.app | head -1)"
+            codesign --verify --deep --strict --verbose=2 "$APP"
+            if [ -n "$APPLE_API_KEY" ]; then spctl -a -vv -t exec "$APP"; fi
+          done
 
       - name: Clean up
         if: always()
@@ -86,7 +93,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          cp "$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)" out/DW-Bar.dmg
+          cp "$(ls target/aarch64-apple-darwin/release/bundle/dmg/*.dmg | head -1)" out/DW-Bar-AppleSilicon.dmg
+          cp "$(ls target/x86_64-apple-darwin/release/bundle/dmg/*.dmg | head -1)" out/DW-Bar-Intel.dmg
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
