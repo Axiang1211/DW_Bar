@@ -181,3 +181,10 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
 .others { margin-top: 4px; }
 .others a { color: var(--ink-2); }
 .others a:hover { color: var(--ink); }
+
+/* The logo is dark purple on a transparent background: give it a light tile in dark mode. */
+@media (prefers-color-scheme: dark) {
+  img[src$="/assets/logo.png"], img[src$="/assets/logo-512.png"] {
+    background: #fff; border-radius: 22%; padding: 6%; box-sizing: border-box;
+  }
+}
