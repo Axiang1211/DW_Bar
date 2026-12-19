@@ -1,23 +1,60 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Picks the layout by the available width, not by the device (Apple's guidance for iPhone Duo):
+/// * compact width (iPhone, iPhone Duo closed, a narrow Split View window): the iPhone list;
+/// * regular width (iPad, iPhone Duo open): the iPad layout, a sidebar with the details beside it.
+/// Folding or unfolding switches between the two on its own; the data and the pairing stay the same.
+/// Bars and the Back button stay in the system's places, so on iPhone Duo they move to the side
+/// with the system controls when the system puts them there.
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if model.pairing == nil {
-                    OnboardingView()
-                } else {
-                    UsageListView()
+        Group {
+            if horizontalSizeClass == .regular && model.pairing != nil {
+                WideUsageView()
+            } else {
+                NavigationStack {
+                    if model.pairing == nil {
+                        OnboardingView()
+                    } else {
+                        UsageListView()
+                    }
                 }
             }
-            .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
-                Button("好") { model.notice = nil }
-            }
+        }
+        .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
+            Button("好") { model.notice = nil }
         }
         .tint(Palette.accent)
+    }
+}
+
+extension AppModel {
+    /// The title of the usage list: the paired computer's name.
+    var listTitle: String {
+        if pairing?.isDemo == true { return String(localized: "示範") }
+        if let name = pairing?.name, !name.isEmpty { return name }
+        return "DW Bar"
+    }
+}
+
+/// The options menu in the toolbar. It has a title and a symbol so that the system can show it
+/// on the side bar of iPhone Duo and in the overflow menu (Apple: give every toolbar item both, and
+/// keep the ellipsis symbol for the system's overflow menu).
+struct OptionsMenu: View {
+    @EnvironmentObject private var model: AppModel
+    @Binding var confirmUnpair: Bool
+
+    var body: some View {
+        Menu {
+            Button("重新整理", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
+            Button("取消配對", systemImage: "trash", role: .destructive) { confirmUnpair = true }
+        } label: {
+            Label("選項", systemImage: "gearshape")
+        }
     }
 }
 
@@ -155,7 +192,7 @@ struct UsageListView: View {
                 Section { Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle(model.pairing?.isDemo == true ? String(localized: "示範") : (model.pairing?.name.isEmpty == false ? model.pairing!.name : "DW Bar"))
+        .navigationTitle(model.listTitle)
         .refreshable { await model.refresh() }
         .task { await model.refresh() }
         .onChange(of: scenePhase) { _, phase in
@@ -164,12 +201,7 @@ struct UsageListView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("重新整理", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
-                    Button("取消配對", systemImage: "trash", role: .destructive) { confirmUnpair = true }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
+                OptionsMenu(confirmUnpair: $confirmUnpair)
             }
         }
         .confirmationDialog("取消配對這台電腦？", isPresented: $confirmUnpair, titleVisibility: .visible) {
