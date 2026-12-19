@@ -83,10 +83,11 @@ struct AgentLogo: View {
 /// full laps in the level colour.
 struct DWRing: View {
     var agent: Agent
+    var now: Date = .now
     var showLogo = true
 
     var body: some View {
-        let g = Gauge(agent)
+        let g = Gauge(agent, now: now)
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height)
             ZStack {
@@ -199,5 +200,31 @@ enum Countdown {
         if d > 0 { return String(format: String(localized: "%lld天%lld時"), d, h) }
         if h > 0 { return String(format: String(localized: "%lld時%lld分"), h, m) }
         return String(format: String(localized: "%lld分"), m)
+    }
+}
+
+/// A countdown that stays right between widget timeline entries: under a day it is a live
+/// timer ("4:22:10", stops at 0), longer ones show days and hours ("2天21時"), and a window
+/// whose reset time has passed says so.
+struct CountdownText: View {
+    var until: Date?
+    var didReset: Bool
+    var now: Date
+    var alignment: TextAlignment = .center
+
+    var body: some View {
+        if didReset {
+            Text("已重置")
+        } else if let until, until > now {
+            if until.timeIntervalSince(now) < 24 * 3600 {
+                // Timer text in widgets takes the full width it is given; align it explicitly.
+                Text(timerInterval: now...until, countsDown: true, showsHours: true)
+                    .multilineTextAlignment(alignment)
+            } else {
+                Text(Countdown.text(until: until, now: now) ?? "")
+            }
+        } else {
+            Text(" ")
+        }
     }
 }

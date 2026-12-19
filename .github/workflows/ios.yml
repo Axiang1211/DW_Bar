@@ -21,16 +21,24 @@ on:
         type: boolean
         default: true
 
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+# Concurrency is per job: a new push cancels an older compile check, but never a running
+# TestFlight upload (cancelling it mid-way can leave a half-processed build behind).
 
 jobs:
   check:
     if: github.event_name == 'push'
-    runs-on: macos-15
+    runs-on: macos-26
+    concurrency:
+      group: ios-check-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"  # betas can't upload to the App Store
+          sudo xcode-select -s "$XCODE"
+          echo "Using $XCODE"
+          xcodebuild -version
       - name: Generate project
         run: |
           brew install xcodegen
@@ -46,13 +54,23 @@ jobs:
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight && github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: macos-26
+    concurrency:
+      group: ios-testflight-${{ github.ref }}
+      cancel-in-progress: false
     env:
       TEAM: ${{ secrets.APPLE_TEAM_ID }}
       KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
       ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"  # betas can't upload to the App Store
+          sudo xcode-select -s "$XCODE"
+          echo "Using $XCODE"
+          xcodebuild -version
 
       - name: Check secrets
         env:

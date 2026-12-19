@@ -68,7 +68,8 @@ impl TaskbarInfo {
     }
 }
 
-/// Logical px left free for the widgets button on a centred taskbar.
+/// Logical px left free for the widgets button: at the far left of a centred taskbar,
+/// next to the tray on a left-aligned one.
 pub const WIDGETS_RESERVE: f64 = 156.0;
 /// Logical px between the capsule and its neighbour.
 pub const GAP: f64 = 8.0;
@@ -98,9 +99,14 @@ pub fn place(tb: &TaskbarInfo, slot: Slot, offset_x: i32, width: i32, height: i3
         let reserve = if tb.widgets && tb.centered { px(WIDGETS_RESERVE) } else { 0 };
         r.left + px(GAP) + reserve
     };
-    let by_tray = || match tb.tray {
-        Some(tray) if !tray.is_empty() => tray.left - px(GAP) - width,
-        _ => r.right - px(TRAY_FALLBACK) - width,
+    let by_tray = || {
+        // A left-aligned taskbar puts the widgets (weather) button just left of the tray.
+        let reserve = if tb.widgets && !tb.centered { px(WIDGETS_RESERVE) } else { 0 };
+        let edge = match tb.tray {
+            Some(tray) if !tray.is_empty() => tray.left - px(GAP),
+            _ => r.right - px(TRAY_FALLBACK),
+        };
+        edge - reserve - width
     };
 
     let x = match slot {
@@ -212,6 +218,14 @@ mod tests {
         // …but not when the taskbar is left-aligned (widgets then live by the tray side).
         let l = place(&bar(false, true, 1.0), Slot::Left, 0, 120, 40);
         assert_eq!(l.left, 8);
+        // Left-aligned: the widgets button sits by the tray, so the capsule clears it there.
+        let t = place(&bar(false, true, 1.0), Slot::Auto, 0, 120, 40);
+        assert_eq!(t.right, 1600 - 8 - 156);
+        let t = place(&bar(false, true, 1.5), Slot::Tray, 0, 120, 40);
+        assert_eq!(t.right, 1600 - 12 - 234);
+        // Centred: the tray side has no widgets button.
+        let c = place(&bar(true, true, 1.0), Slot::Tray, 0, 120, 40);
+        assert_eq!(c.right, 1600 - 8);
     }
 
     #[test]

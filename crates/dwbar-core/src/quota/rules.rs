@@ -38,6 +38,10 @@ struct Rules {
     /// Oldest DW Bar version these rules are written for (e.g. "1.1.0").
     #[serde(default)]
     min_app: Option<String>,
+    /// Newest DW Bar version these rules are written for. Newer versions carry their own
+    /// fixes, so they ignore the rules (optional: older rules files have no such field).
+    #[serde(default)]
+    max_app: Option<String>,
     #[serde(default)]
     services: HashMap<String, RemoteService>,
 }
@@ -105,12 +109,24 @@ fn check(text: &str, sig: &str, pubkey: &str, app_version: &str) -> Result<Rules
     if rules.schema != SCHEMA {
         return Err(format!("schema {} (this version reads {SCHEMA})", rules.schema));
     }
+    fits_app(&rules, app_version)?;
+    Ok(rules)
+}
+
+/// Whether this DW Bar version is inside the rules' `min_app ..= max_app`.
+fn fits_app(rules: &Rules, app_version: &str) -> Result<(), String> {
+    let app = semver(app_version);
     if let Some(min) = &rules.min_app {
-        if semver(app_version) < semver(min) {
+        if app < semver(min) {
             return Err(format!("needs DW Bar {min}"));
         }
     }
-    Ok(rules)
+    if let Some(max) = &rules.max_app {
+        if app > semver(max) {
+            return Err(format!("written for DW Bar {max} and older"));
+        }
+    }
+    Ok(())
 }
 
 fn activate(rules: Rules) -> u32 {
@@ -175,6 +191,22 @@ mod tests {
     fn versions() {
         assert!(semver("1.0.9") < semver("1.1.0"));
         assert_eq!(semver("v2"), (2, 0, 0));
+    }
+
+    #[test]
+    fn app_version_range() {
+        let rules = |json: &str| serde_json::from_str::<Rules>(json).unwrap();
+        // Existing rules files (no max_app) still load.
+        let old = rules(r#"{"schema":1,"version":3,"min_app":"1.1.0"}"#);
+        assert!(old.max_app.is_none());
+        assert!(fits_app(&old, "1.1.0").is_ok());
+        assert!(fits_app(&old, "9.0.0").is_ok());
+        assert!(fits_app(&old, "1.0.9").is_err());
+        let ranged = rules(r#"{"schema":1,"version":4,"min_app":"1.1.0","max_app":"1.2.0"}"#);
+        assert!(fits_app(&ranged, "1.2.0").is_ok());
+        assert!(fits_app(&ranged, "1.1.5").is_ok());
+        assert!(fits_app(&ranged, "1.2.1").unwrap_err().contains("1.2.0"));
+        assert!(fits_app(&rules(r#"{"schema":1,"version":5,"max_app":"2"}"#), "2.0.0").is_ok());
     }
 
     #[test]

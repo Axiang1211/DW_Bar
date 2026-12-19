@@ -1,4 +1,4 @@
-import { $, invoke, listen, ringSVG, left, shortWin, longWin, level, applyTheme, applyIconStyle, resetText, untilText, AGENTS, t, tb, setLang, localizePage, locale, gauge, logoOnly, batterySVG } from "./common.js";
+import { $, invoke, listen, ringSVG, left, shortWin, longWin, level, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, logoOnly, batterySVG } from "./common.js";
 import { applyMaterial } from "./material.js";
 
 let state = null;
@@ -24,10 +24,10 @@ function card(q) {
   if (q.ok && main) {
     const rows = [];
     // Small reset time beside each secondary window (e.g. the weekly one).
-    const when = (w) => (w.resets_at ? `<small>${esc(t("{time} 重置", { time: resetText(w.resets_at) }))}</small>` : "");
+    const when = (w) => (resetPassed(w) ? `<small>${esc(t("已重置"))}</small>` : w.resets_at ? `<small>${esc(t("{time} 重置", { time: resetText(w.resets_at) }))}</small>` : "");
     if (s && l) rows.push(`<div><dt><i class="sw" style="background:var(--weekly)"></i><span>${esc(tb(l.label))}</span></dt><dd>${when(l)}${t("剩 {n}%", { n: Math.round(left(l)) })}</dd></div>`);
     for (const w of q.windows.filter((w) => w !== s && w !== l)) rows.push(`<div><dt><span>${esc(tb(w.label))}</span></dt><dd>${when(w)}${t("剩 {n}%", { n: Math.round(left(w)) })}</dd></div>`);
-    if (main.resets_at) rows.push(`<div><dt>${t("重置")}</dt><dd>${t("{time}（還有 {left}）", { time: resetText(main.resets_at), left: untilText(main.resets_at) })}</dd></div>`);
+    if (main.resets_at) rows.push(`<div><dt>${t("重置")}</dt><dd>${resetPassed(main) ? t("已重置") : t("{time}（還有 {left}）", { time: resetText(main.resets_at), left: untilText(main.resets_at) })}</dd></div>`);
     rows.push(`<div><dt>${t("餘額")}</dt><dd>${esc(tb(q.balance) || "—")}</dd></div>`);
     // Weekly spent: the 5-hour number can't be used — grey it and say why.
     const blocked = g.blocked ? `<div class="mc-blocked">${esc(t("每週額度已用完，要等每週重置後才能再用"))}</div>` : "";
@@ -106,3 +106,5 @@ listen("panel-open", async (e) => {
   render();
 });
 invoke("get_state").then((s) => (state = s));
+// Keep the countdowns (and windows whose reset has passed) current while the panel is open.
+setInterval(() => open && state && render(), 30000);

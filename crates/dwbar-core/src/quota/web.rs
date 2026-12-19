@@ -43,7 +43,12 @@ window.__dwbar = null;
   try {
     const orgs = await get("/api/organizations");
     if (!Array.isArray(orgs) || !orgs.length) throw new Error("not_signed_in");
-    const org = orgs.find((o) => (o.capabilities || []).includes("chat")) || orgs[0];
+    // Someone on a paid plan often also has a free personal org: prefer the paid one
+    // (Max / Pro / Team ("raven") / Enterprise), else the first org that can chat.
+    const caps = (o) => (o && Array.isArray(o.capabilities) ? o.capabilities : []);
+    const PAID = ["claude_max", "claude_pro", "raven", "enterprise"];
+    const chat = orgs.filter((o) => caps(o).includes("chat"));
+    const org = chat.find((o) => caps(o).some((c) => PAID.includes(c))) || chat[0] || orgs[0];
     const usage = await get("/api/organizations/" + org.uuid + "/usage");
     let email = null;
     try { const a = await get("/api/account"); email = a.email_address || a.email || null; } catch (_) {}
@@ -264,9 +269,12 @@ window.__dwbar = null;
     const status = top[1] ? decode(top[1][0]) : {};
     const info = status[1] ? decode(status[1][0]) : {};
     const num = (f) => (status[f] ? status[f][0] : null);
+    // proto3 leaves out a field that is 0: a window with a reset time but no remaining
+    // field is used up, not missing.
+    const left = (f, reset) => (status[f] ? status[f][0] : (num(reset) > 0 ? 0 : null));
     window.__dwbar = { done: true, ok: true, data: {
       plan: info[2] ? new TextDecoder().decode(info[2][0]) : null,
-      daily_remaining: num(14), weekly_remaining: num(15),
+      daily_remaining: left(14, 17), weekly_remaining: left(15, 18),
       daily_reset: num(17), weekly_reset: num(18),
     } };
   } catch (e) {
@@ -492,12 +500,14 @@ pub fn parse_windsurf(data: &Value) -> Reading {
         ("daily_remaining", "daily_reset", Period::Day, "每日"),
         ("weekly_remaining", "weekly_reset", Period::Week, "每週"),
     ] {
-        let Some(left) = data[key].as_f64() else { continue };
+        let resets_at = data[reset].as_i64().filter(|t| *t > 0);
+        // proto3 omits a remaining of 0; a reset time without it means the window is used up.
+        let Some(left) = data[key].as_f64().or(resets_at.map(|_| 0.0)) else { continue };
         r.windows.push(Window {
             period,
             label: label.into(),
             used_percent: (100.0 - left).clamp(0.0, 100.0),
-            resets_at: data[reset].as_i64().filter(|t| *t > 0),
+            resets_at,
         });
     }
     r.plan = data["plan"].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
@@ -740,6 +750,27 @@ mod tests {
         assert_eq!(r.window(Period::Day).unwrap().used_percent, 20.0);
         assert_eq!(r.window(Period::Week).unwrap().used_percent, 65.0);
         assert_eq!(r.window(Period::Week).unwrap().resets_at, None);
+    }
+
+    #[test]
+    fn windsurf_exhausted_window_is_kept() {
+        // daily remaining 0 was left out of the proto; its reset time is still there.
+        let r = parse_windsurf(&json!({"plan": "Pro", "daily_remaining": null, "weekly_remaining": 40,
+            "daily_reset": 1_793_300_000, "weekly_reset": 1_793_900_000}));
+        assert!(r.ok);
+        assert_eq!(r.window(Period::Day).unwrap().used_percent, 100.0);
+        assert_eq!(r.window(Period::Week).unwrap().used_percent, 60.0);
+        // No remaining and no reset: nothing to show for that window.
+        let r = parse_windsurf(&json!({"daily_remaining": null, "weekly_remaining": null, "daily_reset": null, "weekly_reset": 0}));
+        assert!(!r.ok);
+        assert!(WINDSURF.script.contains("left(14, 17)"));
+    }
+
+    #[test]
+    fn claude_script_prefers_paid_org() {
+        for cap in ["claude_max", "claude_pro", "raven", "enterprise"] {
+            assert!(CLAUDE.script.contains(cap));
+        }
     }
 
     #[test]

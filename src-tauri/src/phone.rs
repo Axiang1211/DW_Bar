@@ -1,10 +1,14 @@
 //! iPhone widget sync: after each refresh, seal the usage (+ this computer's battery) with the
 //! pairing key and upload it to the relay. Only changes are uploaded, plus a heartbeat every
-//! 30 minutes so the phone can tell the computer is still on.
+//! 30 minutes (on its own timer, whatever the refresh interval) so the phone can tell the
+//! computer is still on.
 use crate::state::AppState;
 use dwbar_core::{config::PhoneConfig, log, phone};
 use serde::Serialize;
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicBool, AtomicI64, Ordering},
+    Mutex,
+};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
@@ -43,6 +47,38 @@ fn set_status(app: &AppHandle, status: Status) {
 
 /// Called by the quota thread after every refresh.
 pub fn after_refresh(app: &AppHandle) {
+    REFRESHED.store(true, Ordering::SeqCst);
+    sync(app, false);
+}
+
+/// The heartbeat must not depend on the refresh interval (which can be longer than the
+/// phone's 50-minute "stale" mark): check once a minute and re-upload the last numbers
+/// when 30 minutes have passed since the last upload.
+pub fn start_heartbeat(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::Builder::new()
+        .name("dwbar-phone".into())
+        .spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(60));
+            if app.state::<AppState>().inner.lock().unwrap().quitting {
+                break;
+            }
+            // Before the first refresh there is nothing worth sending yet.
+            if REFRESHED.load(Ordering::SeqCst) {
+                sync(&app, true);
+            }
+        })
+        .ok();
+}
+
+/// A refresh has finished at least once since start.
+static REFRESHED: AtomicBool = AtomicBool::new(false);
+/// Unix seconds of the last upload attempt (heartbeat retries at most every 5 minutes).
+static LAST_TRY: AtomicI64 = AtomicI64::new(0);
+const RETRY_SECS: i64 = 5 * 60;
+
+/// Upload when the numbers changed (`heartbeat_only` = false) or when the heartbeat is due.
+fn sync(app: &AppHandle, heartbeat_only: bool) {
     let (cfg, snapshot) = {
         let state = app.state::<AppState>();
         let s = state.inner.lock().unwrap();
@@ -55,11 +91,21 @@ pub fn after_refresh(app: &AppHandle) {
     };
     let print = phone::fingerprint(&snapshot);
     let now = dwbar_core::now();
-    if let Some((last, at)) = LAST.lock().unwrap().as_ref() {
-        if *last == print && now - at < HEARTBEAT_SECS {
-            return;
+    let due = match LAST.lock().unwrap().as_ref() {
+        Some((last, at)) => {
+            let due = now - at >= HEARTBEAT_SECS;
+            if !due && (heartbeat_only || *last == print) {
+                return;
+            }
+            due
         }
+        // Nothing uploaded yet (or the last try failed): the heartbeat retries too.
+        None => true,
+    };
+    if heartbeat_only && due && now - LAST_TRY.load(Ordering::SeqCst) < RETRY_SECS {
+        return;
     }
+    LAST_TRY.store(now, Ordering::SeqCst);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         match upload(&cfg, &snapshot).await {

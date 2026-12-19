@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 @main
 struct DWBarApp: App {
@@ -39,8 +38,9 @@ final class AppModel: ObservableObject {
         Task { await refresh() }
     }
 
-    func pasteLink() {
-        guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+    /// What the system Paste button handed over (no "Allow Paste" prompt: the user tapped it).
+    func pasted(_ text: String?) {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
               let url = URL(string: text) else {
             notice = String(localized: "剪貼簿裡沒有配對連結")
             return
@@ -57,15 +57,24 @@ final class AppModel: ObservableObject {
     }
 
     func refresh() async {
-        guard pairing != nil else { return }
+        guard pairing != nil, !loading else { return }
         loading = true
         defer { loading = false }
         do {
-            snapshot = try await SyncStore.shared.fetch()
+            let snap = try await SyncStore.shared.fetch()
+            snapshot = snap
             error = nil
+            SyncStore.reloadWidgets()
+            // Icons are downloaded here, in the app, and picked up by the widget from the
+            // App Group (the widget itself only fetches missing ones, briefly). Not awaited,
+            // so pull-to-refresh doesn't wait for icon sites.
+            let agents = snap.agents.map(\.agent)
+            Task {
+                if await LogoStore.shared.prefetch(agents) { SyncStore.reloadWidgets() }
+            }
         } catch {
             self.error = error.localizedDescription
+            SyncStore.reloadWidgets()
         }
-        SyncStore.reloadWidgets()
     }
 }

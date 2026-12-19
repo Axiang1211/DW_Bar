@@ -33,6 +33,22 @@ pub const RESET: Effects = Effects {
     extend_frame: false,
 };
 
+/// What the styler remembers about a window it changed, so turning styling off can put
+/// it back. `RESET` cannot express the title bar: DWM has no "default" for dark mode.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Original {
+    /// DWMWA_USE_IMMERSIVE_DARK_MODE before DW Bar first touched the window (`None` = unreadable).
+    pub dark: Option<bool>,
+    /// DW Bar has written the dark-mode attribute on this window.
+    pub dark_changed: bool,
+}
+
+/// The effects that undo DW Bar's changes on a window: `RESET`, plus its original title
+/// bar mode when DW Bar changed it (light when the original could not be read).
+pub fn reset_for(original: &Original) -> Effects {
+    Effects { dark: original.dark_changed.then(|| original.dark.unwrap_or(false)), ..RESET }
+}
+
 /// `#rrggbb` → COLORREF (0x00BBGGRR).
 pub fn colorref(hex: &str) -> Option<u32> {
     let h = hex.trim().trim_start_matches('#');
@@ -137,6 +153,17 @@ mod tests {
         assert_eq!(effects(&StyleConfig::default(), None).border, COLOR_DEFAULT);
         assert_eq!(effects(&cfg, Some(0x123456)).border, 0x123456);
         assert_eq!(effects(&StyleConfig::default(), None).backdrop, 3);
+    }
+
+    #[test]
+    fn reset_restores_the_title_bar() {
+        // Never changed: leave the app's own choice alone.
+        assert_eq!(reset_for(&Original { dark: Some(true), dark_changed: false }), RESET);
+        let back = reset_for(&Original { dark: Some(true), dark_changed: true });
+        assert_eq!(back.dark, Some(true));
+        assert_eq!(back.backdrop, RESET.backdrop);
+        // Unknown original: light (0), Windows' own default.
+        assert_eq!(reset_for(&Original { dark: None, dark_changed: true }).dark, Some(false));
     }
 
     #[test]

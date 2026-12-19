@@ -1,5 +1,5 @@
 import {
-  $, $$, invoke, listen, ringSVG, left, win, level, applyTheme, applyIconStyle, resetText, untilText, AGENTS,
+  $, $$, invoke, listen, ringSVG, left, win, level, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS,
   t, tb, setLang, localizePage, locale, windowLevel, batterySVG,
 } from "./common.js";
 import { LANGS } from "./i18n.js";
@@ -28,19 +28,29 @@ listen("account-linked", (e) => {
 
 // ───────── saving ─────────
 let saveTimer = 0;
+let saving = false;
+// Changes not sent yet. A save can still be on its way when the next change comes in;
+// its answer must not wipe that newer change, so renderAll() puts it back on top.
+let pending = {};
 function save(patch) {
   Object.assign(config, patch);
+  Object.assign(pending, patch);
   applyTheme(config.theme);
   applyIconStyle(config.icon_style);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     saveTimer = 0;
+    Object.assign(config, pending);
+    pending = {};
+    saving = true;
     try {
       state = await invoke("save_config", { config });
       toast(t("已儲存"));
       renderAll();
     } catch (err) {
       toast(tb(String(err)));
+    } finally {
+      saving = false;
     }
   }, 250);
 }
@@ -132,6 +142,15 @@ function bindControls() {
       toast(t("已產生新的配對"));
     } catch (err) {
       toast(tb(String(err)));
+    }
+  });
+  $("#phoneCopy").addEventListener("click", async () => {
+    if (!state.phone_link) return;
+    try {
+      await navigator.clipboard.writeText(state.phone_link);
+      toast(t("已複製配對連結"));
+    } catch {
+      toast(t("無法存取剪貼簿"));
     }
   });
   $("#reloadLog").addEventListener("click", loadLog);
@@ -314,6 +333,7 @@ function syncPosition() {
   if (!onWindows()) {
     // macOS: no taskbar — the centre cell floats just above the Dock.
     POSITIONS.taskbar = ["Dock 上方 · 懸浮膠囊", "懸浮在 Dock 正上方中央，跟著你切換的每個桌面空間。"];
+    POSITIONS.b = ["正下方 · 懸浮 HUD", "橫向排列在 Dock 正上方中央。"];
   }
   $$("#posGrid button").forEach((b) => {
     const on = b.dataset.pos === pos;
@@ -331,7 +351,9 @@ function syncPosition() {
 function bar(q, w) {
   const r = left(w);
   const lv = windowLevel(q, w);
-  const reset = w.resets_at ? t("{time} 重置 · 還有 {left}", { time: resetText(w.resets_at), left: untilText(w.resets_at) }) : "";
+  const reset = resetPassed(w)
+    ? t("已重置 · 等待更新")
+    : w.resets_at ? t("{time} 重置 · 還有 {left}", { time: resetText(w.resets_at), left: untilText(w.resets_at) }) : "";
   return `<div class="bar">
     <div class="bar-top"><span>${escapeHtml(tb(w.label))}</span><b>${t("剩 {n}%", { n: Math.round(r) })}</b></div>
     <div class="bar-track"><div class="bar-fill ${lv === "wk" ? "wk" : "lv-" + lv}" style="width:${r}%"></div></div>
@@ -537,7 +559,8 @@ function renderIconPreview() {
 
 let shownLang = null;
 function renderAll() {
-  config = structuredClone(state.config);
+  // Changes still waiting to be saved stay on top of the saved snapshot.
+  config = Object.assign(structuredClone(state.config), pending);
   const l = setLang(config.language);
   if (l !== shownLang) {
     // Text built once (static HTML, agent rows, material tiles) is redone in the new language.
@@ -550,6 +573,12 @@ function renderAll() {
   $$("[data-os=windows]").forEach((el) => {
     if (!onWindows()) el.hidden = true;
   });
+  // Wording that names the taskbar / Start menu is swapped for the Mac's Dock / Applications.
+  if (!onWindows()) {
+    $("#posHint").textContent = t("九宮格八向定位：中間是 Dock 上方，其他位置會變成懸浮膠囊。");
+    $("#themeHint").textContent = t("跟隨系統會依 macOS 的深色／淺色模式切換。");
+    $("#quitDesc").textContent = t("關閉膠囊與背景更新。之後可從「應用程式」檔案夾或 Launchpad 再開啟。");
+  }
   applyTheme(config.theme);
   applyIconStyle(config.icon_style);
   const bat = config.gauge_style === "battery";
@@ -571,11 +600,15 @@ $("#brandRing").innerHTML = ringSVG("dw", { windows: [{ period: "five_hour", use
 $("#legendRing").innerHTML = ringSVG("dw", { windows: [{ period: "five_hour", used_percent: 32 }, { period: "week", used_percent: 55 }] });
 bindControls();
 listen("state", (e) => {
-  // Don't clobber an edit that is about to be saved with an older snapshot.
-  if (saveTimer) return;
+  // Don't clobber an edit that is about to be saved (or being saved) with an older snapshot.
+  if (saveTimer || saving) return;
   state = e.payload;
   renderAll();
 });
+// Keep the countdowns (and windows whose reset has passed) current on the usage page.
+setInterval(() => {
+  if (state && config && !saveTimer && $("#page-usage").classList.contains("on")) renderUsage();
+}, 30000);
 invoke("get_state").then((s) => {
   state = s;
   renderAll();

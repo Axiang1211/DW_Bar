@@ -16,35 +16,70 @@ struct UsageProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (UsageEntry) -> Void) {
-        if context.isPreview {
+        let store = SyncStore.shared
+        let paired = store.pairing != nil
+        // The widget gallery shows sample numbers until a computer is paired; once paired,
+        // only real data (or the waiting state when nothing has arrived yet).
+        if context.isPreview && !paired {
             completion(placeholder(in: context))
             return
         }
-        let store = SyncStore.shared
-        completion(UsageEntry(date: .now, snapshot: store.cached ?? .demo, paired: store.pairing != nil, error: nil))
+        completion(UsageEntry(date: .now, snapshot: store.cached, paired: paired, error: nil))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<UsageEntry>) -> Void) {
         Task {
             let store = SyncStore.shared
+            let paired = store.pairing != nil
             var snapshot = store.cached
             var message: String?
-            if store.pairing != nil {
+            if paired {
                 do {
                     snapshot = try await store.fetch()
                 } catch {
                     message = error.localizedDescription
                 }
             }
-            // Countdowns are drawn as text: one entry every 10 minutes for the next hour,
-            // then WidgetKit asks again (it decides the real refresh budget).
             let now = Date()
-            let entries = (0..<6).map { i in
-                UsageEntry(date: now.addingTimeInterval(Double(i) * 600), snapshot: snapshot,
-                           paired: store.pairing != nil, error: message)
+            let entries = Self.entryDates(from: now, snapshot: snapshot).map {
+                UsageEntry(date: $0, snapshot: snapshot, paired: paired, error: message)
             }
-            completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
+            // Ask again in 30 minutes (≈48 refreshes a day, inside WidgetKit's budget). The
+            // entries run for hours, so the widget stays right even if WidgetKit waits longer.
+            completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(30 * 60))))
+
+            // Missing icons only, with a short timeout, after the timeline is handed over.
+            // They show from the next refresh on; the app downloads the rest.
+            if let agents = snapshot?.agents.map(\.agent), !agents.isEmpty {
+                await LogoStore.shared.prefetch(agents, refreshOld: false, timeout: 5)
+            }
         }
+    }
+
+    /// When the widget needs redrawing: every 10 minutes for the next 6 hours, plus the exact
+    /// moments a window resets, a countdown drops under a day (it turns into a live timer),
+    /// and the computer counts as offline.
+    static func entryDates(from now: Date, snapshot: SyncSnapshot?) -> [Date] {
+        let horizon = now.addingTimeInterval(6 * 3600)
+        var dates = (0..<36).map { now.addingTimeInterval(Double($0) * 600) }
+        if let s = snapshot {
+            for a in s.agents {
+                for w in a.windows {
+                    guard let r = w.resetDate else { continue }
+                    dates.append(r)
+                    dates.append(r.addingTimeInterval(-24 * 3600))
+                }
+            }
+            dates.append(s.updated.addingTimeInterval(50 * 60 + 1))
+        }
+        // Exact reset moments are kept even when close to a periodic entry; only real
+        // duplicates (under a second apart) are dropped.
+        var out: [Date] = []
+        for d in dates.filter({ $0 >= now && $0 <= horizon }).sorted() {
+            if let last = out.last, d.timeIntervalSince(last) < 1 { continue }
+            out.append(d)
+        }
+        return out
     }
 }
 
@@ -58,9 +93,9 @@ struct AgentTile: View {
     var showCountdown = true
 
     var body: some View {
-        let g = Gauge(agent)
+        let g = Gauge(agent, now: now)
         VStack(spacing: 2) {
-            DWRing(agent: agent)
+            DWRing(agent: agent, now: now)
                 .frame(width: ringSize, height: ringSize)
             Text(g.main.map { "\(Int($0.rounded()))%" } ?? "–")
                 .font(.system(size: ringSize * 0.27, weight: .bold, design: .rounded))
@@ -69,11 +104,13 @@ struct AgentTile: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             if showCountdown {
-                Text(Countdown.text(until: g.reset, now: now) ?? " ")
+                CountdownText(until: g.reset, didReset: g.didReset, now: now)
                     .font(.system(size: max(9, ringSize * 0.17), weight: .medium))
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
             }
         }
         .frame(maxWidth: .infinity)
@@ -138,6 +175,56 @@ struct NotPairedView: View {
     }
 }
 
+/// Not paired / waiting / error on the Lock Screen: a symbol in the circle, a short line
+/// in the rectangle (the home screen views are far too big there).
+struct AccessoryStatusView: View {
+    enum Kind { case notPaired, waiting, error }
+    var kind: Kind
+    var message: String?
+    var family: WidgetFamily
+
+    var body: some View {
+        if family == .accessoryCircular {
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .widgetAccentable()
+            }
+        } else {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .semibold))
+                    .widgetAccentable()
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("DW Bar").font(.headline).lineLimit(1)
+                    Text(text)
+                        .font(.caption)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private var symbol: String {
+        switch kind {
+        case .notPaired: return "link"
+        case .waiting: return "hourglass"
+        case .error: return "exclamationmark.triangle"
+        }
+    }
+
+    private var text: String {
+        switch kind {
+        case .notPaired: return String(localized: "打開 App 配對電腦")
+        case .waiting: return String(localized: "等待電腦同步…")
+        case .error: return message ?? String(localized: "沒有資料")
+        }
+    }
+}
+
 // MARK: - Families
 
 struct UsageWidgetView: View {
@@ -146,7 +233,9 @@ struct UsageWidgetView: View {
 
     var body: some View {
         Group {
-            if !entry.paired {
+            if isAccessory && (!entry.paired || entry.snapshot == nil) {
+                AccessoryStatusView(kind: accessoryKind, message: entry.error, family: family)
+            } else if !entry.paired {
                 NotPairedView()
             } else if let s = entry.snapshot {
                 switch family {
@@ -167,6 +256,15 @@ struct UsageWidgetView: View {
             }
         }
         .containerBackground(for: .widget) { WidgetBackground() }
+    }
+
+    private var accessoryKind: AccessoryStatusView.Kind {
+        if !entry.paired { return .notPaired }
+        return entry.error == nil ? .waiting : .error
+    }
+
+    private var isAccessory: Bool {
+        family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline
     }
 
     /// Battery first (when the computer has one), then the AIs.
@@ -257,12 +355,13 @@ struct UsageWidgetView: View {
 
     private func circular(_ s: SyncSnapshot) -> some View {
         // The AI that runs out first.
-        let a = s.agents.filter(\.ok).min { (Gauge($0).main ?? 101) < (Gauge($1).main ?? 101) }
+        let now = entry.date
+        let a = s.agents.filter(\.ok).min { (Gauge($0, now: now).main ?? 101) < (Gauge($1, now: now).main ?? 101) }
         return ZStack {
             AccessoryWidgetBackground()
             if let a {
-                DWRing(agent: a, showLogo: false).padding(3)
-                Text(Gauge(a).main.map { "\(Int($0.rounded()))" } ?? "–")
+                DWRing(agent: a, now: now, showLogo: false).padding(3)
+                Text(Gauge(a, now: now).main.map { "\(Int($0.rounded()))" } ?? "–")
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .monospacedDigit()
             } else {
@@ -271,16 +370,26 @@ struct UsageWidgetView: View {
         }
     }
 
+    @ViewBuilder
     private func rectangular(_ s: SyncSnapshot) -> some View {
+        let shown = Array(s.agents.filter(\.ok).prefix(3))
+        if shown.isEmpty {
+            AccessoryStatusView(kind: .error, message: String(localized: "沒有資料"), family: family)
+        } else {
+            rectangularRings(shown)
+        }
+    }
+
+    private func rectangularRings(_ shown: [Agent]) -> some View {
         HStack(spacing: 6) {
-            ForEach(s.agents.filter(\.ok).prefix(3)) { a in
+            ForEach(shown) { a in
                 VStack(spacing: 1) {
-                    DWRing(agent: a, showLogo: false)
+                    DWRing(agent: a, now: entry.date, showLogo: false)
                         .overlay {
                             Text(Monogram.of(a.agent)).font(.system(size: 10, weight: .bold, design: .rounded))
                         }
                         .frame(width: 30, height: 30)
-                    Text(Gauge(a).main.map { "\(Int($0.rounded()))%" } ?? "–")
+                    Text(Gauge(a, now: entry.date).main.map { "\(Int($0.rounded()))%" } ?? "–")
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                 }
@@ -295,9 +404,9 @@ struct LargeRow: View {
     var now: Date
 
     var body: some View {
-        let g = Gauge(agent)
+        let g = Gauge(agent, now: now)
         HStack(spacing: 10) {
-            DWRing(agent: agent).frame(width: 40, height: 40)
+            DWRing(agent: agent, now: now).frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(agent.name).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -308,8 +417,10 @@ struct LargeRow: View {
                         .foregroundStyle(g.blocked ? .secondary : .primary)
                 }
                 if agent.ok {
-                    ForEach(Array(agent.windows.prefix(2).enumerated()), id: \.offset) { _, w in
-                        WindowBar(window: w, color: w.isLong && g.mode == .split ? Palette.weekly : Palette.color(Level(remaining: w.left)), now: now)
+                    // The same two windows the ring draws (short, then long).
+                    let shown = [agent.shortWindow, agent.longWindow].compactMap { $0 }
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, w in
+                        WindowBar(window: w, color: w.isLong && g.mode == .split ? Palette.weekly : Palette.color(Level(remaining: w.left(at: now))), now: now)
                     }
                 } else {
                     Text(agent.notice ?? String(localized: "沒有資料"))
@@ -332,12 +443,13 @@ struct WindowBar: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Palette.track)
-                    Capsule().fill(color).frame(width: geo.size.width * window.left / 100)
+                    Capsule().fill(color).frame(width: geo.size.width * window.left(at: now) / 100)
                 }
             }
             .frame(height: 5)
-            Text(Countdown.text(until: window.resetDate, now: now) ?? "")
+            CountdownText(until: window.upcomingReset(at: now), didReset: window.hasReset(at: now), now: now, alignment: .trailing)
                 .font(.system(size: 10, weight: .medium))
+                .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: 58, alignment: .trailing)
                 .lineLimit(1)

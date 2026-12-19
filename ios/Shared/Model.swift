@@ -2,6 +2,9 @@ import Foundation
 
 /// What DW Bar on the computer uploads (decrypted). Mirrors `dwbar_core::phone::snapshot`.
 struct SyncSnapshot: Codable, Equatable {
+    /// The newest snapshot format this app understands.
+    static let supportedVersion = 1
+
     var v: Int
     var at: Int
     var device: Device
@@ -34,6 +37,11 @@ struct Agent: Codable, Equatable, Identifiable {
     var windows: [UsageWindow]
 
     var id: String { agent }
+
+    /// The short window (5 h, else day) and the long one (week, else month): the two that
+    /// the ring draws. Everything that shows windows picks them the same way.
+    var shortWindow: UsageWindow? { windows.first { $0.period == "five_hour" } ?? windows.first { $0.period == "day" } }
+    var longWindow: UsageWindow? { windows.first { $0.period == "week" } ?? windows.first { $0.period == "month" } }
 }
 
 struct UsageWindow: Codable, Equatable {
@@ -42,9 +50,23 @@ struct UsageWindow: Codable, Equatable {
     var used: Double
     var resets_at: Int?
 
+    /// Remaining percent as the computer last read it.
     var left: Double { max(0, min(100, 100 - used)) }
     var resetDate: Date? { resets_at.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
     var isLong: Bool { period == "week" || period == "month" }
+
+    /// True once the reset time has passed. The computer may be off, so nobody has read the
+    /// new numbers yet, but the window is full again.
+    func hasReset(at now: Date) -> Bool {
+        guard let r = resetDate else { return false }
+        return r <= now
+    }
+
+    /// Remaining percent at `now`: 100 after the reset time has passed.
+    func left(at now: Date) -> Double { hasReset(at: now) ? 100 : left }
+
+    /// The reset still ahead of `now` (nil once it has passed: the next one is unknown).
+    func upcomingReset(at now: Date) -> Date? { hasReset(at: now) ? nil : resetDate }
 }
 
 enum Level: String {
@@ -72,25 +94,37 @@ struct Gauge {
     /// When the shown number comes back.
     var reset: Date?
 
-    init(_ a: Agent) {
-        let s = a.windows.first { $0.period == "five_hour" } ?? a.windows.first { $0.period == "day" }
-        let l = a.windows.first { $0.period == "week" } ?? a.windows.first { $0.period == "month" }
-        short = s?.left
-        long = l?.left
+    /// The shown window's reset time has passed since the computer last uploaded.
+    var didReset: Bool
+
+    init(_ a: Agent, now: Date = .now) {
+        let s = a.shortWindow
+        let l = a.longWindow
+        short = s?.left(at: now)
+        long = l?.left(at: now)
+        let shown: UsageWindow?
         if s == nil, let l {
             mode = .laps
-            main = l.left
+            main = l.left(at: now)
             blocked = false
-            level = Level(remaining: l.left)
-            reset = l.resetDate
+            level = Level(remaining: main)
+            shown = l
         } else {
             mode = .split
             blocked = (s != nil && (long ?? 100) < 0.5)
             main = short ?? long
             level = blocked ? .off : Level(remaining: short)
-            reset = blocked ? l?.resetDate : (s?.resetDate ?? l?.resetDate)
+            if blocked {
+                shown = l
+            } else if let s, s.resets_at != nil {
+                shown = s
+            } else {
+                shown = l ?? s
+            }
         }
-        if !a.ok { level = .none; main = nil }
+        reset = shown?.upcomingReset(at: now)
+        didReset = shown?.hasReset(at: now) ?? false
+        if !a.ok { level = .none; main = nil; didReset = false }
     }
 }
 

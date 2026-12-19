@@ -32,25 +32,64 @@ actor LogoStore {
         return UIImage(contentsOfFile: url.path)
     }
 
-    /// Download icons that are missing or older than a week.
-    func prefetch(_ agents: [String]) async {
-        guard let folder = Self.folder else { return }
+    /// How long to wait before trying an icon again after every source failed.
+    static let retryAfterFailure: TimeInterval = 24 * 3600
+
+    /// Download icons that are missing (and, with `refreshOld`, ones older than a week).
+    /// * The app calls this after a refresh: `refreshOld: true`, normal timeouts.
+    /// * The widget calls it only after handing WidgetKit its timeline, for missing icons,
+    ///   with a short timeout, so a slow icon site never holds up the widget.
+    /// Icons whose sources all failed are skipped for a day instead of retried every refresh.
+    /// Returns true when at least one icon was saved.
+    @discardableResult
+    func prefetch(_ agents: [String], refreshOld: Bool = true, timeout: TimeInterval = 15) async -> Bool {
+        guard let folder = Self.folder else { return false }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for agent in agents {
-            guard let url = Self.file(agent) else { continue }
+        let defaults = SyncStore.shared.defaults
+        // The app and the widget remember failures separately: a 5-second miss in the widget
+        // shouldn't stop the app from trying with its longer timeout.
+        let failuresKey = refreshOld ? "logoFailures.app" : "logoFailures.widget"
+        var failures = defaults.dictionary(forKey: failuresKey) as? [String: Double] ?? [:]
+        let now = Date()
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = timeout
+        config.waitsForConnectivity = false
+        let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
+        // An overall limit too, so many AIs × two sources can't add up.
+        let deadline = now.addingTimeInterval(timeout * 3)
+        var any = false
+
+        for agent in Set(agents).sorted() {
+            guard let url = Self.file(agent), let list = Self.sources[agent] else { continue }
             if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
-               let date = attrs[.modificationDate] as? Date,
-               Date().timeIntervalSince(date) < 7 * 24 * 3600 { continue }
-            for source in Self.sources[agent] ?? [] {
+               let date = attrs[.modificationDate] as? Date {
+                if !refreshOld || now.timeIntervalSince(date) < 7 * 24 * 3600 { continue }
+            }
+            if let failed = failures[agent], now.timeIntervalSince1970 - failed < Self.retryAfterFailure { continue }
+            if Date() > deadline { break }
+            var saved = false
+            var cut = false
+            for source in list {
+                if Date() > deadline { cut = true; break }
                 guard let src = URL(string: source),
-                      let result = try? await URLSession.shared.data(from: src),
+                      let result = try? await session.data(from: src),
                       (result.1 as? HTTPURLResponse)?.statusCode == 200,
                       let png = Self.png(from: result.0, size: 96)
                 else { continue }
-                try? png.write(to: url, options: .atomic)
+                if (try? png.write(to: url, options: .atomic)) != nil { saved = true }
                 break
             }
+            if saved {
+                any = true
+                failures[agent] = nil
+            } else if !cut {
+                failures[agent] = now.timeIntervalSince1970
+            }
         }
+        defaults.set(failures, forKey: failuresKey)
+        return any
     }
 
     /// Decode PNG / ICO / anything ImageIO reads, pick the largest frame, scale to `size`.
