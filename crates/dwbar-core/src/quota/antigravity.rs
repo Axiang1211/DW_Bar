@@ -375,6 +375,25 @@ fn period_of(text: &str) -> Period {
     }
 }
 
+/// `remainingFraction` of a quota object. proto3 JSON leaves out fields equal to zero, so an
+/// exhausted quota arrives as `{"resetTime": …}` with no fraction: a quota object that is
+/// present but has no fraction means nothing is left.
+fn quota_fraction(q: &Value) -> Option<f64> {
+    match q.get("remainingFraction").and_then(Value::as_f64) {
+        Some(f) => Some(f),
+        None if q.is_object() => Some(0.0),
+        None => None,
+    }
+}
+
+/// Remaining fraction of a summary bucket: its `remaining` object, else a flat field.
+fn fraction_of(b: &Value) -> Option<f64> {
+    if let Some(f) = b["remainingFraction"].as_f64() {
+        return Some(f);
+    }
+    quota_fraction(&b["remaining"])
+}
+
 /// Parse the probe output: quota summary groups first, else per-model quotas from user status.
 pub fn parse(v: &Value) -> Reading {
     let mut r = Reading::empty("antigravity", NAME);
@@ -382,7 +401,7 @@ pub fn parse(v: &Value) -> Reading {
     for group in summary["groups"].as_array().into_iter().flatten() {
         let gname = group["displayName"].as_str().unwrap_or("模型");
         for b in group["buckets"].as_array().into_iter().flatten() {
-            let Some(frac) = b["remaining"]["remainingFraction"].as_f64().or_else(|| b["remainingFraction"].as_f64()) else {
+            let Some(frac) = fraction_of(b) else {
                 continue;
             };
             let cadence = [&b["window"], &b["bucketId"], &b["displayName"]]
@@ -409,7 +428,7 @@ pub fn parse(v: &Value) -> Reading {
         let models = v["status"]["userStatus"]["cascadeModelConfigData"]["clientModelConfigs"].as_array().cloned().unwrap_or_default();
         let lowest = models
             .iter()
-            .filter_map(|m| Some((m["quotaInfo"]["remainingFraction"].as_f64()?, m)))
+            .filter_map(|m| Some((quota_fraction(&m["quotaInfo"])?, m)))
             .min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((frac, m)) = lowest {
             r.windows.push(Window {
@@ -509,6 +528,27 @@ mod tests {
         // "ab" in UTF-16LE = 61 00 62 00
         assert_eq!(encoded("ab"), "YQBiAA==");
         assert_eq!(encoded("a"), "YQA=");
+    }
+
+    #[test]
+    fn exhausted_buckets_omit_the_fraction() {
+        // proto3 JSON drops remainingFraction when it is 0.
+        let r = parse(&json!({"summary": {"groups": [{"displayName": "Gemini", "buckets": [
+            {"bucketId": "gemini-5h", "remaining": {"resetTime": "2026-10-29T12:00:00Z"}},
+            {"bucketId": "gemini-weekly", "remaining": {"remainingFraction": 0.5}},
+            {"bucketId": "no-quota-info"}
+        ]}]}}));
+        assert!(r.ok);
+        assert_eq!(r.windows.len(), 2);
+        let five = r.window(Period::FiveHour).unwrap();
+        assert_eq!(five.used_percent, 100.0);
+        assert!(five.resets_at.is_some());
+        let legacy = parse(&json!({"status": {"userStatus": {"cascadeModelConfigData": {"clientModelConfigs": [
+            {"quotaInfo": {"remainingFraction": 0.9}},
+            {"quotaInfo": {"resetTime": "2026-10-29T12:00:00Z"}},
+            {"modelName": "no quota"}
+        ]}}}}));
+        assert_eq!(legacy.window(Period::FiveHour).unwrap().used_percent, 100.0);
     }
 
     #[test]

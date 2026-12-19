@@ -7,9 +7,16 @@ const dir = process.argv[2] || "out";
 const conf = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8"));
 const version = conf.version;
 const base = `https://github.com/Axiang1211/DW_Bar/releases/download/v${version}/`;
+// The updater looks for `{os}-{arch}-{installer}` first, then `{os}-{arch}`, so an MSI
+// install updates with the MSI and an NSIS install with setup.exe. The bare keys stay for
+// clients that ask without an installer type.
 const files = {
   "windows-x86_64": "DW-Bar-Setup.exe",
+  "windows-x86_64-nsis": "DW-Bar-Setup.exe",
+  "windows-x86_64-msi": "DW-Bar.msi",
   "windows-aarch64": "DW-Bar-Setup-arm64.exe",
+  "windows-aarch64-nsis": "DW-Bar-Setup-arm64.exe",
+  "windows-aarch64-msi": "DW-Bar-arm64.msi",
   "darwin-aarch64": "DW-Bar.app.tar.gz",
   "darwin-x86_64": "DW-Bar.app.tar.gz",
 };

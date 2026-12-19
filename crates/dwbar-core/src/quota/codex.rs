@@ -75,9 +75,7 @@ pub fn read(custom: Option<&str>) -> Reading {
             Reading::failed("codex", NAME, notice)
         }
         (None, None) => {
-            let why = engine
-                .stderr_preview(200)
-                .unwrap_or_else(|| "Codex 沒有在 30 秒內回覆用量".into());
+            let why = engine.failure(200, "Codex 沒有在 30 秒內回覆用量");
             Reading::failed("codex", NAME, why)
         }
     }

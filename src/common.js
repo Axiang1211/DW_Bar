@@ -21,8 +21,14 @@ export const AGENTS = {
   dw: { name: "DW Bar", mono: "DW" },
 };
 
-/** Remaining percent (the prototype shows what is left, not what is used). */
-export const left = (w) => (w ? Math.max(0, Math.min(100, 100 - w.used_percent)) : null);
+/** True once a window's reset time has passed (the reading is older than the reset). */
+export const resetPassed = (w) => !!w?.resets_at && w.resets_at <= Date.now() / 1000;
+
+/**
+ * Remaining percent (the prototype shows what is left, not what is used). A window whose
+ * reset time has already passed counts as full until the next refresh brings new numbers.
+ */
+export const left = (w) => (w ? (resetPassed(w) ? 100 : Math.max(0, Math.min(100, 100 - w.used_percent))) : null);
 
 /** ok ≥ 50 % left, warn ≥ 20 %, crit below. */
 export function level(remaining) {
@@ -37,15 +43,18 @@ export const win = (reading, period) => reading?.windows?.find((w) => w.period =
 export const shortWin = (r) => win(r, "five_hour") || win(r, "day");
 export const longWin = (r) => win(r, "week") || win(r, "month");
 
-/** "14:30" today, "週四 09:00" this week, "10/31 09:00" later. */
+/** "14:30" today, "明天 {time}" tomorrow, "週四 09:00" within the week, "10/31 09:00" later. */
 export function resetText(unix) {
   if (!unix) return "";
   const d = new Date(unix * 1000);
   const now = new Date();
   const hm = d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false });
-  const days = (d - now) / 86400000;
-  if (d.toDateString() === now.toDateString()) return hm;
-  if (days < 6.5) return `${d.toLocaleDateString(locale(), { weekday: "short" })} ${hm}`;
+  // Calendar days between local midnights (rounded so a DST change doesn't skew it).
+  const midnight = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((midnight(d) - midnight(now)) / 86400000);
+  if (days === 0) return hm;
+  if (days === 1) return t("明天 {time}", { time: hm });
+  if (days >= 2 && days <= 6) return `${d.toLocaleDateString(locale(), { weekday: "short" })} ${hm}`;
   return `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 
@@ -257,7 +266,7 @@ export function tooltip(reading) {
   if (gauge(reading).blocked) lines.push(t("每週額度已用完，要等每週重置後才能再用"));
   for (const w of reading.windows) {
     const r = left(w);
-    const reset = w.resets_at ? t("（{time} 重置）", { time: resetText(w.resets_at) }) : "";
+    const reset = resetPassed(w) ? t("（已重置）") : w.resets_at ? t("（{time} 重置）", { time: resetText(w.resets_at) }) : "";
     lines.push(`${tb(w.label)}　${t("剩 {n}%", { n: Math.round(r) })}${reset}`);
   }
   if (reading.plan) lines.push(`${t("方案")}　${reading.plan}`);

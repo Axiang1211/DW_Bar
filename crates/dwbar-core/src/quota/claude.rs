@@ -45,6 +45,8 @@ pub fn read(custom: Option<&str>) -> Reading {
         "--output-format",
         "stream-json",
         "--verbose",
+        // Start none of the user's MCP servers for this one query (no --mcp-config is given).
+        "--strict-mcp-config",
     ];
     if let Some(s) = settings_arg.as_deref() {
         args.extend(["--settings", s]);
@@ -70,9 +72,7 @@ pub fn read(custom: Option<&str>) -> Reading {
             return reading;
         }
     }
-    let why = engine
-        .stderr_preview(200)
-        .unwrap_or_else(|| "Claude Code 沒有在 40 秒內回覆用量".into());
+    let why = engine.failure(200, "Claude Code 沒有在 40 秒內回覆用量");
     Reading::failed("claude", NAME, why)
 }
 

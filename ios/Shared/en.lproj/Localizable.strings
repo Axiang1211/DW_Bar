@@ -1,7 +1,7 @@
 /* DW Bar iPhone app */
 "AI 用量" = "AI usage";
 "各 AI 的 5 小時與每週額度，加上電腦電量。" = "Each AI's 5-hour and weekly limits, plus your computer's battery.";
-"DW Bar 會把電腦上讀到的用量加密後傳到這支 iPhone，顯示在小組件裡。" = "DW Bar encrypts the usage it reads on your computer and sends it to this iPhone for the widget.";
+"DW Bar 會把電腦上讀到的用量加密後傳到這台裝置，顯示在小組件裡。" = "DW Bar encrypts the usage it reads on your computer and sends it to this device for the widget.";
 "充電中" = "Charging";
 "先看示範" = "Try the demo";
 "取消配對" = "Unpair";
@@ -11,10 +11,9 @@
 "打開 DW Bar App 配對電腦" = "Open the DW Bar app to pair a computer";
 "把 AI 用量放上主畫面" = "Your AI usage on the home screen";
 "每週額度已用完，要等每週重置後才能再用" = "Weekly limit used up. Available again after the weekly reset.";
-"用 iPhone 的相機掃描電腦上的 QR Code，點跳出的連結。" = "Scan the QR code on your computer with the iPhone Camera and tap the link.";
-"用量在電腦上加密，只有這支 iPhone 解得開。" = "Usage is encrypted on your computer; only this iPhone can read it.";
+"用相機掃描電腦上的 QR Code，點跳出的連結。" = "Scan the QR code on your computer with the Camera and tap the link.";
+"用量在電腦上加密，只有配對的裝置解得開。" = "Usage is encrypted on your computer; only paired devices can read it.";
 "讀取中…" = "Loading…";
-"貼上配對連結" = "Paste pairing link";
 "這是示範資料。配對電腦後就會顯示你的用量。" = "This is demo data. Pair a computer to see your usage.";
 "重新整理" = "Refresh";
 "長按主畫面 → 編輯 → 加入小工具 → DW Bar。" = "Touch and hold the home screen → Edit → Add Widget → DW Bar.";
@@ -40,3 +39,7 @@
 "電腦在線上" = "Computer online";
 "電腦還沒有上傳資料，確認 DW Bar 已打開同步" = "Your computer hasn't uploaded anything yet. Check that sync is on in DW Bar.";
 "電腦離線" = "Computer offline";
+"已重置" = "Reset";
+"打開 App 配對電腦" = "Open the app to pair";
+"電腦上的 DW Bar 比這個 App 新，請到 App Store 更新 App" = "DW Bar on your computer is newer than this app. Update the app from the App Store.";
+"或在電腦上複製配對連結，再按「貼上」。" = "Or copy the pairing link on your computer, then tap Paste.";

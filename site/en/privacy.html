@@ -15,8 +15,8 @@
   <main class="legal"><div class="wrap">
     <p class="updated" style="margin:0 0 6px"><a href="/privacy">繁體中文</a> · <a href="/zh-cn/privacy">简体中文</a> · <a href="/en/privacy">English</a></p>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: October 30, 2026</p>
-    <p>This policy explains how DW Bar, the desktop app for Windows and macOS made by Dreamsworld (“we”), and this website, dwbar.app.dreamsworld.top, handle your data. In short: <b>DW Bar keeps its data on your computer. We have no server that receives it.</b></p>
+    <p class="updated">Last updated: December 19, 2026</p>
+    <p>This policy explains how DW Bar, the desktop app for Windows and macOS made by Dreamsworld (“we”), the DW Bar app for iPhone and iPad, and this website, dwbar.app.dreamsworld.top, handle your data. In short: <b>DW Bar keeps its data on your computer. Only if you turn on iPhone / iPad sync is your usage encrypted on the computer and passed to your device through our relay server, which stores ciphertext it cannot read.</b></p>
 
     <h2>1. Data DW Bar keeps on your computer</h2>
     <ul>
@@ -37,24 +37,36 @@
       <li><b>Icons</b>: the service icons in the rings are loaded from each service's official website, or from Google's favicon service (www.google.com/s2/favicons) if that fails. These sites receive ordinary request information such as your IP address.</li>
       <li><b>Command-line tools</b>: if Claude Code or Codex is installed, DW Bar may run it in the background to read your limits; those tools connect according to their own policies.</li>
     </ul>
-    <p>DW Bar has <b>no</b> analytics, tracking, advertising or telemetry, and it does not send data to us or any third party.</p>
+    <p>DW Bar has <b>no</b> analytics, tracking, advertising or telemetry, and it does not send readable data to us or any third party. The one exception is iPhone / iPad sync, if you turn it on, which sends only encrypted data (see section 4).</p>
 
-    <h2>4. This website</h2>
+    <h2>4. iPhone / iPad sync (optional)</h2>
+    <p>When you turn on “Sync to iPhone” in DW Bar → Settings → iPhone and pair an iPhone or iPad by scanning the QR code, DW Bar shows your usage in the app and its home screen widgets. This feature is off by default.</p>
+    <ul>
+      <li><b>What is sent</b>: the computer's name and operating system, its battery level and whether it is charging, and for each AI service its name, plan name, status message, the percentage used of each limit and when each limit resets. It never includes account email addresses, passwords, sign-in data or conversations.</li>
+      <li><b>End-to-end encryption</b>: this data is encrypted on your computer with AES-256-GCM before it is uploaded. The key is only in the pairing QR code (pairing link) and exists only on your computer and the devices you pair. It is never sent to our server.</li>
+      <li><b>Relay server</b>: the encrypted data is uploaded to the relay at dwbar.app.dreamsworld.top. The server keeps only the latest ciphertext, the upload time and a hash of a write secret that makes sure only the same computer can replace it. It cannot read your usage. While the computer is on, it uploads when something changes, plus once every 30 minutes so your device can tell the computer is still online.</li>
+      <li><b>Retention</b>: if nothing new is uploaded for 30 days, the data on the server deletes itself. Unpairing or creating a new pairing on the computer deletes the old data right away.</li>
+      <li><b>Cloudflare</b>: like this website, the relay is hosted by Cloudflare, which sees ordinary connection information such as the IP addresses of your computer and device.</li>
+      <li><b>The iPhone / iPad app</b>: the app downloads the ciphertext from the relay, decrypts it on the device and keeps the latest usage in storage shared by the app and its widgets. The AI service icons are downloaded by the app straight from each service's official website (or from Google's favicon service if that fails); those sites receive ordinary request information such as your IP address. The app has no analytics, tracking or advertising.</li>
+    </ul>
+
+    <h2>5. This website</h2>
     <p>This website is served by Cloudflare, which may process ordinary connection information (such as IP address and browser type) for security and performance. Installers are passed through from our releases on GitHub. The website uses no tracking cookies or third-party analytics.</p>
 
-    <h2>5. Deleting your data</h2>
+    <h2>6. Deleting your data</h2>
     <ul>
       <li>In DW Bar, open Settings → AI accounts → <b>Clear sign-in data</b> to sign out of every account and delete the saved sign-in data.</li>
       <li>After uninstalling, you can delete the <code>%LOCALAPPDATA%\DWBar</code> and <code>%LOCALAPPDATA%\app.dwbar.desktop</code> folders to remove everything. The Microsoft Store version is removed completely when you uninstall it.</li>
+      <li>Unpairing in DW Bar → Settings → iPhone on the computer deletes the ciphertext from the relay right away. Unpairing in the iPhone / iPad app, or deleting the app, removes the key and the usage data from the device.</li>
     </ul>
 
-    <h2>6. Children</h2>
+    <h2>7. Children</h2>
     <p>DW Bar is a general productivity tool and does not knowingly collect any data from anyone, including children.</p>
 
-    <h2>7. Changes</h2>
+    <h2>8. Changes</h2>
     <p>If this policy changes in a meaningful way, we will update the date at the top of this page.</p>
 
-    <h2>8. Contact</h2>
+    <h2>9. Contact</h2>
     <p>Questions about this policy: <a href="mailto:axianggaming1211@gmail.com">axianggaming1211@gmail.com</a>.</p>
   </div></main>
   <footer><div class="wrap"><span>© 2026 Dreamsworld · DW Bar</span>

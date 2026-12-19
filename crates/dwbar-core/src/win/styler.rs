@@ -8,17 +8,17 @@
 use super::{class_name, h, Hwnd};
 use crate::{
     config::StyleConfig,
-    style::{self, Effects, WindowFacts},
+    style::{self, Effects, Original, WindowFacts},
 };
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     sync::{Mutex, RwLock},
     time::{Duration, Instant},
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, LPARAM},
     Graphics::Dwm::{
-        DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR,
+        DwmExtendFrameIntoClientArea, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR,
         DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
     },
     System::Threading::{GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION},
@@ -32,8 +32,8 @@ use windows_sys::Win32::{
 };
 
 static CONFIG: RwLock<Option<StyleConfig>> = RwLock::new(None);
-/// Windows DW Bar has changed, so they can be put back.
-static TOUCHED: Mutex<Option<HashSet<Hwnd>>> = Mutex::new(None);
+/// Windows DW Bar has changed, with what they had before, so they can be put back.
+static TOUCHED: Mutex<Option<HashMap<Hwnd, Original>>> = Mutex::new(None);
 /// Windows to style again a moment after they appeared.
 static LATER: Mutex<Vec<(Hwnd, Instant)>> = Mutex::new(Vec::new());
 
@@ -78,6 +78,15 @@ fn set_u32(hwnd: Hwnd, attr: i32, value: u32) {
     }
 }
 
+/// The window's current DWMWA_USE_IMMERSIVE_DARK_MODE, if DWM will say.
+fn dark_mode(hwnd: Hwnd) -> Option<bool> {
+    let mut value: u32 = 0;
+    let hr = unsafe {
+        DwmGetWindowAttribute(h(hwnd), DWMWA_USE_IMMERSIVE_DARK_MODE as u32, &mut value as *mut u32 as *mut _, 4)
+    };
+    (hr >= 0).then_some(value != 0)
+}
+
 fn apply(hwnd: Hwnd, e: &Effects) {
     if let Some(dark) = e.dark {
         set_u32(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, dark as u32);
@@ -107,10 +116,12 @@ fn consider(hwnd: Hwnd, cfg: &StyleConfig, effects: &Effects) -> bool {
     if !style::qualifies(&facts(hwnd), cfg) {
         return false;
     }
-    apply(hwnd, effects);
     if let Ok(mut t) = TOUCHED.lock() {
-        t.get_or_insert_with(HashSet::new).insert(hwnd);
+        // The original title bar mode is read before DW Bar first writes to the window.
+        let original = t.get_or_insert_with(HashMap::new).entry(hwnd).or_insert_with(|| Original { dark: dark_mode(hwnd), dark_changed: false });
+        original.dark_changed |= effects.dark.is_some();
     }
+    apply(hwnd, effects);
     true
 }
 
@@ -129,11 +140,7 @@ pub fn set_config(cfg: StyleConfig) {
     if let Ok(mut c) = CONFIG.write() {
         *c = Some(cfg.clone());
     }
-    for hwnd in previous {
-        if super::window_rect(hwnd).is_some() {
-            apply(hwnd, &style::RESET);
-        }
-    }
+    restore(previous);
     if cfg.enabled {
         unsafe {
             EnumWindows(Some(enum_proc), 0);
@@ -142,6 +149,15 @@ pub fn set_config(cfg: StyleConfig) {
         crate::log!("styler", "on: {:?}, {} window(s) styled", cfg.target, n);
     } else {
         crate::log!("styler", "off");
+    }
+}
+
+/// Undo DW Bar's changes on windows that still exist, title bar mode included.
+fn restore(windows: HashMap<Hwnd, Original>) {
+    for (hwnd, original) in windows {
+        if super::window_rect(hwnd).is_some() {
+            apply(hwnd, &style::reset_for(&original));
+        }
     }
 }
 
@@ -182,9 +198,5 @@ pub fn pending() -> bool {
 /// Put every touched window back (on quit).
 pub fn restore_all() {
     let previous = TOUCHED.lock().ok().and_then(|mut t| t.take()).unwrap_or_default();
-    for hwnd in previous {
-        if super::window_rect(hwnd).is_some() {
-            apply(hwnd, &style::RESET);
-        }
-    }
+    restore(previous);
 }

@@ -94,23 +94,24 @@ pub fn read_web(app: &AppHandle, service: Service) -> Outcome {
     // reusing its label right away fails with "a webview with label … already exists".
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let label = format!("probe-{}-{}", service.agent, SEQ.fetch_add(1, Ordering::Relaxed));
+    // Online rules can replace this address; a bad one must fail the read, not the app.
+    let probe_url = match service.probe_url.parse::<tauri::Url>() {
+        Ok(u) => u,
+        Err(e) => return Outcome::Failed(format!("讀取網址無效（{e}）")),
+    };
     let (loaded_tx, loaded_rx) = mpsc::channel::<()>();
-    let built = WebviewWindowBuilder::new(
-        app,
-        &label,
-        WebviewUrl::External(service.probe_url.parse().expect("valid url")),
-    )
-    .title("DW Bar")
-    .visible(false)
-    .skip_taskbar(true)
-    .focused(false)
-    .inner_size(480.0, 360.0)
-    .on_page_load(move |_, payload| {
-        if payload.event() == PageLoadEvent::Finished {
-            let _ = loaded_tx.send(());
-        }
-    })
-    .build();
+    let built = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(probe_url))
+        .title("DW Bar")
+        .visible(false)
+        .skip_taskbar(true)
+        .focused(false)
+        .inner_size(480.0, 360.0)
+        .on_page_load(move |_, payload| {
+            if payload.event() == PageLoadEvent::Finished {
+                let _ = loaded_tx.send(());
+            }
+        })
+        .build();
     let win = match built {
         Ok(w) => w,
         Err(e) => return Outcome::Failed(format!("無法建立讀取視窗：{e}")),
@@ -160,7 +161,7 @@ pub fn read_agent(app: &AppHandle, agent: &str, detected: &Detected) -> Reading 
         if cli {
             quota::read_cli(agent, cfg.custom_path.as_deref())
         } else {
-            Reading::failed(agent, name, why.unwrap_or_else(|| "尚未連結帳號".into()))
+            Reading::failed(agent, name, why.unwrap_or_else(|| NOT_LINKED.into()))
         }
     };
 
@@ -181,7 +182,7 @@ pub fn read_agent(app: &AppHandle, agent: &str, detected: &Detected) -> Reading 
                     quota::log_reading(&r);
                     r
                 }
-                Outcome::SignedOut => from_cli(Some(format!("{} 登入已過期，請重新連結帳號", service.label))),
+                Outcome::SignedOut => from_cli(Some(format!("{} {}", service.label, SIGNED_OUT))),
                 Outcome::Failed(e) => {
                     log::write("account", &format!("{agent}: {e}"));
                     from_cli(Some(format!("暫時讀不到用量（{e}），稍後自動重試")))
@@ -197,11 +198,20 @@ pub fn read_agent(app: &AppHandle, agent: &str, detected: &Detected) -> Reading 
     reading.app = app_installed;
     reading.connected = cfg.connected;
     reading.installed = cli || app_installed || cfg.connected;
-    if !reading.ok && !cfg.connected && reading.notice.as_deref() != Some("尚未連結帳號") {
+    if !reading.ok && !cfg.connected && reading.notice.as_deref() != Some(NOT_LINKED) {
         let n = reading.notice.take().unwrap_or_default();
         reading.notice = Some(format!("{n}。也可以直接連結帳號。"));
     }
     reading
+}
+
+const SIGNED_OUT: &str = "登入已過期，請重新連結帳號";
+const NOT_LINKED: &str = "尚未連結帳號";
+
+/// The reading failed because the account is signed out or not linked (not a passing
+/// error), so old numbers must not stand in for it.
+pub fn needs_sign_in(r: &Reading) -> bool {
+    r.notice.as_deref().is_some_and(|n| n.contains(SIGNED_OUT) || n.starts_with(NOT_LINKED))
 }
 
 /// Read every enabled AI, in parallel.
@@ -245,22 +255,33 @@ pub fn open_login(app: &AppHandle, agent: &str) {
         let _ = win.set_focus();
         return;
     }
+    // A second click while the window is still being built must not build it twice.
+    let creating = &CREATING_LOGIN[index(service.agent)];
+    if creating.swap(true, Ordering::SeqCst) {
+        return;
+    }
     let app = app.clone();
-    crate::off_ui_thread(move || build_login(&app, service, &label));
+    crate::off_ui_thread(move || {
+        build_login(&app, service, &label);
+        creating.store(false, Ordering::SeqCst);
+    });
 }
 
+static CREATING_LOGIN: [AtomicBool; 7] = [const { AtomicBool::new(false) }; 7];
+
 fn build_login(app: &AppHandle, service: Service, label: &str) {
-    let built = WebviewWindowBuilder::new(
-        app,
-        label,
-        WebviewUrl::External(service.login_url.parse().expect("valid url")),
-    )
-    .title(format!("{} {} · DW Bar", crate::i18n::tr(&app.state::<crate::state::AppState>().inner.lock().unwrap().ui_lang, "登入"), service.label))
-    .inner_size(500.0, 760.0)
-    .center()
-    // Google / Apple / Microsoft sign-in opens pop-ups; let them share this session.
-    .on_new_window(|_, _| NewWindowResponse::Allow)
-    .build();
+    // Online rules can replace this address; a bad one must fail the sign-in, not the app.
+    let login_url = match service.login_url.parse::<tauri::Url>() {
+        Ok(u) => u,
+        Err(e) => return log::write("account", &format!("sign-in window failed: bad address {}: {e}", service.login_url)),
+    };
+    let built = WebviewWindowBuilder::new(app, label, WebviewUrl::External(login_url))
+        .title(format!("{} {} · DW Bar", crate::i18n::tr(&app.state::<crate::state::AppState>().inner.lock().unwrap().ui_lang, "登入"), service.label))
+        .inner_size(500.0, 760.0)
+        .center()
+        // Google / Apple / Microsoft sign-in opens pop-ups; let them share this session.
+        .on_new_window(|_, _| NewWindowResponse::Allow)
+        .build();
     match built {
         Ok(_) => {
             log::write("account", &format!("sign-in window opened for {}", service.label));

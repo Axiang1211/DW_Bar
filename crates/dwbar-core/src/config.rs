@@ -1,7 +1,20 @@
 //! Settings, saved as `%LOCALAPPDATA%\DWBar\config.json`.
 //! Unknown or missing fields fall back to defaults, so old files keep loading.
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf};
+use serde_json::Value;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
+};
+
+/// One save at a time, so two threads never race on the temp file or the rename.
+static SAVE_LOCK: Mutex<()> = Mutex::new(());
+/// Makes every temp file name unique within this process.
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Where on the taskbar the capsule sits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -302,13 +315,40 @@ impl Config {
     }
 
     pub fn load() -> Self {
-        let mut config: Config = fs::read_to_string(Self::path())
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+        Self::load_from(&Self::path())
+    }
+
+    /// Read `path`. A file that no longer parses as a whole (one bad field, say) is copied to
+    /// `config.bad.json`, then every field that still parses is kept on top of the defaults,
+    /// so the phone pairing and linked accounts survive the next save.
+    pub fn load_from(path: &Path) -> Self {
+        let mut config = match fs::read_to_string(path) {
+            Ok(text) => match serde_json::from_str::<Config>(&text) {
+                Ok(c) => c,
+                Err(e) => {
+                    let backup = path.with_file_name("config.bad.json");
+                    let _ = fs::write(&backup, &text);
+                    crate::log::write("config", &format!("config.json did not parse ({e}); kept a copy as config.bad.json"));
+                    serde_json::from_str::<Value>(&text).map(|v| Self::salvage(&v)).unwrap_or_default()
+                }
+            },
+            Err(_) => Config::default(),
+        };
         config.migrate();
         config.clamp();
         config
+    }
+
+    /// Defaults, overlaid field by field (recursively) with every value of `file` that
+    /// still makes a valid config.
+    fn salvage(file: &Value) -> Self {
+        let Ok(mut root) = serde_json::to_value(Config::default()) else {
+            return Config::default();
+        };
+        if file.is_object() {
+            salvage_into(&mut root, &mut Vec::new(), file);
+        }
+        serde_json::from_value(root).unwrap_or_default()
     }
 
     /// One-time upgrades of files written by older versions.
@@ -317,14 +357,27 @@ impl Config {
     }
 
     pub fn save(&self) -> std::io::Result<()> {
-        let path = Self::path();
+        self.save_to(&Self::path())
+    }
+
+    pub fn save_to(&self, path: &Path) -> std::io::Result<()> {
+        let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
-        // Write-then-rename so a crash never leaves half a file.
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, serde_json::to_vec_pretty(self).unwrap_or_default())?;
-        fs::rename(tmp, path)
+        let body = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
+        // Write-then-rename so a crash never leaves half a file; a unique temp name so
+        // two writers (or two DW Bar processes) never clobber each other's temp file.
+        let n = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("config.json");
+        let tmp = path.with_file_name(format!("{name}.{}.{n}.tmp", std::process::id()));
+        if let Err(e) = fs::write(&tmp, body) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e);
+        }
+        fs::rename(&tmp, path).inspect_err(|_| {
+            let _ = fs::remove_file(&tmp);
+        })
     }
 
     pub fn agent(&self, id: &str) -> &AgentConfig {
@@ -360,9 +413,113 @@ impl Config {
     }
 }
 
+/// The object at `path` inside `root` (created as needed).
+fn object_at<'a>(root: &'a mut Value, path: &[String]) -> Option<&'a mut serde_json::Map<String, Value>> {
+    let mut cur = root;
+    for key in path {
+        cur = cur.as_object_mut()?.entry(key.clone()).or_insert_with(|| Value::Object(Default::default()));
+    }
+    cur.as_object_mut()
+}
+
+/// Copy each field of `file` into `root` at `path`, keeping it only while the whole of
+/// `root` still deserialises as a [`Config`]. Objects are merged one field at a time.
+fn salvage_into(root: &mut Value, path: &mut Vec<String>, file: &Value) {
+    let Some(map) = file.as_object() else { return };
+    for (key, value) in map {
+        let old = object_at(root, path).and_then(|o| o.get(key).cloned());
+        if value.is_object() && old.as_ref().is_some_and(Value::is_object) {
+            path.push(key.clone());
+            salvage_into(root, path, value);
+            path.pop();
+            continue;
+        }
+        if let Some(o) = object_at(root, path) {
+            o.insert(key.clone(), value.clone());
+        }
+        if serde_json::from_value::<Config>(root.clone()).is_err() {
+            if let Some(o) = object_at(root, path) {
+                match old {
+                    Some(v) => o.insert(key.clone(), v),
+                    None => o.remove(key),
+                };
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("dwbar-config-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn one_bad_field_keeps_the_rest() {
+        let dir = temp_dir("bad");
+        let path = dir.join("config.json");
+        let text = r#"{"slot":"tray","theme":"purple","refresh_minutes":"ten",
+            "phone":{"enabled":true,"id":"box","key":"secret","write":42},
+            "claude":{"enabled":false,"connected":true},"codex":{"connected":"yes"}}"#;
+        fs::write(&path, text).unwrap();
+        let c = Config::load_from(&path);
+        assert_eq!(c.slot, Slot::Tray);
+        assert_eq!(c.theme, Theme::Auto);
+        assert_eq!(c.refresh_minutes, 5);
+        assert!(c.phone.enabled);
+        assert_eq!(c.phone.key, "secret");
+        assert_eq!(c.phone.id, "box");
+        assert_eq!(c.phone.write, "");
+        assert!(!c.claude.enabled && c.claude.connected);
+        assert!(!c.codex.connected);
+        assert_eq!(fs::read_to_string(dir.join("config.bad.json")).unwrap(), text);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unreadable_json_falls_back_and_is_kept() {
+        let dir = temp_dir("garbage");
+        let path = dir.join("config.json");
+        fs::write(&path, "{not json").unwrap();
+        assert_eq!(Config::load_from(&path).slot, Slot::Auto);
+        assert!(dir.join("config.bad.json").is_file());
+        // A missing file is not "bad": no backup.
+        let other = temp_dir("missing");
+        Config::load_from(&other.join("config.json"));
+        assert!(!other.join("config.bad.json").exists());
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&other);
+    }
+
+    #[test]
+    fn concurrent_saves_round_trip() {
+        let dir = temp_dir("save");
+        let path = dir.join("config.json");
+        let threads: Vec<_> = (0..8)
+            .map(|i| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    let c = Config { offset_x: i, ..Config::default() };
+                    for _ in 0..10 {
+                        c.save_to(&path).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        let c = Config::load_from(&path);
+        assert!((0..8).contains(&c.offset_x));
+        let leftovers = fs::read_dir(&dir).unwrap().filter_map(Result::ok).filter(|e| e.path() != path).count();
+        assert_eq!(leftovers, 0);
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn partial_files_fill_in_defaults() {

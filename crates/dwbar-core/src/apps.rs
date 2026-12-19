@@ -23,14 +23,33 @@ fn env_path(key: &str) -> Option<PathBuf> {
     std::env::var_os(key).map(PathBuf::from)
 }
 
-/// Lower-cased names (folders and files, extension stripped) inside `dir`, `depth` levels deep.
+/// File extensions dropped from shortcut / program names before matching.
+const STRIPPED_EXTS: [&str; 3] = ["lnk", "url", "exe"];
+
+/// The lower-cased name an entry is matched by. Folders keep their whole name: Store
+/// package folders contain dots (`OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0`), so cutting at
+/// the last dot would leave only `openai`. Files lose a shortcut / program extension.
+fn entry_name(path: &Path, is_dir: bool) -> Option<String> {
+    let name = path.file_name()?.to_str()?;
+    if !is_dir {
+        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+            if STRIPPED_EXTS.iter().any(|x| x.eq_ignore_ascii_case(ext)) {
+                return path.file_stem()?.to_str().map(str::to_lowercase);
+            }
+        }
+    }
+    Some(name.to_lowercase())
+}
+
+/// Lower-cased names (folders whole, files without a shortcut extension) inside `dir`, `depth` levels deep.
 fn names_in(dir: &Path, depth: usize, out: &mut Vec<String>) {
     for entry in std::fs::read_dir(dir).into_iter().flatten().filter_map(Result::ok) {
         let path = entry.path();
-        if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-            out.push(stem.to_lowercase());
+        let is_dir = path.is_dir();
+        if let Some(name) = entry_name(&path, is_dir) {
+            out.push(name);
         }
-        if depth > 1 && path.is_dir() {
+        if depth > 1 && is_dir {
             names_in(&path, depth - 1, out);
         }
     }
@@ -163,5 +182,22 @@ mod tests {
         assert!(!matches("deepseek", &["deepseek"], "dashboard"));
         assert!(matches("codex", &["chatgpt", "codex"], "openai.chatgpt-desktop_2p2nqsd0c76g0"));
         assert!(matches("claude", &["claude", "anthropic"], "anthropicclaude"));
+    }
+
+    #[test]
+    fn store_folders_keep_their_whole_name() {
+        let dir = std::env::temp_dir().join(format!("dwbar-apps-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0")).unwrap();
+        std::fs::create_dir_all(dir.join("Codex.app")).unwrap();
+        std::fs::write(dir.join("Claude.lnk"), b"").unwrap();
+        std::fs::write(dir.join("Cursor.exe"), b"").unwrap();
+        let mut names = Vec::new();
+        names_in(&dir, 1, &mut names);
+        let _ = std::fs::remove_dir_all(&dir);
+        names.sort();
+        assert_eq!(names, ["claude", "codex.app", "cursor", "openai.chatgpt-desktop_2p2nqsd0c76g0"]);
+        let (_, needles) = NEEDLES[1];
+        assert!(names.iter().any(|n| matches("codex", needles, n)));
     }
 }

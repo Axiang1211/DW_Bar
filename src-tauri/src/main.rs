@@ -62,6 +62,8 @@ fn build_capsule(app: &AppHandle) {
         .inner_size(width, 40.0)
         .always_on_top(cfg!(not(windows)))
         .visible_on_all_workspaces(cfg!(target_os = "macos"))
+        // macOS: a click on the inactive (accessory-app) capsule reaches the page at once.
+        .accept_first_mouse(true)
         .build();
     match built {
         Ok(win) => {
@@ -90,6 +92,7 @@ fn create_tip(app: &AppHandle) {
             .focused(false)
             .visible(false)
             .always_on_top(true)
+            .visible_on_all_workspaces(cfg!(target_os = "macos"))
             .inner_size(272.0, 180.0)
             .build();
         match built {
@@ -116,6 +119,8 @@ fn create_panel(app: &AppHandle) {
             .resizable(false)
             .visible(false)
             .always_on_top(true)
+            .visible_on_all_workspaces(cfg!(target_os = "macos"))
+            .accept_first_mouse(true)
             .inner_size(400.0, 520.0)
             .build();
         match built {
@@ -135,7 +140,10 @@ fn apply_backdrop(app: &AppHandle) {
     }
 }
 
+static CREATING_SETTINGS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn open_settings(app: &AppHandle, page: Option<&str>) {
+    use std::sync::atomic::Ordering;
     if let Some(win) = app.get_webview_window(SETTINGS) {
         let _ = win.unminimize();
         let _ = win.show();
@@ -143,6 +151,11 @@ fn open_settings(app: &AppHandle, page: Option<&str>) {
         if let Some(page) = page {
             let _ = win.emit("goto", page);
         }
+        return;
+    }
+    // A second click (or a second launch) while the window is still being built would
+    // try to build it again and fail with "window already exists".
+    if CREATING_SETTINGS.swap(true, Ordering::SeqCst) {
         return;
     }
     let url = match page {
@@ -160,6 +173,7 @@ fn open_settings(app: &AppHandle, page: Option<&str>) {
         if let Err(e) = built {
             log::write("app", &format!("settings window failed: {e}"));
         }
+        CREATING_SETTINGS.store(false, Ordering::SeqCst);
     });
 }
 
@@ -215,16 +229,19 @@ fn start_quota_thread(app: &AppHandle) {
             broadcast(&app);
             let readings = accounts::read_all(&app);
             let battery = dwbar_core::battery::read();
-            {
+            let interval = config.refresh_minutes as i64 * 60;
+            let now = dwbar_core::now();
+            let next_reset = {
                 let state = app.state::<AppState>();
                 let mut s = state.inner.lock().unwrap();
-                s.quotas = readings;
+                s.quotas = keep_good_readings(&s.quotas, readings, 2 * interval, now);
                 s.battery = battery;
                 s.refreshing = false;
-            }
+                earliest_reset(&s.quotas, now)
+            };
             broadcast(&app);
             phone::after_refresh(&app);
-            let wait = Duration::from_secs(config.refresh_minutes as u64 * 60);
+            let wait = Duration::from_secs(next_wait(interval, next_reset, dwbar_core::now()));
             match rx.recv_timeout(wait) {
                 Ok(()) | Err(mpsc::RecvTimeoutError::Timeout) => {
                     while rx.try_recv().is_ok() {} // collapse repeated clicks
@@ -233,6 +250,55 @@ fn start_quota_thread(app: &AppHandle) {
             }
         })
         .ok();
+}
+
+/// A failed read right after a good one is usually passing (network, a slow CLI): keep the
+/// last good numbers for up to `max_age` seconds, with the new error as the notice and the
+/// old `updated` time, instead of letting the rings vanish. A change in linking (signed out,
+/// unlinked, not found any more) always shows at once.
+fn keep_good_readings(
+    prev: &[dwbar_core::quota::Reading],
+    new: Vec<dwbar_core::quota::Reading>,
+    max_age: i64,
+    now: i64,
+) -> Vec<dwbar_core::quota::Reading> {
+    new.into_iter()
+        .map(|r| {
+            if r.ok || !r.installed || accounts::needs_sign_in(&r) {
+                return r;
+            }
+            let Some(old) = prev.iter().find(|p| p.agent == r.agent) else { return r };
+            if !old.ok || old.connected != r.connected || now - old.updated >= max_age {
+                return r;
+            }
+            let mut kept = old.clone();
+            kept.notice = r.notice;
+            kept.cli = r.cli;
+            kept.app = r.app;
+            kept.installed = r.installed;
+            kept
+        })
+        .collect()
+}
+
+/// The next reset still ahead among the numbers shown.
+fn earliest_reset(quotas: &[dwbar_core::quota::Reading], now: i64) -> Option<i64> {
+    quotas
+        .iter()
+        .filter(|q| q.ok)
+        .flat_map(|q| q.windows.iter().filter_map(|w| w.resets_at))
+        .filter(|&t| t > now)
+        .min()
+}
+
+/// Seconds until the next refresh: the interval, or a few seconds after the next reset
+/// when that comes sooner (so a fresh window shows promptly), but never under 30 s.
+fn next_wait(interval: i64, earliest_reset: Option<i64>, now: i64) -> u64 {
+    let mut wait = interval.max(60);
+    if let Some(at) = earliest_reset {
+        wait = wait.min(at - now + 5);
+    }
+    wait.max(30) as u64
 }
 
 /// The capsule's battery item: check once a minute, redraw only when it changed.
@@ -420,7 +486,7 @@ fn get_state(app: AppHandle) -> Snapshot {
 #[tauri::command]
 fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
     config.clamp();
-    let (agents_changed, autostart, backdrop_changed) = {
+    let (agents_changed, autostart, backdrop_changed, auto_update_on) = {
         let state = app.state::<AppState>();
         let mut s = state.inner.lock().unwrap();
         // Linking is owned by the sign-in flow; a settings page with an older copy must not undo it.
@@ -436,8 +502,9 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
         }
         let autostart = (s.config.autostart != config.autostart).then_some(config.autostart);
         let backdrop_changed = s.config.material.backdrop() != config.material.backdrop();
+        let auto_update_on = !s.config.auto_update && config.auto_update;
         s.config = config;
-        (changed, autostart, backdrop_changed)
+        (changed, autostart, backdrop_changed, auto_update_on)
     };
     if backdrop_changed {
         apply_backdrop(&app);
@@ -452,6 +519,11 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
     platform::apply(&app);
     if agents_changed {
         request_refresh(&app);
+    }
+    // Automatic updates were just switched on: check now rather than in up to 6 hours.
+    if auto_update_on && app.state::<updates::Pending>().0.lock().unwrap().is_none() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { updates::check(&app, false).await });
     }
     broadcast(&app);
     log::write("app", "settings saved");
@@ -542,6 +614,8 @@ async fn tip_resize(app: AppHandle, width: f64, height: f64) {
 
 /// A ring was clicked: open the panel (focused on `agent`), or close it if it is open.
 static PANEL_HIDDEN_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+/// The AI the panel was last opened for.
+static PANEL_AGENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 #[tauri::command]
 async fn open_panel(app: AppHandle, agent: Option<String>) {
@@ -552,14 +626,31 @@ async fn open_panel(app: AppHandle, agent: Option<String>) {
         .unwrap()
         .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(350));
     let visible = app.get_webview_window(PANEL).is_some_and(|w| w.is_visible().unwrap_or(false));
-    if visible || just_hidden {
+    let same_agent = {
+        let mut shown = PANEL_AGENT.lock().unwrap();
+        let same = *shown == agent;
+        *shown = agent.clone();
+        same
+    };
+    if (visible || just_hidden) && same_agent {
+        // The same ring again: toggle the panel closed.
+        *PANEL_AGENT.lock().unwrap() = None;
         let _ = app.emit_to(PANEL, "panel-close", ());
         let app2 = app.clone();
         let _ = app.run_on_main_thread(move || platform::hide_panel(&app2));
         return;
     }
     let app2 = app.clone();
-    let _ = app.run_on_main_thread(move || platform::hide_tip(&app2));
+    let _ = app.run_on_main_thread(move || {
+        platform::hide_tip(&app2);
+        // Another ring while the panel is up: keep it focused so the blur that the
+        // click on the capsule caused does not close it, and switch it to that AI.
+        if visible {
+            if let Some(win) = app2.get_webview_window(PANEL) {
+                let _ = win.set_focus();
+            }
+        }
+    });
     let _ = app.emit_to(PANEL, "panel-open", agent);
 }
 
@@ -754,6 +845,7 @@ fn main() {
             dwbar_core::quota::rules::load_cached(env!("CARGO_PKG_VERSION"));
             start_quota_thread(&handle);
             start_battery_thread(&handle);
+            phone::start_heartbeat(&handle);
             updates::start(&handle);
             let autostart = handle.state::<AppState>().inner.lock().unwrap().config.autostart;
             sync_autostart(&handle, autostart);
