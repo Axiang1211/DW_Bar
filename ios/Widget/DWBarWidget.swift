@@ -365,7 +365,8 @@ struct UsageWidgetView: View {
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .monospacedDigit()
             } else {
-                Image("DWLogo").resizable().scaledToFit().padding(8)
+                // The transparent mark, so the Lock Screen tints its shape rather than a filled tile.
+                Image("DWLogoMark").resizable().scaledToFit().padding(8)
             }
         }
     }
