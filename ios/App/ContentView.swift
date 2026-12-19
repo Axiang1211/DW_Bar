@@ -67,6 +67,10 @@ struct OnboardingView: View {
                     Button("先看示範") { model.pair(.demo) }
                         .controlSize(.large)
                 }
+                Text("DW Bar 是獨立開發的非官方工具，與 Anthropic、OpenAI、Google 等 AI 服務沒有關聯；各服務的名稱與圖示屬於其公司。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
             // Keep the column readable on iPad.
             .frame(maxWidth: 520)
@@ -128,10 +132,13 @@ struct UsageListView: View {
                 Section {
                     ForEach(s.agents) { a in AgentRow(agent: a) }
                 } footer: {
-                    if model.pairing?.isDemo == true {
-                        Text("這是示範資料。配對電腦後就會顯示你的用量。")
-                    } else {
-                        Text("用量在電腦上加密，只有配對的裝置解得開。")
+                    VStack(alignment: .leading, spacing: 6) {
+                        if model.pairing?.isDemo == true {
+                            Text("這是示範資料。配對電腦後就會顯示你的用量。")
+                        } else {
+                            Text("用量在電腦上加密，只有配對的裝置解得開。")
+                        }
+                        Text("DW Bar 是獨立開發的非官方工具，與 Anthropic、OpenAI、Google 等 AI 服務沒有關聯；各服務的名稱與圖示屬於其公司。")
                     }
                 }
             } else {
