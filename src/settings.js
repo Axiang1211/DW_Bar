@@ -5,6 +5,7 @@ import {
 import { LANGS } from "./i18n.js";
 import qrcode from "qrcode-generator";
 import { KINDS, GRADIENTS, METALS, applyMaterial, osBlurs, prefersDark } from "./material.js";
+import { blank, defaultItems } from "./bar.js";
 
 let state = null;
 let config = null;
@@ -18,6 +19,8 @@ function goto(page) {
     a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"),
   );
   if (page === "diag") loadLog();
+  // The device list is read when the page opens (Bluetooth reads take a moment).
+  if (page === "bar") invoke("list_devices").then((d) => { if (state) { state.devices = d; renderBar(); } }).catch(() => {});
 }
 window.addEventListener("hashchange", () => goto(location.hash.slice(1)));
 listen("goto", (e) => { location.hash = e.payload; });
@@ -517,7 +520,7 @@ async function copyDiag() {
 
 // ───────── misc ─────────
 function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
 let shownLink = null;
@@ -594,6 +597,7 @@ function renderAll() {
   renderIconPreview();
   renderPhone();
   renderDiag();
+  renderBar();
 }
 
 $("#brandRing").innerHTML = ringSVG("dw", { windows: [{ period: "five_hour", used_percent: 36 }, { period: "week", used_percent: 28 }] });
@@ -614,3 +618,200 @@ invoke("get_state").then((s) => {
   renderAll();
   goto(location.hash.slice(1) || "usage");
 });
+
+// ───────── 工作列內容 (custom capsule layout) ─────────
+const ICONS = {
+  device: [["auto", "自動"], ["monitor", "螢幕"], ["laptop", "筆電"], ["phone", "手機"], ["headphones", "耳機"], ["mouse", "滑鼠"], ["keyboard", "鍵盤"], ["gamepad", "手把"], ["letter", "文字首字"], ["custom", "自己的圖片"], ["none", "不顯示"]],
+  ai: [["auto", "官方圖示"], ["letter", "字母"], ["custom", "自己的圖片"], ["none", "不顯示"]],
+  logo: [["auto", "DW Bar 標誌"], ["letter", "文字首字"], ["custom", "自己的圖片"], ["none", "不顯示"]],
+};
+const NUMBERS = {
+  device: [["follow", "跟著「顯示百分比」"], ["on", "顯示"], ["off", "不顯示"]],
+  ai: [["follow", "跟著「顯示百分比」"], ["on", "顯示（5 小時）"], ["weekly", "顯示每週"], ["off", "不顯示"]],
+};
+const KIND_NAME = { device: "裝置", ai: "AI", logo: "Logo", split: "新膠囊" };
+
+const barItems = () => (config.bar?.custom ? config.bar.items.map((i) => ({ ...blank(i.kind), ...i })) : defaultItems({ ...state, config }));
+function saveBar(items, custom = true) {
+  save({ bar: { custom, items } });
+  renderBar();
+}
+
+const opt = (list, value) => list.map(([v, label]) => `<option value="${v}"${v === value ? " selected" : ""}>${escapeHtml(t(label))}</option>`).join("");
+
+/** Which device or AI a block shows. Saved ids that can't be seen right now stay listed. */
+function idSelect(it) {
+  if (it.kind === "ai") {
+    const list = Object.keys(AGENTS).filter((a) => a !== "dw").map((a) => {
+      const q = state.quotas.find((x) => x.agent === a);
+      return [a, AGENTS[a].name + (q?.installed ? "" : ` ${t("（未偵測到）")}`)];
+    });
+    return `<select data-f="id" aria-label="${escapeHtml(t("AI"))}">${list.map(([v, n]) => `<option value="${v}"${v === it.id ? " selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select>`;
+  }
+  const list = [["this", t("這台電腦") + (state.battery ? "" : ` ${t("（沒有電池）")}`)]];
+  for (const d of state.devices || []) list.push([d.id, `${d.name} · ${d.percent}%`]);
+  if (!list.some(([v]) => v === it.id)) list.push([it.id, `${it.label || t("藍牙裝置")} ${t("（未連線）")}`]);
+  return `<select data-f="id" aria-label="${escapeHtml(t("裝置"))}">${list.map(([v, n]) => `<option value="${escapeHtml(v)}"${v === it.id ? " selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select>`;
+}
+
+function blockRow(it, i, n) {
+  const k = it.kind;
+  const head = k === "device" || k === "ai" ? idSelect(it) : `<b>${escapeHtml(t(KIND_NAME[k]))}</b>`;
+  const acts = `<span class="blk-acts">
+      <button class="ico" data-mv="-1" ${i === 0 ? "disabled" : ""} aria-label="${escapeHtml(t("往前"))}" title="${escapeHtml(t("往前"))}">↑</button>
+      <button class="ico" data-mv="1" ${i === n - 1 ? "disabled" : ""} aria-label="${escapeHtml(t("往後"))}" title="${escapeHtml(t("往後"))}">↓</button>
+      <button class="ico" data-del aria-label="${escapeHtml(t("刪除"))}" title="${escapeHtml(t("刪除"))}">✕</button></span>`;
+  if (k === "split") {
+    return `<div class="row blk split" data-i="${i}"><span class="blk-kind">${escapeHtml(t("新膠囊"))}</span><div class="blk-main"><div class="blk-top"><span class="split-line">${escapeHtml(t("從這裡開始另一顆膠囊"))}</span>${acts}</div></div></div>`;
+  }
+  const opts = [
+    `<label>${escapeHtml(t("圖示"))}<select data-f="icon">${opt(ICONS[k], it.icon)}</select></label>`,
+    it.icon === "custom"
+      ? `<span class="pick">${it.image ? `<img src="${escapeHtml(it.image)}" alt="">` : ""}<button class="btn small" data-pick>${escapeHtml(t(it.image ? "換圖片…" : "選擇圖片…"))}</button></span>`
+      : "",
+    NUMBERS[k] ? `<label>${escapeHtml(t("數字"))}<select data-f="number">${opt(NUMBERS[k], it.number)}</select></label>` : "",
+    k !== "logo" ? `<label class="chk"><input type="checkbox" data-f="ring" ${it.ring ? "checked" : ""}>${escapeHtml(t("圓環"))}</label>` : "",
+    k === "device" ? `<label class="chk"><input type="checkbox" data-f="charging" ${it.charging ? "checked" : ""}>${escapeHtml(t("充電標誌"))}</label>` : "",
+    `<label>${escapeHtml(t("文字"))}<input type="text" data-f="label" maxlength="24" value="${escapeHtml(it.label)}" placeholder="${escapeHtml(t("（不顯示）"))}"></label>`,
+  ].join("");
+  return `<div class="row blk" data-i="${i}"><span class="blk-kind">${escapeHtml(t(KIND_NAME[k]))}</span>
+    <div class="blk-main"><div class="blk-top">${head}${acts}</div><div class="blk-opts">${opts}</div></div></div>`;
+}
+
+let previewReady = false;
+function renderBar() {
+  if (!state) return;
+  const custom = !!config.bar?.custom;
+  $("#barCustom").checked = custom;
+  $("#barEditor").classList.toggle("off", !custom);
+  const items = barItems();
+  // Don't rebuild the list under the cursor while a text box is being typed in.
+  const typing = document.activeElement?.closest?.("#barItems") && document.activeElement.type === "text";
+  if (!typing) {
+    $("#barItems").innerHTML = items.length
+      ? items.map((it, i) => blockRow(it, i, items.length)).join("")
+      : `<div class="row"><span class="lbl"><span>${escapeHtml(t("膠囊是空的。按下面的按鈕加入區塊。"))}</span></span></div>`;
+    $$("#barItems select, #barItems input, #barItems button").forEach((el) => (el.disabled = el.disabled || !custom));
+  }
+  $("#barDevHint").textContent = (state.devices || []).length
+    ? t("找到 {n} 個有電量的藍牙裝置。", { n: state.devices.length })
+    : t("沒找到有電量的藍牙裝置。耳機、滑鼠、鍵盤連上後會出現在「裝置」的選單裡。");
+  postPreview();
+}
+
+function postPreview() {
+  const frame = $("#barPrev");
+  if (!previewReady || !frame?.contentWindow) return;
+  // The capsule as it will look, edits not saved yet included. Demo numbers fill in the
+  // AIs that have no reading, so every block can be seen before it is linked.
+  const demo = (agent, i) => ({ agent, name: AGENTS[agent]?.name || agent, installed: true, ok: true, windows: [{ period: "five_hour", used_percent: (i * 29 + 18) % 90, label: "5 小時" }, { period: "week", used_percent: (i * 17 + 12) % 70, label: "每週" }] });
+  const quotas = Object.keys(AGENTS).filter((a) => a !== "dw").map((a, i) => {
+    const q = state.quotas.find((x) => x.agent === a);
+    return q?.installed && q.ok ? q : demo(a, i);
+  });
+  const battery = state.battery || { percent: 80, charging: true };
+  frame.contentWindow.postMessage({ type: "dwbar-preview", state: { ...state, config, quotas, battery } }, location.origin);
+}
+window.addEventListener("message", (e) => {
+  if (e.origin !== location.origin || e.data?.type !== "dwbar-preview-ready") return;
+  previewReady = true;
+  postPreview();
+});
+
+let pickIndex = -1;
+function bindBar() {
+  $("#barCustom").addEventListener("change", (e) => {
+    // Switching it on starts from what the capsule shows now.
+    const items = e.target.checked && !(config.bar?.items || []).length ? defaultItems({ ...state, config }) : config.bar?.items || [];
+    saveBar(items, e.target.checked);
+  });
+  $("#barReset").addEventListener("click", () => {
+    if (!confirm(t("要把工作列內容還原成預設嗎？你加的區塊和圖片會刪掉。"))) return;
+    saveBar([], false);
+  });
+  $$(".baradd [data-add]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const kind = b.dataset.add;
+      const items = barItems();
+      const id = kind === "device" ? (state.devices?.[0]?.id ?? "this") : kind === "ai" ? (state.quotas.find((q) => q.installed && !items.some((i) => i.kind === "ai" && i.id === q.agent))?.agent ?? "claude") : "";
+      items.push(blank(kind, id));
+      saveBar(items);
+    }),
+  );
+  const box = $("#barItems");
+  box.addEventListener("click", (e) => {
+    const row = e.target.closest(".blk");
+    if (!row) return;
+    const i = +row.dataset.i;
+    const items = barItems();
+    const mv = e.target.closest("[data-mv]");
+    if (mv) {
+      const j = i + +mv.dataset.mv;
+      if (j < 0 || j >= items.length) return;
+      [items[i], items[j]] = [items[j], items[i]];
+      return saveBar(items);
+    }
+    if (e.target.closest("[data-del]")) {
+      items.splice(i, 1);
+      return saveBar(items);
+    }
+    if (e.target.closest("[data-pick]")) {
+      pickIndex = i;
+      $("#barFile").value = "";
+      $("#barFile").click();
+    }
+  });
+  box.addEventListener("change", (e) => {
+    const el = e.target.closest("[data-f]");
+    const row = e.target.closest(".blk");
+    if (!el || !row) return;
+    const items = barItems();
+    const it = items[+row.dataset.i];
+    const f = el.dataset.f;
+    it[f] = el.type === "checkbox" ? el.checked : el.value;
+    if (f === "id" && it.kind === "device" && it.id !== "this") it.name = (state.devices || []).find((d) => d.id === it.id)?.name || "";
+    if (f === "icon" && it.icon === "custom" && !it.image) {
+      pickIndex = +row.dataset.i;
+      $("#barFile").value = "";
+      $("#barFile").click();
+    }
+    saveBar(items);
+  });
+  $("#barFile").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || pickIndex < 0) return;
+    try {
+      const items = barItems();
+      items[pickIndex].image = await shrinkImage(file, 96);
+      items[pickIndex].icon = "custom";
+      saveBar(items);
+    } catch {
+      toast(t("這張圖片讀不出來，換一張試試"));
+    }
+  });
+}
+
+/** The picked picture as a square PNG data: URL, `size` px, kept whole (letterboxed). */
+function shrinkImage(file, size) {
+  // Read as a data: URL (the app's content policy allows data: pictures, not blob:).
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = c.height = size;
+        const w0 = img.naturalWidth || size;
+        const h0 = img.naturalHeight || size;
+        const s = Math.min(size / w0, size / h0);
+        c.getContext("2d").drawImage(img, (size - w0 * s) / 2, (size - h0 * s) / 2, w0 * s, h0 * s);
+        resolve(c.toDataURL("image/png"));
+      };
+      img.onerror = () => reject(new Error("image"));
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+bindBar();

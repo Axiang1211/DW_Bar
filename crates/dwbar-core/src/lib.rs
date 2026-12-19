@@ -9,6 +9,7 @@
 pub mod apps;
 pub mod battery;
 pub mod config;
+pub mod devices;
 pub mod layout;
 pub mod locate;
 pub mod log;

@@ -202,7 +202,72 @@ pub struct Config {
     pub style: StyleConfig,
     /// iPhone widget sync (off until paired).
     pub phone: PhoneConfig,
+    /// 自訂工作列: which blocks the capsule shows, in what order, and how each looks.
+    pub bar: BarLayout,
 }
+
+/// The capsule's own layout. While `custom` is off the built-in one is used (this
+/// computer's battery, then every detected AI), so nothing changes until the user edits it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BarLayout {
+    pub custom: bool,
+    pub items: Vec<BarItem>,
+}
+
+/// One block of the capsule.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BarItem {
+    /// "device" (a battery), "ai" (an AI's usage), "logo" (a picture only) or
+    /// "split" (end this capsule and start another one next to it).
+    pub kind: String,
+    /// device: "this" (this computer) or a [`crate::devices::Device`] id; ai: the agent id.
+    pub id: String,
+    /// The picture in the middle: "auto" (the device glyph / official icon / DW Bar logo),
+    /// "letter", "custom" (`image`), "none", or a glyph ("monitor", "laptop", "phone",
+    /// "headphones", "mouse", "keyboard", "gamepad").
+    pub icon: String,
+    /// `icon` = "custom": a small picture as a data: URL (the settings page shrinks it).
+    pub image: String,
+    /// The number beside it: "follow" (the 顯示百分比 switch), "on", "weekly" (AIs) or "off".
+    pub number: String,
+    /// The ring (or battery) around the picture.
+    pub ring: bool,
+    /// Devices: the charging badge.
+    pub charging: bool,
+    /// Text after the number; empty = none.
+    pub label: String,
+    /// Devices: the name last seen, shown while the device is not connected.
+    pub name: String,
+}
+
+impl Default for BarItem {
+    fn default() -> Self {
+        Self {
+            kind: "ai".into(),
+            id: String::new(),
+            icon: "auto".into(),
+            image: String::new(),
+            number: "follow".into(),
+            ring: true,
+            charging: true,
+            label: String::new(),
+            name: String::new(),
+        }
+    }
+}
+
+impl BarLayout {
+    /// A block shows a Bluetooth device, so its battery has to be read.
+    pub fn uses_devices(&self) -> bool {
+        self.custom && self.items.iter().any(|i| i.kind == "device" && i.id != "this")
+    }
+}
+
+/// Most blocks one capsule row may hold, and the largest custom picture kept.
+pub const BAR_MAX_ITEMS: usize = 40;
+pub const BAR_MAX_IMAGE: usize = 256 * 1024;
 
 /// Pairing with the DW Bar iPhone app. `id` names the encrypted box on the relay, `key`
 /// encrypts the usage (it is shown only in the pairing QR code), `write` proves this
@@ -305,6 +370,7 @@ impl Default for Config {
             antigravity: AgentConfig::default(),
             style: StyleConfig::default(),
             phone: PhoneConfig::default(),
+            bar: BarLayout::default(),
         }
     }
 }
@@ -410,6 +476,21 @@ impl Config {
         self.material.opacity = self.material.opacity.clamp(20, 100);
         self.material.angle %= 360;
         self.material.tint = self.material.tint.min(80);
+        self.bar.items.truncate(BAR_MAX_ITEMS);
+        for item in &mut self.bar.items {
+            if !matches!(item.kind.as_str(), "device" | "ai" | "logo" | "split") {
+                item.kind = "logo".into();
+            }
+            if item.image.len() > BAR_MAX_IMAGE || !item.image.starts_with("data:image/") {
+                item.image.clear();
+            }
+            if item.label.chars().count() > 24 {
+                item.label = item.label.chars().take(24).collect();
+            }
+            if item.name.chars().count() > 64 {
+                item.name = item.name.chars().take(64).collect();
+            }
+        }
     }
 }
 
@@ -552,6 +633,22 @@ mod tests {
         assert_eq!(m("metal", 50).backdrop(), Backdrop::None);
         let old: Config = serde_json::from_str("{}").unwrap();
         assert_eq!(old.material.kind, "default");
+    }
+
+    #[test]
+    fn bar_layout_defaults_and_clamp() {
+        let old: Config = serde_json::from_str("{}").unwrap();
+        assert!(!old.bar.custom && old.bar.items.is_empty());
+        let mut c: Config = serde_json::from_str(
+            r#"{"bar":{"custom":true,"items":[{"kind":"device","id":"this"},{"kind":"weird","image":"javascript:x","label":"一二三四五六七八九十一二三四五六七八九十一二三四五六"}]}}"#,
+        )
+        .unwrap();
+        c.clamp();
+        assert_eq!(c.bar.items[0].icon, "auto");
+        assert!(c.bar.items[0].ring && c.bar.items[0].charging);
+        assert_eq!(c.bar.items[1].kind, "logo");
+        assert!(c.bar.items[1].image.is_empty());
+        assert_eq!(c.bar.items[1].label.chars().count(), 24);
     }
 
     #[test]

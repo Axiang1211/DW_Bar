@@ -22,6 +22,8 @@ aes-gcm = "0.10"
 # windows-sys is plain declarations, so it builds on any OS; the code that calls it
 # is compiled only on Windows (or with `lint-win` for a Linux type-check).
 windows-sys = { version = "0.61", features = [
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Devices_Properties",
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
