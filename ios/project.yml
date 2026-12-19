@@ -44,7 +44,12 @@ targets:
           - CFBundleURLName: app.dwbar.pair
             CFBundleURLSchemes: [dwbar]
         UILaunchScreen: {}
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Every orientation: iPhone Duo opens into a large display that people hold either way
+        # (Apple: build the app to resize, don't tie it to one display or orientation).
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
