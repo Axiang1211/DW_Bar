@@ -13,5 +13,12 @@
   "durable_objects": {
     "bindings": [{ "name": "SYNC", "class_name": "SyncBox" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncBox"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncBox"] }],
+  // Worker Previews (non-main branches, "npx wrangler preview") need this block. Each Preview
+  // gets its own SyncBox namespace, so previews never touch the live relay's data.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "SYNC", "class_name": "SyncBox" }]
+    }
+  }
 }
