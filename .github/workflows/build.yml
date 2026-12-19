@@ -1,15 +1,14 @@
 name: Build
 
 on:
-  push:
-    # test/* branches build everything (MSIX included) without publishing a release.
-    branches: [main, "test/**"]
-    tags: ["v*"]
-    # Website-only changes are deployed by Cloudflare; the iPhone app has its own workflow.
-    paths-ignore: ["site/**", "**.md", "ios/**", ".github/workflows/ios.yml"]
-  pull_request:
-    paths-ignore: ["site/**", "**.md", "ios/**", ".github/workflows/ios.yml"]
+  # Builds run on the owner's own computers (Local build workflow). This cloud workflow runs
+  # only when started by hand, so a push or a merge never builds or publishes in the cloud.
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub release when the version is new"
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -230,12 +229,12 @@ jobs:
           if-no-files-found: error
           path: out/*
 
-  # A push to main publishes a release when the version in tauri.conf.json is new.
+  # Started by hand with "release" ticked: publishes a release when the version is new.
   # The website's /download streams releases/latest/download/<file>.
   release:
     name: Publish release
     needs: [build, msix]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: inputs.release && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
