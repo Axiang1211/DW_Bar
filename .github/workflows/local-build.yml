@@ -40,23 +40,31 @@ jobs:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - run: npm ci
 
-      # Sign with the Developer ID certificate already in the Mac mini's login keychain, if
-      # there is one; nothing is imported, so the Mac's keychains stay as they are.
-      # Notarize when the App Store Connect API key secrets exist.
-      - name: Signing (Developer ID on this Mac)
+      # The runner runs without an unlocked login keychain, so signing with the certificate
+      # stored there fails (errSecInternalComponent). Hand Tauri the Developer ID .p12 from
+      # the repository secrets instead: it imports it into its own temporary keychain. The
+      # Mac's keychain search list is put back as it was at the end.
+      - name: Remember keychains
+        run: security list-keychains -d user | tr -d '" ' > "$RUNNER_TEMP/keychains.before"
+      - name: Signing (Developer ID)
         shell: bash
         env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           P8: ${{ secrets.APPLE_API_KEY_P8 }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
-          ID="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application[^"]*\)".*/\1/p' | head -1)"
-          if [ -z "$ID" ]; then
-            echo "::warning::No Developer ID Application certificate on this Mac: the app is not signed"
+          if [ -z "$CERT" ]; then
+            echo "::warning::APPLE_CERTIFICATE is not set: the app is not signed"
             exit 0
           fi
-          echo "Signing as: $ID"
-          echo "APPLE_SIGNING_IDENTITY=$ID" >> "$GITHUB_ENV"
+          {
+            echo "APPLE_CERTIFICATE=$(printf '%s' "$CERT" | tr -d '\r\n ')"
+            echo "APPLE_CERTIFICATE_PASSWORD=$CERT_PASSWORD"
+            echo "APPLE_SIGNING_IDENTITY=${IDENTITY:-Developer ID Application}"
+          } >> "$GITHUB_ENV"
           if [ -n "$P8" ] && [ -n "$KEY_ID" ] && [ -n "$ISSUER" ]; then
             KEY="$RUNNER_TEMP/AuthKey_${KEY_ID}.p8"
             printf '%s\n' "$P8" > "$KEY"
@@ -87,7 +95,13 @@ jobs:
       - name: Clean up
         if: always()
         shell: bash
-        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+        run: |
+          set +e
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+          if [ -s "$RUNNER_TEMP/keychains.before" ]; then
+            security list-keychains -d user -s $(cat "$RUNNER_TEMP/keychains.before")
+          fi
+          exit 0
 
       - name: Collect
         shell: bash
@@ -131,6 +145,46 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item (Get-ChildItem target/release/bundle/nsis/*.exe)[0] out/DW-Bar-Setup.exe
           Copy-Item (Get-ChildItem target/aarch64-pc-windows-msvc/release/bundle/nsis/*.exe)[0] out/DW-Bar-Setup-arm64.exe
+          Get-ChildItem out | Format-Table Name, Length
+
+      # Microsoft Store package, as in the cloud Build workflow: one MSIX per architecture,
+      # bundled into DW-Bar.msixbundle (unsigned; the Store signs it). Not uploaded anywhere.
+      - name: MSIX bundle (Microsoft Store)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Run($exe) {
+            $out = & $exe @args 2>&1 | Out-String
+            Write-Host $out
+            if ($LASTEXITCODE) {
+              $msg = ("$(Split-Path $exe -Leaf) failed ($LASTEXITCODE): " + ($out.Trim() -split "`n" | Select-Object -Last 25) -join "%0A")
+              Write-Host "::error::$msg"
+              exit 1
+            }
+          }
+          $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version + ".0"
+          $sdk = Get-Item "C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64" |
+            Where-Object { Test-Path (Join-Path $_.FullName "makeappx.exe") } |
+            Sort-Object { [version]$_.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $sdk) { Write-Host "::error::Windows SDK packaging tools not found on this laptop"; exit 1 }
+          Write-Host "SDK: $($sdk.FullName)  version: $version"
+          $makeappx = Join-Path $sdk.FullName "makeappx.exe"
+          $makepri = Join-Path $sdk.FullName "makepri.exe"
+          $exes = @{ "x64" = "target/release/dw-bar.exe"; "arm64" = "target/aarch64-pc-windows-msvc/release/dw-bar.exe" }
+          Remove-Item -Recurse -Force msix-work -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force msix-work/bundle | Out-Null
+          foreach ($arch in @("x64", "arm64")) {
+            $layout = "msix-work/layout-$arch"
+            New-Item -ItemType Directory -Force $layout | Out-Null
+            Copy-Item $exes[$arch] $layout
+            Copy-Item -Recurse msix/Assets "$layout/Assets"
+            (Get-Content msix/AppxManifest.xml -Raw).Replace("__VERSION__", $version).Replace("__ARCH__", $arch) |
+              Set-Content "$layout/AppxManifest.xml" -Encoding utf8
+            Run $makepri createconfig /cf "msix-work/priconfig-$arch.xml" /dq en-US /pv 10.0.0 /o
+            Run $makepri new /pr $layout /cf "msix-work/priconfig-$arch.xml" /mn "$layout/AppxManifest.xml" /of "$layout/resources.pri" /o
+            Run $makeappx pack /d $layout /p "msix-work/bundle/DW-Bar-$arch.msix" /o
+          }
+          Run $makeappx bundle /d msix-work/bundle /p out/DW-Bar.msixbundle /bv $version /o
           Get-ChildItem out | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
