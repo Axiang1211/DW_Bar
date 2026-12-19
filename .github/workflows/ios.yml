@@ -1,12 +1,16 @@
 # DW Bar for iPhone and iPad.
 #
-# * Every push that touches ios/: compile check for the simulator (unsigned).
+# * Every push that touches ios/: compile check for the simulator (unsigned), on GitHub's
+#   Xcode 27 Mac (label xcode-27), so the check uses the same SDK as the upload.
 # * Actions → iOS → Run workflow with "Upload to TestFlight": signed archive, uploaded to
-#   App Store Connect. Signing is automatic through the App Store Connect API key, so no
-#   certificates or profiles are stored in the repo or in secrets.
+#   App Store Connect, built on the owner's Mac mini (self-hosted runner) with Xcode 27 or
+#   later. Signing is automatic through the App Store Connect API key, so no certificates or
+#   profiles are stored in the repo or in secrets.
 #
-# Runs on GitHub's Macs: the repository is public, so macOS minutes are free, and public
-# repositories must not use a self-hosted runner (a pull request could run code on it).
+# The repository is public, so the self-hosted job is locked down: it runs only when the
+# repository owner starts it by hand from main, never on a push or a pull request. Keep
+# "Require approval for all external contributors" on under Settings → Actions → General,
+# so a pull request from a fork that edits this file can't run anything without approval.
 #
 # Secrets: APPLE_TEAM_ID, APPLE_API_KEY_ID, APPLE_API_ISSUER_ID, APPLE_API_KEY_P8
 # (the API key needs the Admin role to create the cloud-managed distribution certificate).
@@ -27,7 +31,7 @@ on:
 jobs:
   check:
     if: github.event_name == 'push'
-    runs-on: macos-26
+    runs-on: xcode-27
     concurrency:
       group: ios-check-${{ github.ref }}
       cancel-in-progress: true
@@ -53,8 +57,11 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
 
   testflight:
-    if: github.event_name == 'workflow_dispatch' && inputs.testflight && github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    # Owner-started, from main only: this job runs on the owner's own Mac.
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.testflight &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: [self-hosted, macOS]
     concurrency:
       group: ios-testflight-${{ github.ref }}
       cancel-in-progress: false
@@ -65,12 +72,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select newest Xcode
+      # No sudo on the Mac mini: pick Xcode through DEVELOPER_DIR instead of xcode-select.
+      # Use the newest installed release Xcode, and stop if it is older than 27.
+      - name: Select Xcode 27 or later
         run: |
-          XCODE="$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"  # betas can't upload to the App Store
-          sudo xcode-select -s "$XCODE"
-          echo "Using $XCODE"
-          xcodebuild -version
+          best=""; bestv=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app" ] || continue
+            case "$app" in *[Bb]eta*) continue;; esac
+            v="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null)" || continue
+            if [ -z "$bestv" ] || [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$app"; bestv="$v"; fi
+          done
+          if [ -z "$best" ] || [ "${bestv%%.*}" -lt 27 ]; then
+            echo "::error::Xcode 27 or later is needed on this Mac (found: ${bestv:-none}). Install it from the App Store and open it once."
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $best ($bestv)"
+          DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
 
       - name: Check secrets
         env:
@@ -94,7 +113,7 @@ jobs:
 
       - name: Generate project
         run: |
-          brew install xcodegen
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           cd ios && xcodegen generate
 
       - name: Archive
