@@ -40,6 +40,8 @@ pub struct Inner {
     pub update: crate::updates::Status,
     /// This computer's battery (laptops), read with each refresh.
     pub battery: Option<dwbar_core::battery::Battery>,
+    /// Bluetooth devices that report a battery (read only while a block or the settings page uses them).
+    pub devices: Vec<dwbar_core::devices::Device>,
     /// iPhone widget sync.
     pub phone: crate::phone::Status,
 }
@@ -58,6 +60,7 @@ impl AppState {
                 ui_lang,
                 update: Default::default(),
                 battery: None,
+                devices: Vec::new(),
                 phone: Default::default(),
                 config,
                 quotas: Vec::new(),
@@ -97,6 +100,7 @@ pub struct Snapshot {
     /// Online reading rules in use (version), if any.
     pub rules_version: Option<u32>,
     pub battery: Option<dwbar_core::battery::Battery>,
+    pub devices: Vec<dwbar_core::devices::Device>,
     pub phone: crate::phone::Status,
     /// `dwbar://pair?…` for the QR code, while phone sync is on.
     pub phone_link: Option<String>,
@@ -121,6 +125,7 @@ impl Inner {
             update: self.update.clone(),
             rules_version: dwbar_core::quota::rules::version(),
             battery: self.battery,
+            devices: self.devices.clone(),
             phone: self.phone.clone(),
             phone_link: (self.config.phone.enabled && !self.config.phone.id.is_empty())
                 .then(|| dwbar_core::phone::pair_link(&self.config.phone, &dwbar_core::phone::device_name())),

@@ -134,11 +134,30 @@ function logoHTML(agent) {
     src="${urls[0]}" data-alt="${urls.slice(1).join("|")}"></span>`;
 }
 
+/** A custom picture (自訂工作列), kept in its own colours. Only data: URLs are used. */
+export function imageHTML(src) {
+  if (!/^data:image\//.test(src || "")) return "";
+  return `<span class="logo custom"><img alt="" draggable="false" src="${String(src).replace(/"/g, "&quot;")}"></span>`;
+}
+
+/**
+ * The middle of a ring: `icon` is "auto" (official logo over its letter), "letter",
+ * "custom" (`image`) or "none". Returns [letter shown in the SVG?, HTML laid over it].
+ */
+function center(agent, { icon = "auto", image = "" } = {}) {
+  if (icon === "letter") return [true, ""];
+  if (icon === "none") return [false, ""];
+  if (icon === "custom" && image) return [false, imageHTML(image)];
+  return [true, logoHTML(agent)];
+}
+
 /** Just the AI's logo (with its letter underneath as a fallback), for the battery style. */
-export function logoOnly(agent) {
+export function logoOnly(agent, opts) {
   const mono = AGENTS[agent]?.mono || agent.slice(0, 1).toUpperCase();
+  const [letter, over] = center(agent, opts);
+  const text = letter ? `<text class="mono${mono.length > 1 ? " mono-2" : ""}" x="50" y="50" dominant-baseline="central" text-anchor="middle">${mono}</text>` : "";
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="mini-bg" cx="50" cy="50" r="50"/>
-    <text class="mono${mono.length > 1 ? " mono-2" : ""}" x="50" y="50" dominant-baseline="central" text-anchor="middle">${mono}</text></svg>${logoHTML(agent)}`;
+    ${text}</svg>${over}`;
 }
 
 let batSeq = 0;
@@ -197,15 +216,17 @@ export function computerOnly(os, charging = false) {
     <g transform="translate(50 50) scale(1.35) translate(-50 -50)">${computerGlyph(os)}</g>${charging ? chargingBadge() : ""}</svg>`;
 }
 
-export function ringSVG(agent, reading) {
-  return ringOnly(agent, reading) + logoHTML(agent);
+/** An AI's ring. `opts` (自訂工作列): { icon, image } for the picture in the middle. */
+export function ringSVG(agent, reading, opts) {
+  const [letter, over] = center(agent, opts);
+  return ringOnly(agent, reading, letter) + over;
 }
 
-function ringOnly(agent, reading) {
+function ringOnly(agent, reading, letter = true) {
   const g = gauge(reading);
   const off = (v) => (v == null ? 100 : 100 - v);
   const mono = AGENTS[agent]?.mono || agent.slice(0, 1).toUpperCase();
-  const label = `<text class="mono${mono.length > 1 ? " mono-2" : ""}" x="50" y="50" dominant-baseline="central" text-anchor="middle">${mono}</text>`;
+  const label = !letter ? "" : `<text class="mono${mono.length > 1 ? " mono-2" : ""}" x="50" y="50" dominant-baseline="central" text-anchor="middle">${mono}</text>`;
   if (g.mode === "laps") {
     // One long window as two laps: the outer circle is the first half, the inner the second.
     const outer = Math.max(0, Math.min(100, (g.main - 50) * 2));

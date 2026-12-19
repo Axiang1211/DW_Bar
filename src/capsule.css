@@ -157,3 +157,10 @@ body.vertical { align-items: flex-start; justify-content: center; }
 .item.pc::after { content: ""; position: absolute; right: -4px; top: 24%; bottom: 24%; width: 1px; background: var(--track); }
 .vertical .item.pc { margin: 0 0 5px; }
 .vertical .item.pc::after { left: 24%; right: 24%; top: auto; bottom: -3px; width: auto; height: 1px; }
+
+/* ── 自訂工作列: several capsules side by side, labels, picture-only blocks ── */
+.bar { display: inline-flex; align-items: center; gap: 6px; height: 100vh; }
+.vertical .bar { flex-direction: column; width: 100vw; height: auto; }
+.tag { font-size: max(11px, 28vh); font-weight: 600; opacity: 0.85; max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
+.pct.lv-wk { color: var(--weekly); }
+.item.logo-item:hover .ring { transform: scale(1.08); }

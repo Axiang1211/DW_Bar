@@ -301,6 +301,23 @@ fn next_wait(interval: i64, earliest_reset: Option<i64>, now: i64) -> u64 {
     wait.max(30) as u64
 }
 
+/// Read the Bluetooth devices now (the settings page lists them to pick from).
+#[tauri::command]
+async fn list_devices(app: AppHandle) -> Vec<dwbar_core::devices::Device> {
+    let devices = tauri::async_runtime::spawn_blocking(dwbar_core::devices::read).await.unwrap_or_default();
+    let changed = {
+        let state = app.state::<AppState>();
+        let mut s = state.inner.lock().unwrap();
+        let changed = s.devices != devices;
+        s.devices = devices.clone();
+        changed
+    };
+    if changed {
+        broadcast(&app);
+    }
+    devices
+}
+
 /// The capsule's battery item: check once a minute, redraw only when it changed.
 fn start_battery_thread(app: &AppHandle) {
     let app = app.clone();
@@ -309,14 +326,20 @@ fn start_battery_thread(app: &AppHandle) {
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(60));
             let now = dwbar_core::battery::read();
+            let wants_devices = app.state::<AppState>().inner.lock().unwrap().config.bar.uses_devices();
+            let devices = wants_devices.then(dwbar_core::devices::read);
             let changed = {
                 let state = app.state::<AppState>();
                 let mut s = state.inner.lock().unwrap();
                 if s.quitting {
                     break;
                 }
-                let changed = s.battery != now;
+                let mut changed = s.battery != now;
                 s.battery = now;
+                if let Some(devices) = devices {
+                    changed |= s.devices != devices;
+                    s.devices = devices;
+                }
                 changed
             };
             if changed {
@@ -812,6 +835,7 @@ fn main() {
             install_update,
             save_config,
             refresh_quotas,
+            list_devices,
             phone_pair,
             phone_unpair,
             capsule_resize,

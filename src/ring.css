@@ -63,3 +63,9 @@
 .pc-charge circle { fill: var(--ok, #3ccf6e); stroke: var(--logo-bg, #18161f); stroke-width: 3; }
 .pc-charge path { fill: #fff; }
 .ring .mini-bg { fill: var(--logo-bg, #18161f); }
+
+/* Your own picture (自訂工作列) keeps its colours in every style. */
+.ring .logo.custom { background: transparent; box-shadow: none !important; backdrop-filter: none !important; }
+.ring .logo.custom::after { display: none; }
+.ring .logo.custom img { object-fit: contain; filter: none !important; image-rendering: auto !important; opacity: 1 !important; }
+.ring.mini .logo.custom { inset: 0; }

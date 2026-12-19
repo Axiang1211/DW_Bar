@@ -14,6 +14,7 @@
       <a href="#usage" data-page="usage">用量</a>
       <a href="#position" data-page="position">位置</a>
       <a href="#look" data-page="look">外觀</a>
+      <a href="#bar" data-page="bar">工作列內容</a>
       <a href="#agents" data-page="agents">AI 帳號</a>
       <!-- iPhone sync: hidden until the iPhone app is released. -->
       <a href="#phone" data-page="phone" hidden>iPhone</a>
@@ -168,6 +169,32 @@
             <li><i class="sw sw-ok"></i>綠 ≥ 50%　<i class="sw sw-warn"></i>黃 ≥ 20%　<i class="sw sw-crit"></i>紅 &lt; 20%</li>
           </ul>
         </div>
+      </section>
+
+      <!-- 工作列內容 -->
+      <section id="page-bar" class="page">
+        <header><h1>工作列內容</h1></header>
+        <p class="hint">選擇膠囊裡要放哪些區塊、什麼順序、每一塊長什麼樣子。可以只放一個，也可以放很多個，或分成好幾顆膠囊。</p>
+        <iframe class="barprev" id="barPrev" src="/preview.html" title="預覽" tabindex="-1"></iframe>
+        <div class="group">
+          <div class="row">
+            <div class="lbl"><b>自訂排列</b><span>關閉時用預設：電腦電量，加上所有偵測到的 AI。</span></div>
+            <label class="switch"><input type="checkbox" id="barCustom" /><i></i></label>
+          </div>
+        </div>
+        <div id="barEditor">
+          <div class="group blks" id="barItems"></div>
+          <div class="baradd">
+            <button class="btn small" data-add="device">＋ 裝置</button>
+            <button class="btn small" data-add="ai">＋ AI</button>
+            <button class="btn small" data-add="logo">＋ Logo</button>
+            <button class="btn small" data-add="split">＋ 分成新膠囊</button>
+            <span class="grow"></span>
+            <button class="btn small" id="barReset">還原預設</button>
+          </div>
+          <p class="hint" id="barDevHint"></p>
+        </div>
+        <input type="file" id="barFile" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" hidden />
       </section>
 
       <!-- AI 偵測 -->
