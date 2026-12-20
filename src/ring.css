@@ -1,16 +1,25 @@
-/* Logos inside the rings, and the prototype's four icon styles. */
+/* Rings (taskbar capsule), logos inside them, the four icon styles, and the shared
+   額度條 (quota bar) used by the panel, the hover card and the settings page.
+   夜紫琥珀: status ok #2FB86E / warn #F8A628 / crit #EE5A47, weekly #8C7CF0. */
 .ring { position: relative; }
+.ring svg { width: 100%; height: 100%; overflow: visible; }
+.ring .trk { fill: none; stroke: var(--track); }
+.ring .arc { fill: none; stroke-linecap: round; stroke-dasharray: 100 100; }
+.ring .trk-5, .ring .arc-5 { stroke-width: 10; }
+.ring .trk-w, .ring .arc-w, .ring .arc.lap-i { stroke-width: 8; }
+.ring .arc-w { stroke: var(--weekly); }
+.ring .ctr { fill: var(--ring-center); }
 .ring .logo {
-  position: absolute; inset: 25%; border-radius: 50%; overflow: hidden;
+  position: absolute; inset: 26%; border-radius: 50%; overflow: hidden;
   display: grid; place-items: center;
-  background: var(--logo-bg, #18161f);
+  background: var(--logo-bg, #18122f);
   pointer-events: none;
 }
 .ring .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-:root { --logo-bg: #18161f; --neon: #5ee0ff; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --logo-bg: #f4f3f7; --neon: #2f7dff; } }
-:root[data-theme="light"] { --logo-bg: #f4f3f7; --neon: #2f7dff; }
-:root[data-theme="dark"] { --logo-bg: #18161f; --neon: #5ee0ff; }
+:root { --logo-bg: #18122f; --ring-center: #18122f; --neon: #5ee0ff; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --logo-bg: #f5f3fd; --ring-center: #f5f3fd; --neon: #6a4dff; } }
+:root[data-theme="light"] { --logo-bg: #f5f3fd; --ring-center: #f5f3fd; --neon: #6a4dff; }
+:root[data-theme="dark"] { --logo-bg: #18122f; --ring-center: #18122f; --neon: #5ee0ff; }
 
 /* 極簡線條：black & white, high contrast */
 [data-icons="mono"] .ring .logo img { filter: grayscale(1) contrast(1.35) brightness(1.05); }
@@ -27,31 +36,31 @@
 /* 像素風：dot matrix */
 [data-icons="pixel"] .ring .logo img { filter: url(#dw-px) contrast(1.2); image-rendering: pixelated; }
 
-/* DW Bar's own mascot logo keeps its colours in every style */
-.ring .logo.own { inset: 21%; background: #fff; box-shadow: none !important; backdrop-filter: none !important; }
+/* DW Bar's own mark keeps its colours in every style, on its lavender plate. */
+.ring .logo.own { background: #e7e2ff; box-shadow: none !important; backdrop-filter: none !important; }
 .ring .logo.own::after { display: none; }
-.ring .logo.own img { filter: none !important; image-rendering: auto !important; opacity: 1 !important; }
+.ring .logo.own img { object-fit: contain; padding: 16%; box-sizing: border-box; filter: none !important; image-rendering: auto !important; opacity: 1 !important; }
+.ring.mini .logo.own { inset: 0; border-radius: 28%; }
 
 /* Weekly limit spent: the 5-hour arc can't be used, so it goes grey. */
-.ring .arc.lv-off { stroke: var(--fg-3, #8a8698); opacity: 0.55; }
+.ring .arc.lv-off { stroke: var(--fg-3, #8079a8); opacity: 0.55; }
 /* Weekly-only AIs: two laps in the level colour (outer first half, inner second half). */
-.ring .arc.lap-i { stroke-width: 7; }
 .ring .arc.lap.lv-ok { stroke: var(--ok); }
 .ring .arc.lap.lv-warn { stroke: var(--warn); }
 .ring .arc.lap.lv-crit { stroke: var(--crit); }
 
 /* ── Battery style (外觀 → 顯示樣式 → 電池) ── */
 .ring.mini .logo { inset: 0; }
-.ring.mini .mini-bg { fill: var(--logo-bg, #18161f); }
+.ring.mini .mini-bg { fill: var(--logo-bg, #18122f); }
 .battery { display: inline-grid; flex: none; aspect-ratio: 44 / 22.5; }
 .battery svg { width: 100%; height: 100%; overflow: visible; }
-.bat-body { fill: none; stroke: var(--fg-3, #8a8698); stroke-width: 1.3; opacity: 0.8; }
-.bat-nub { fill: var(--fg-3, #8a8698); opacity: 0.8; }
+.bat-body { fill: none; stroke: var(--fg-3, #8079a8); stroke-width: 1.3; opacity: 0.8; }
+.bat-nub { fill: var(--fg-3, #8079a8); opacity: 0.8; }
 .bat-fill { fill: var(--ok); transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 .bat-fill.lv-ok { fill: var(--ok); }
 .bat-fill.lv-warn { fill: var(--warn); }
 .bat-fill.lv-crit { fill: var(--crit); }
-.bat-fill.lv-off, .bat-fill.lv-none { fill: var(--fg-3, #8a8698); opacity: 0.55; }
+.bat-fill.lv-off, .bat-fill.lv-none { fill: var(--fg-3, #8079a8); opacity: 0.55; }
 .bat-num { fill: var(--fg); font: 700 11.5px var(--font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .bat-num.on-fill { fill: #fff; }
 .bat-wtrk { fill: var(--track); }
@@ -59,13 +68,41 @@
 .off .bat-body { stroke-dasharray: 2.5 2.5; }
 
 /* This computer's battery */
-.pc-glyph { fill: none; stroke: var(--fg, #f2f0f7); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
-.pc-charge circle { fill: var(--ok, #3ccf6e); stroke: var(--logo-bg, #18161f); stroke-width: 3; }
+.pc-glyph { fill: none; stroke: var(--fg, #f3f1ff); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.pc-charge circle { fill: var(--ok, #2fb86e); stroke: var(--logo-bg, #18122f); stroke-width: 3; }
 .pc-charge path { fill: #fff; }
-.ring .mini-bg { fill: var(--logo-bg, #18161f); }
+.ring .mini-bg { fill: var(--logo-bg, #18122f); }
 
 /* Your own picture (自訂工作列) keeps its colours in every style. */
 .ring .logo.custom { background: transparent; box-shadow: none !important; backdrop-filter: none !important; }
 .ring .logo.custom::after { display: none; }
 .ring .logo.custom img { object-fit: contain; filter: none !important; image-rendering: auto !important; opacity: 1 !important; }
 .ring.mini .logo.custom { inset: 0; }
+
+/* The AI's icon on a rounded tile (usage cards, account rows). */
+.ring.mini.tile { display: inline-grid; flex: none; width: 32px; height: 32px; border-radius: 10px; overflow: hidden; background: var(--tile, #2a2252); }
+.ring.mini.tile .mini-bg { fill: var(--tile, #2a2252); }
+.ring.mini.tile .logo { inset: 0; border-radius: 10px; background: transparent; }
+.ring.mini.tile .logo.own { inset: 0; border-radius: 10px; background: #e7e2ff; }
+.ring.mini.tile .mono { font-size: 40px; font-weight: 800; }
+.ring.mini.tile .mono-2 { font-size: 32px; }
+
+/* ── 額度條: thick rounded bar in the status colour, thin purple weekly bar ── */
+.qbars { display: grid; gap: 9px; }
+.qrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.qlbl { flex: none; min-width: 3.4em; font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+.qbar { display: block; flex: 1; min-width: 0; height: 12px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.qbar.thin { height: 6px; }
+.qbar i { display: block; height: 100%; border-radius: 999px; transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.qbar i.lv-ok { background: var(--ok); }
+.qbar i.lv-warn { background: var(--warn); }
+.qbar i.lv-crit { background: var(--crit); }
+.qbar i.lv-wk { background: var(--weekly); }
+.qbar i.lv-off { background: var(--fg-3); opacity: 0.55; }
+.qbar i.lv-none { background: transparent; }
+.qval { flex: none; font-size: 12px; color: var(--fg-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* One big number per card. */
+.bignum { font-family: var(--font-num, inherit); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+.bignum small { font-size: 0.54em; font-weight: 800; margin-left: 1px; }
+.bignum.off { color: var(--fg-3); }
+@media (prefers-reduced-motion: reduce) { .qbar i { transition: none; } }

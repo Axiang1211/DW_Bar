@@ -10,16 +10,21 @@
   </head>
   <body>
     <nav class="side" aria-label="設定分類">
-      <div class="brand"><span class="ring" id="brandRing"></span><b>DW Bar</b><small id="ver"></small></div>
+      <div class="brand"><span class="plate"><img src="/logo.png" alt="" draggable="false" /></span><div class="brand-t"><b>DW Bar</b><small id="ver" data-no-i18n></small></div></div>
       <a href="#usage" data-page="usage">用量</a>
       <a href="#position" data-page="position">位置</a>
       <a href="#look" data-page="look">外觀</a>
       <a href="#bar" data-page="bar">工作列內容</a>
       <a href="#agents" data-page="agents">AI 帳號</a>
-      <!-- iPhone sync: hidden until the iPhone app is released. -->
-      <a href="#phone" data-page="phone" hidden>iPhone</a>
+      <a href="#phone" data-page="phone">iPhone</a>
       <a href="#general" data-page="general">一般</a>
       <a href="#diag" data-page="diag">診斷</a>
+      <span class="grow"></span>
+      <div class="lowest" id="lowest" hidden>
+        <span class="lowest-t" id="lowestName"></span>
+        <span class="qbar"><i id="lowestBar"></i></span>
+        <b id="lowestLine"></b>
+      </div>
     </nav>
 
     <main>
@@ -27,7 +32,7 @@
       <section id="page-usage" class="page">
         <header>
           <h1>用量</h1>
-          <button class="btn" id="refresh">立即更新</button>
+          <button class="btn primary" id="refresh">立即更新</button>
         </header>
         <p class="hint" id="usageHint"></p>
         <div class="cards" id="cards"></div>
@@ -92,11 +97,13 @@
             <div class="mat-prev" aria-hidden="true">
               <div class="mp-scope" id="matScope">
                 <div class="mp-panel surface">
-                  <div class="mp-head"><span class="ring" id="matBrand"></span><div><b>DW Bar</b><small>3 個 AI · 上次更新 23:20</small></div></div>
-                  <div class="mc mp-card"><span class="ring" id="matRing"></span>
-                    <div><div class="mp-top"><b>Claude</b><span class="mp-chip">pro</span></div>
-                      <div class="mp-big"><b>80%</b><small>5 小時 剩餘</small></div>
-                      <div class="mp-row"><span><i class="mp-sw"></i>每週</span><b>剩 66%</b></div></div>
+                  <div class="mp-head"><span class="plate"><img src="/logo.png" alt="" /></span><div><b>用量</b><small>3 個 AI · 上次更新 23:20</small></div></div>
+                  <div class="mc mp-card">
+                    <div class="mp-top"><span class="ring mini tile" id="matTile"></span><b>Claude</b><span class="mp-chip">Pro</span><span class="grow"></span><b class="bignum">80<small>%</small></b></div>
+                    <div class="qbars">
+                      <div class="qrow main"><span class="qlbl">5 小時</span><span class="qbar"><i class="lv-ok" style="width:80%"></i></span></div>
+                      <div class="qrow"><span class="qlbl">每週</span><span class="qbar thin"><i class="lv-wk" style="width:66%"></i></span><span class="qval">剩 66%</span></div>
+                    </div>
                   </div>
                   <div class="mp-foot"><span class="mp-link">管理 AI 帳號</span><span>每 5 分鐘自動更新</span></div>
                 </div>
@@ -139,10 +146,6 @@
               <button value="mono">極簡線條</button><button value="neon">賽博霓虹</button><button value="acrylic">毛玻璃</button><button value="pixel">像素風</button><button value="color">原色</button>
             </div>
           </div>
-          <div class="row" data-os="windows">
-            <div class="lbl"><b>半透明視窗</b><span>讓檔案總管和其他程式視窗的標題列變成半透明（亞克力）。不會修改其他程式，關閉或結束 DW Bar 時還原。</span></div>
-            <label class="switch"><input type="checkbox" id="translucent" /><i></i></label>
-          </div>
           <div class="row">
             <div class="lbl"><b>顯示百分比</b><span>在圖示旁顯示 5 小時額度剩餘 %。關閉時只顯示圖示，滑鼠停留可看詳細。</span></div>
             <label class="switch"><input type="checkbox" data-key="show_percent" /><i></i></label>
@@ -164,7 +167,7 @@
         <div class="legend" id="legendRings">
           <span class="ring big" id="legendRing"></span>
           <ul>
-            <li><i class="sw sw-5"></i>外圈上半弧：5 小時額度剩餘</li>
+            <li><i class="sw sw-5"></i>外圈：5 小時額度剩餘</li>
             <li><i class="sw sw-w"></i>內圈：每週額度剩餘</li>
             <li><i class="sw sw-ok"></i>綠 ≥ 50%　<i class="sw sw-warn"></i>黃 ≥ 20%　<i class="sw sw-crit"></i>紅 &lt; 20%</li>
           </ul>
@@ -240,6 +243,7 @@
         <div class="group">
           <div class="row">
             <div class="lbl"><b>這台電腦的電量</b><span id="batteryLine"></span></div>
+            <span class="qbar bat-meter" id="batteryMeter" hidden><i id="batteryBar"></i></span>
           </div>
         </div>
       </section>

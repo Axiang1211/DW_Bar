@@ -1,48 +1,49 @@
-/* Hover usage card. The window is transparent; the 10px padding leaves room for the shadow. */
+/* Hover usage card (夜紫琥珀). The window is transparent; the 10px padding leaves room for the shadow. */
 :root {
-  --bg: rgba(28, 26, 36, 0.96);
-  --line: rgba(255, 255, 255, 0.1);
-  --fg: #f2f0f7;
-  --fg-2: #b4b0c2;
-  --fg-3: #85819a;
-  --track: rgba(255, 255, 255, 0.12);
-  --ok: #3ccf6e;
-  --warn: #f0b03c;
-  --crit: #f06450;
-  --weekly: #8b80f9;
-  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+  --bg: #1a1435;
+  --line: #2f2758;
+  --chip: #2a2252;
+  --fg: #f3f1ff;
+  --fg-2: #a9a2cf;
+  --fg-3: #8079a8;
+  --fg-soft: #cfc9ec;
+  --track: #3a3070;
+  --ok: #2fb86e;
+  --warn: #f8a628;
+  --crit: #ee5a47;
+  --weekly: #8c7cf0;
+  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC", system-ui, sans-serif;
+  --font-num: "Plus Jakarta Sans", ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: rgba(252, 251, 254, 0.97); --line: rgba(20, 16, 36, 0.1); --fg: #1c1a24; --fg-2: #5a5668;
-    --fg-3: #8b8799; --track: rgba(20, 16, 36, 0.1); --ok: #1f9d4c; --warn: #c98512; --crit: #d4402e; --weekly: #6a5ee6;
+    --bg: #ffffff; --line: #e4e0f5; --chip: #e7e2ff; --fg: #241a52; --fg-2: #6a6390;
+    --fg-3: #8e88b0; --fg-soft: #32226b; --track: #e7e2ff;
   }
 }
 :root[data-theme="light"] {
-  --bg: rgba(252, 251, 254, 0.97); --line: rgba(20, 16, 36, 0.1); --fg: #1c1a24; --fg-2: #5a5668;
-  --fg-3: #8b8799; --track: rgba(20, 16, 36, 0.1); --ok: #1f9d4c; --warn: #c98512; --crit: #d4402e; --weekly: #6a5ee6;
+  --bg: #ffffff; --line: #e4e0f5; --chip: #e7e2ff; --fg: #241a52; --fg-2: #6a6390;
+  --fg-3: #8e88b0; --fg-soft: #32226b; --track: #e7e2ff;
 }
 html, body { margin: 0; background: transparent; overflow: hidden; font: 13px/1.45 var(--font); color: var(--fg); user-select: none; }
 .wrap { display: inline-block; padding: 10px; }
 .card {
-  box-sizing: border-box; padding: 12px 14px;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.55);
+  box-sizing: border-box; width: 268px; padding: 14px 16px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 12px 30px -10px rgba(18, 13, 38, 0.55);
   animation: in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  display: grid; gap: 9px;
 }
 @keyframes in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
-/* prototype .cap-tip */
-.card { width: 268px; padding: 12px 14px; }
-.tip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.tip-head b { font-size: 13px; font-weight: 650; }
-.tip-head small { font-size: 11px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
-.tip-rows { display: grid; gap: 7px; }
-.tip-blocked { font-size: 11.5px; color: var(--warn); margin: -2px 0 8px; }
-.tip-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 12px; align-items: baseline; }
-.tip-row span { color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tip-row em { font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.tip-row em small { font-weight: 500; color: var(--fg-3); margin-left: 4px; }
-.tip-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
-.tip-bar i { display: block; height: 100%; border-radius: 2px; }
-.tip-foot { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--fg-3); }
+.tip-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tip-head b { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tip-head small { font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: var(--chip); color: var(--fg-soft); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.tip-head small:empty { display: none; }
+.tip-head .grow { flex: 1; }
+.tip-head .bignum { font-size: 22px; }
+.tip-blocked { font-size: 11.5px; color: var(--warn); font-weight: 700; }
+.tip-note { font-size: 12px; color: var(--fg-2); }
+.tip-meta { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11.5px; color: var(--fg-2); }
+.tip-meta b { color: var(--fg); font-weight: 700; }
+.tip-foot { padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--fg-3); }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }

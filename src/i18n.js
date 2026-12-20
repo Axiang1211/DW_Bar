@@ -28,6 +28,7 @@ const D = {
   "AI 用量": ["AI usage", "AI 用量"],
   "AI 用量面板": ["AI usage panel", "AI 用量面板"],
   "管理 AI 帳號": ["Manage AI accounts", "管理 AI 账号"],
+  "最低剩餘 · {name}": ["Lowest left · {name}", "最低剩余 · {name}"],
 
   // ── position ──
   "九宮格八向定位：中間是工作列，其他位置會變成懸浮膠囊。": ["Pick a spot on the grid: the centre is the taskbar, every other cell is a floating capsule.", "九宫格八向定位：中间是任务栏，其他位置会变成悬浮胶囊。"],
@@ -208,11 +209,9 @@ const D = {
   "賽博霓虹": ["Neon", "赛博霓虹"],
   "像素風": ["Pixel", "像素风"],
   "原色": ["Original", "原色"],
-  "半透明視窗": ["Translucent windows", "半透明窗口"],
-  "讓檔案總管和其他程式視窗的標題列變成半透明（亞克力）。不會修改其他程式，關閉或結束 DW Bar 時還原。": ["Gives File Explorer and other windows a translucent (acrylic) title bar. Other apps aren't modified; everything is restored when you turn it off or quit DW Bar.", "让文件资源管理器和其他程序窗口的标题栏变成半透明（亚克力）。不会修改其他程序，关闭或退出 DW Bar 时还原。"],
   "顯示百分比": ["Show percentage", "显示百分比"],
   "在圖示旁顯示 5 小時額度剩餘 %。關閉時只顯示圖示，滑鼠停留可看詳細。": ["Show the 5-hour % left next to each icon. When off, hover an icon for details.", "在图标旁显示 5 小时额度剩余 %。关闭时只显示图标，鼠标停留可看详细。"],
-  "外圈上半弧：5 小時額度剩餘": ["Outer arc: 5-hour limit left", "外圈上半弧：5 小时额度剩余"],
+  "外圈：5 小時額度剩餘": ["Outer ring: 5-hour limit left", "外圈：5 小时额度剩余"],
   "內圈：每週額度剩餘": ["Inner ring: weekly limit left", "内圈：每周额度剩余"],
   "綠 ≥ 50%": ["Green ≥ 50%", "绿 ≥ 50%"],
   "黃 ≥ 20%": ["Yellow ≥ 20%", "黄 ≥ 20%"],

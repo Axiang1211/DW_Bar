@@ -76,7 +76,7 @@ export function letterSVG(ch) {
  */
 export function deviceCenter(item, data, name, charging, mini = false) {
   const badge = charging ? chargingBadge() : "";
-  const disc = mini ? `<circle class="mini-bg" cx="50" cy="50" r="50"/>` : `<circle class="mini-bg" cx="50" cy="50" r="28"/>`;
+  const disc = mini ? `<circle class="mini-bg" cx="50" cy="50" r="50"/>` : `<circle class="mini-bg" cx="50" cy="50" r="30"/>`;
   if (item.icon === "none") return { svg: badge, html: "" };
   if (item.icon === "letter") return { svg: `${disc}${letterSVG(letterOf(item.label || name))}${badge}`, html: "" };
   if (item.icon === "custom" && item.image) return { svg: badge, html: imageHTML(item.image) };
@@ -93,8 +93,8 @@ export function chargingBadge() {
 export function deviceRingSVG(percent, center, ring = true) {
   const v = Math.max(0, Math.min(100, percent ?? 0));
   const arc = ring
-    ? `<circle class="trk trk-5" cx="50" cy="50" r="43.5"/>
-       <circle class="arc arc-5 lap lv-${percent == null ? "none" : level(v)}" cx="50" cy="50" r="43.5" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${100 - v}"/>`
+    ? `<circle class="trk trk-5" cx="50" cy="50" r="43"/>
+       <circle class="arc arc-5 lap lv-${percent == null ? "none" : level(v)}" cx="50" cy="50" r="43" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${100 - v}"/>`
     : "";
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${arc}${center.svg}</svg>${center.html}`;
 }
