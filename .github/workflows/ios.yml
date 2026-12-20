@@ -126,7 +126,13 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" 2>&1 \
             | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
-          grep -q "ARCHIVE SUCCEEDED" archive.log
+          if ! grep -q "ARCHIVE SUCCEEDED" archive.log; then
+            echo "::group::archive.log (last 80 lines)"
+            tail -n 80 archive.log
+            echo "::endgroup::"
+            grep -iE "error|failed|requires|no profiles|signing" archive.log | grep -v "^\s*$" | tail -n 30 || true
+            exit 1
+          fi
 
       - name: Upload to App Store Connect
         run: |
