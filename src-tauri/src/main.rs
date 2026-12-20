@@ -391,16 +391,6 @@ fn start_watcher(app: &AppHandle) {
 #[cfg(not(any(windows, feature = "lint-win")))]
 fn start_watcher(_app: &AppHandle) {}
 
-// ───────────────────────── window styler ─────────────────────────
-
-/// 視窗美化: restyle open windows on a worker thread (walks every window).
-fn apply_style(style: dwbar_core::config::StyleConfig) {
-    #[cfg(any(windows, feature = "lint-win"))]
-    std::thread::spawn(move || dwbar_core::win::styler::set_config(style));
-    #[cfg(not(any(windows, feature = "lint-win")))]
-    let _ = style;
-}
-
 // ───────────────────────── tray icon ─────────────────────────
 
 fn tray_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>> {
@@ -431,6 +421,15 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 open_settings(tray.app_handle(), None);
             }
         });
+    // macOS: a monochrome template image (black + alpha) that the menu bar tints for light
+    // and dark mode; the lowest % is shown beside it as the tray title.
+    #[cfg(target_os = "macos")]
+    {
+        let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template@2x.png"))?;
+        tray = tray.icon(icon).icon_as_template(true);
+    }
+    // Windows / Linux: the full-colour app icon.
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
@@ -520,9 +519,6 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
         config.phone = s.config.phone.clone();
         let changed = dwbar_core::config::AGENTS.iter().any(|a| s.config.agent(a) != config.agent(a))
             || s.config.refresh_minutes != config.refresh_minutes;
-        if s.config.style != config.style {
-            apply_style(config.style.clone());
-        }
         let autostart = (s.config.autostart != config.autostart).then_some(config.autostart);
         let backdrop_changed = s.config.material.backdrop() != config.material.backdrop();
         let auto_update_on = !s.config.auto_update && config.auto_update;
@@ -770,9 +766,6 @@ fn quit(app: AppHandle) {
 
 fn quit_app(app: AppHandle) {
     app.state::<AppState>().inner.lock().unwrap().quitting = true;
-    // Give restyled windows their own look back.
-    #[cfg(any(windows, feature = "lint-win"))]
-    dwbar_core::win::styler::restore_all();
     log::write("app", "quit");
     app.exit(0);
 }
@@ -865,7 +858,6 @@ fn main() {
             create_tip(&handle);
             create_panel(&handle);
             start_watcher(&handle);
-            apply_style(handle.state::<AppState>().inner.lock().unwrap().config.style.clone());
             dwbar_core::quota::rules::load_cached(env!("CARGO_PKG_VERSION"));
             start_quota_thread(&handle);
             start_battery_thread(&handle);

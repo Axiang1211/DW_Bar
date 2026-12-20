@@ -198,8 +198,6 @@ pub struct Config {
     pub windsurf: AgentConfig,
     pub deepseek: AgentConfig,
     pub antigravity: AgentConfig,
-    /// 視窗美化 (off by default).
-    pub style: StyleConfig,
     /// iPhone widget sync (off until paired).
     pub phone: PhoneConfig,
     /// 自訂工作列: which blocks the capsule shows, in what order, and how each looks.
@@ -284,61 +282,6 @@ pub struct PhoneConfig {
 /// Current settings format (bumped when a one-time migration is needed).
 pub const CONFIG_VERSION: u32 = 1;
 
-/// Which windows the window styler touches.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum StyleTarget {
-    /// File Explorer windows only.
-    #[default]
-    Explorer,
-    /// Every normal window with a title bar (except excluded programs).
-    All,
-    /// Only the programs listed in `apps`.
-    Custom,
-}
-
-/// 視窗美化: DWM effects applied to other programs' windows, from outside —
-/// no code is injected into them.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct StyleConfig {
-    pub enabled: bool,
-    pub target: StyleTarget,
-    /// Executable names for `Custom`, e.g. `notepad.exe`.
-    pub apps: Vec<String>,
-    /// Never touched, whatever the target.
-    pub exclude: Vec<String>,
-    /// none / mica / acrylic / tabbed
-    pub backdrop: String,
-    /// auto / dark / light
-    pub titlebar: String,
-    /// default / round / small / square
-    pub corners: String,
-    /// default / none / accent / "#rrggbb"
-    pub border: String,
-    /// Title bar colour "#rrggbb", or empty for the system's.
-    pub caption: String,
-    /// Let the backdrop show through the whole window (experimental: some programs draw black).
-    pub extend_frame: bool,
-}
-
-impl Default for StyleConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            target: StyleTarget::All,
-            apps: Vec::new(),
-            exclude: Vec::new(),
-            backdrop: "acrylic".into(),
-            titlebar: "auto".into(),
-            corners: "default".into(),
-            border: "default".into(),
-            caption: String::new(),
-            extend_frame: false,
-        }
-    }
-}
-
 /// Every AI DW Bar knows, in display order.
 pub const AGENTS: [&str; 7] = ["claude", "codex", "gemini", "antigravity", "cursor", "windsurf", "deepseek"];
 
@@ -368,7 +311,6 @@ impl Default for Config {
             windsurf: AgentConfig::default(),
             deepseek: AgentConfig::default(),
             antigravity: AgentConfig::default(),
-            style: StyleConfig::default(),
             phone: PhoneConfig::default(),
             bar: BarLayout::default(),
         }
@@ -649,6 +591,25 @@ mod tests {
         assert_eq!(c.bar.items[1].kind, "logo");
         assert!(c.bar.items[1].image.is_empty());
         assert_eq!(c.bar.items[1].label.chars().count(), 24);
+    }
+
+    #[test]
+    fn old_style_key_is_ignored() {
+        // Files from versions with the removed 視窗美化 feature still load in full.
+        let c: Config = serde_json::from_str(
+            r#"{"slot":"left","style":{"enabled":true,"target":"all","backdrop":"acrylic"},"phone":{"enabled":true,"id":"x"}}"#,
+        )
+        .unwrap();
+        assert_eq!(c.slot, Slot::Left);
+        assert!(c.phone.enabled);
+        let dir = std::env::temp_dir().join(format!("dwbar-style-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        std::fs::write(&path, r#"{"style":{"enabled":true},"show_percent":true}"#).unwrap();
+        let loaded = Config::load_from(&path);
+        assert!(loaded.show_percent);
+        assert!(!dir.join("config.bad.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
