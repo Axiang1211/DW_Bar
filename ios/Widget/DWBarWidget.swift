@@ -85,91 +85,32 @@ struct UsageProvider: TimelineProvider {
 
 // MARK: - Pieces
 
-/// One AI: ring with its icon, the remaining % below, then the countdown (icons first, text second).
-struct AgentTile: View {
-    var agent: Agent
-    var now: Date
-    var ringSize: CGFloat
-    var showCountdown = true
-
-    var body: some View {
-        let g = Gauge(agent, now: now)
-        VStack(spacing: 2) {
-            DWRing(agent: agent, now: now)
-                .frame(width: ringSize, height: ringSize)
-            Text(g.main.map { "\(Int($0.rounded()))%" } ?? "–")
-                .font(.system(size: ringSize * 0.27, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(g.blocked ? .secondary : .primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            if showCountdown {
-                CountdownText(until: g.reset, didReset: g.didReset, now: now)
-                    .font(.system(size: max(9, ringSize * 0.17), weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
-            }
-        }
-        .frame(maxWidth: .infinity)
+extension Agent {
+    /// The colour of the thick bar: grey while a spent long window blocks the short one.
+    func barColor(_ g: Gauge) -> Color {
+        g.blocked ? Palette.off : Palette.color(g.level)
     }
 }
 
-struct BatteryTile: View {
-    var battery: SyncSnapshot.Battery
-    var os: String
-    var ringSize: CGFloat
-    var showCountdown = true
-
-    var body: some View {
-        VStack(spacing: 2) {
-            BatteryRing(battery: battery, os: os)
-                .frame(width: ringSize, height: ringSize)
-            Text("\(battery.percent)%")
-                .font(.system(size: ringSize * 0.27, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1)
-            if showCountdown {
-                Text(battery.charging ? String(localized: "充電中") : String(localized: "電腦"))
-                    .font(.system(size: max(9, ringSize * 0.17), weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// DW Bar's mark and a status dot (grey when the computer hasn't uploaded for a while).
-struct BrandMark: View {
-    var snapshot: SyncSnapshot?
-    var now: Date
-    var size: CGFloat = 16
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Image("DWLogo")
-                .resizable()
-                .fullColorInWidgets()
-                .scaledToFit()
-                .frame(width: size, height: size)
-            if let s = snapshot {
-                Circle()
-                    .fill(s.isStale(now: now) ? Color.secondary : Palette.ok)
-                    .frame(width: 5, height: 5)
-            }
-        }
+extension SyncSnapshot {
+    /// The AI that runs out first (the one with the least left), else the first one.
+    func lowestAgent(at now: Date) -> Agent? {
+        let ok = agents.filter(\.ok)
+        return ok.min { (Gauge($0, now: now).main ?? 101) < (Gauge($1, now: now).main ?? 101) } ?? agents.first
     }
 }
 
 struct NotPairedView: View {
     var body: some View {
-        VStack(spacing: 6) {
-            Image("DWLogo").resizable().scaledToFit().frame(width: 34, height: 34)
+        VStack(spacing: 8) {
+            Image("DWLogo")
+                .resizable()
+                .fullColorInWidgets()
+                .scaledToFit()
+                .frame(width: 38, height: 38)
             Text("打開 DW Bar App 配對電腦")
-                .font(.caption.weight(.semibold))
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Palette.text)
                 .multilineTextAlignment(.center)
         }
     }
@@ -225,6 +166,171 @@ struct AccessoryStatusView: View {
     }
 }
 
+/// Small: one AI (the one that runs out first) with a big number and its quota bar.
+struct SmallAgentView: View {
+    var agent: Agent
+    var snapshot: SyncSnapshot
+    var now: Date
+
+    var body: some View {
+        let g = Gauge(agent, now: now)
+        let shown = agent.primaryWindow
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                AgentLogo(agent: agent.agent)
+                    .frame(width: 18, height: 18)
+                Text(verbatim: agent.name)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                StatusDot(snapshot: snapshot, now: now)
+            }
+            BigPercent(value: g.main, size: 40, dim: g.blocked)
+                .padding(.top, 2)
+            Group {
+                if agent.ok, let shown {
+                    Text(verbatim: String(format: String(localized: "%@剩餘"), shown.displayName))
+                } else {
+                    Text(verbatim: agent.notice ?? String(localized: "沒有資料"))
+                }
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Palette.muted)
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            QuotaBar(value: agent.ok ? shown?.left(at: now) : nil, color: agent.barColor(g), height: 10)
+            if agent.ok {
+                CountdownText(until: g.reset, didReset: g.didReset, now: now, alignment: .leading)
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Small with no AI at all: the computer's battery.
+struct SmallBatteryView: View {
+    var battery: SyncSnapshot.Battery
+    var snapshot: SyncSnapshot
+    var now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Image(systemName: snapshot.device.os == "macos" ? "laptopcomputer" : "pc")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.heading)
+                Text(verbatim: snapshot.device.name)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                StatusDot(snapshot: snapshot, now: now)
+            }
+            BigPercent(value: Double(battery.percent), size: 40)
+                .padding(.top, 2)
+            Text(battery.charging ? String(localized: "充電中") : String(localized: "電腦"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Palette.muted)
+            Spacer(minLength: 0)
+            QuotaBar(value: Double(battery.percent), color: Palette.color(Level(remaining: Double(battery.percent))), height: 10)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Medium row: name, quota bar, what's left and when it resets.
+struct MediumRow: View {
+    var agent: Agent
+    var now: Date
+
+    var body: some View {
+        let g = Gauge(agent, now: now)
+        HStack(spacing: 8) {
+            Text(verbatim: agent.name)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: 60, alignment: .leading)
+            QuotaBar(value: agent.ok ? agent.primaryWindow?.left(at: now) : nil, color: agent.barColor(g), height: 10)
+            Text(verbatim: g.main.map { "\(Int($0.rounded()))%" } ?? "–")
+                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(g.blocked ? Palette.muted : Palette.text)
+                .lineLimit(1)
+                .frame(width: 36, alignment: .trailing)
+            CountdownText(until: g.reset, didReset: g.didReset, now: now, alignment: .trailing)
+                .font(.system(size: 10, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(Palette.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(width: 52, alignment: .trailing)
+        }
+    }
+}
+
+/// Large widget row: icon, name, %, the thick quota bar, then the thin weekly bar, each with
+/// its countdown.
+struct LargeRow: View {
+    var agent: Agent
+    var now: Date
+
+    var body: some View {
+        let g = Gauge(agent, now: now)
+        let primary = agent.primaryWindow
+        let weekly = agent.weeklyWindow
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                AgentLogo(agent: agent.agent)
+                    .frame(width: 18, height: 18)
+                Text(verbatim: agent.name)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                if let plan = agent.plan {
+                    PlanChip(plan: plan)
+                }
+                Spacer(minLength: 4)
+                BigPercent(value: g.main, size: 17, dim: g.blocked)
+            }
+            if agent.ok {
+                HStack(spacing: 6) {
+                    QuotaBar(value: primary?.left(at: now), color: agent.barColor(g), height: 9)
+                    CountdownText(until: primary?.upcomingReset(at: now), didReset: primary?.hasReset(at: now) ?? false, now: now, alignment: .trailing)
+                        .font(.system(size: 10, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.muted)
+                        .lineLimit(1)
+                        .frame(width: 58, alignment: .trailing)
+                }
+                if let weekly {
+                    HStack(spacing: 6) {
+                        WeeklyBar(value: weekly.left(at: now), height: 4)
+                        CountdownText(until: weekly.upcomingReset(at: now), didReset: weekly.hasReset(at: now), now: now, alignment: .trailing)
+                            .font(.system(size: 10, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Palette.muted)
+                            .lineLimit(1)
+                            .frame(width: 58, alignment: .trailing)
+                    }
+                }
+            } else {
+                Text(verbatim: agent.notice ?? String(localized: "沒有資料"))
+                    .font(.caption2)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
 // MARK: - Families
 
 struct UsageWidgetView: View {
@@ -246,11 +352,11 @@ struct UsageWidgetView: View {
                 default: medium(s)
                 }
             } else {
-                VStack(spacing: 4) {
-                    BrandMark(snapshot: nil, now: entry.date)
+                VStack(spacing: 6) {
+                    LogoPlate(size: 22)
                     Text(entry.error ?? String(localized: "等待電腦同步…"))
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.muted)
                         .multilineTextAlignment(.center)
                 }
             }
@@ -267,89 +373,92 @@ struct UsageWidgetView: View {
         family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline
     }
 
-    /// Battery first (when the computer has one), then the AIs.
-    private enum Item: Identifiable {
-        case battery(SyncSnapshot.Battery, String)
-        case agent(Agent)
-        var id: String {
-            switch self {
-            case .battery: return "#battery"
-            case .agent(let a): return a.agent
-            }
-        }
-    }
-
-    private func items(_ s: SyncSnapshot) -> [Item] {
-        var out: [Item] = []
-        if let b = s.battery { out.append(.battery(b, s.device.os)) }
-        out += s.agents.map { .agent($0) }
-        return out
-    }
-
     @ViewBuilder
-    private func tile(_ item: Item, ring: CGFloat, countdown: Bool = true) -> some View {
-        switch item {
-        case .battery(let b, let os): BatteryTile(battery: b, os: os, ringSize: ring, showCountdown: countdown)
-        case .agent(let a): AgentTile(agent: a, now: entry.date, ringSize: ring, showCountdown: countdown)
-        }
-    }
-
     private func small(_ s: SyncSnapshot) -> some View {
-        let list = Array(items(s).prefix(4))
-        return VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                ForEach(list.prefix(2)) { tile($0, ring: 40, countdown: false) }
-            }
-            HStack(spacing: 4) {
-                ForEach(list.dropFirst(2)) { tile($0, ring: 40, countdown: false) }
-                if list.count == 3 { Color.clear.frame(maxWidth: .infinity) }
-            }
+        if let a = s.lowestAgent(at: entry.date) {
+            SmallAgentView(agent: a, snapshot: s, now: entry.date)
+        } else if let b = s.battery {
+            SmallBatteryView(battery: b, snapshot: s, now: entry.date)
+        } else {
+            Text("沒有資料")
+                .font(.caption)
+                .foregroundStyle(Palette.muted)
         }
     }
 
     private func medium(_ s: SyncSnapshot) -> some View {
-        let list = Array(items(s).prefix(5))
-        return VStack(spacing: 6) {
-            HStack(alignment: .top, spacing: 2) {
-                ForEach(list) { tile($0, ring: list.count > 4 ? 50 : 56) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                LogoPlate(size: 16)
+                Text("AI 用量")
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(Palette.text)
+                StatusDot(snapshot: s, now: entry.date, size: 5)
+                Spacer(minLength: 4)
+                if let b = s.battery {
+                    if b.charging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Palette.ok)
+                    }
+                    Text(verbatim: "\(s.device.name) \(b.percent)%")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Palette.muted)
+                        .lineLimit(1)
+                } else {
+                    Text(s.updated, style: .time)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Palette.muted)
+                }
             }
-            HStack {
-                BrandMark(snapshot: s, now: entry.date, size: 12)
-                Text(s.device.name)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer()
-                Text(s.updated, style: .time)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
+            ForEach(s.agents.prefix(4)) { a in
+                MediumRow(agent: a, now: entry.date)
             }
+            Spacer(minLength: 0)
         }
     }
 
     private func large(_ s: SyncSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
-                BrandMark(snapshot: s, now: entry.date, size: 20)
-                Text("DW Bar").font(.headline)
+                LogoPlate(size: 20)
+                Text("DW Bar").font(.system(size: 15, weight: .heavy)).foregroundStyle(Palette.text)
+                StatusDot(snapshot: s, now: entry.date)
                 Spacer()
-                if let b = s.battery {
-                    Image(systemName: b.charging ? "battery.100.bolt" : "battery.75")
-                        .foregroundStyle(Palette.color(Level(remaining: Double(b.percent))))
-                    Text("\(b.percent)%").font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text(s.updated, style: .time)
+                    .font(.caption2)
+                    .foregroundStyle(Palette.muted)
+            }
+            if let b = s.battery {
+                HStack(spacing: 6) {
+                    Image(systemName: s.device.os == "macos" ? "laptopcomputer" : "pc")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.heading)
+                    Text(verbatim: s.device.name)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                    if b.charging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Palette.ok)
+                    }
+                    QuotaBar(value: Double(b.percent), color: Palette.color(Level(remaining: Double(b.percent))), height: 7)
+                    Text(verbatim: "\(b.percent)%")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.text)
                 }
+            } else {
+                Text(verbatim: s.device.name)
+                    .font(.caption2)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
             }
             ForEach(s.agents.prefix(5)) { a in
                 LargeRow(agent: a, now: entry.date)
             }
             Spacer(minLength: 0)
-            HStack {
-                Text(s.device.name).lineLimit(1)
-                Spacer()
-                Text(s.updated, style: .time)
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
         }
     }
 
@@ -361,8 +470,8 @@ struct UsageWidgetView: View {
             AccessoryWidgetBackground()
             if let a {
                 DWRing(agent: a, now: now, showLogo: false).padding(3)
-                Text(Gauge(a, now: now).main.map { "\(Int($0.rounded()))" } ?? "–")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                Text(verbatim: Gauge(a, now: now).main.map { "\(Int($0.rounded()))" } ?? "–")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
                     .monospacedDigit()
             } else {
                 // The transparent mark, so the Lock Screen tints its shape rather than a filled tile.
@@ -376,98 +485,61 @@ struct UsageWidgetView: View {
         let shown = Array(s.agents.filter(\.ok).prefix(3))
         if shown.isEmpty {
             AccessoryStatusView(kind: .error, message: String(localized: "沒有資料"), family: family)
+        } else if shown.count == 1, let a = shown.first {
+            rectangularSingle(a)
         } else {
-            rectangularRings(shown)
+            rectangularRows(shown)
         }
     }
 
-    private func rectangularRings(_ shown: [Agent]) -> some View {
-        HStack(spacing: 6) {
-            ForEach(shown) { a in
-                VStack(spacing: 1) {
-                    DWRing(agent: a, now: entry.date, showLogo: false)
-                        .overlay {
-                            Text(Monogram.of(a.agent)).font(.system(size: 10, weight: .bold, design: .rounded))
-                        }
-                        .frame(width: 30, height: 30)
-                    Text(Gauge(a, now: entry.date).main.map { "\(Int($0.rounded()))%" } ?? "–")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                }
-            }
-        }
-    }
-}
-
-/// Large widget row: ring, name, then a 5-hour and a weekly bar with countdowns.
-struct LargeRow: View {
-    var agent: Agent
-    var now: Date
-
-    var body: some View {
-        let g = Gauge(agent, now: now)
-        HStack(spacing: 10) {
-            DWRing(agent: agent, now: now).frame(width: 40, height: 40)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(agent.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Spacer()
-                    Text(g.main.map { "\(Int($0.rounded()))%" } ?? "–")
-                        .font(.subheadline.weight(.bold))
-                        .monospacedDigit()
-                        .foregroundStyle(g.blocked ? .secondary : .primary)
-                }
-                if agent.ok {
-                    // The same two windows the ring draws (short, then long).
-                    let shown = [agent.shortWindow, agent.longWindow].compactMap { $0 }
-                    ForEach(Array(shown.enumerated()), id: \.offset) { _, w in
-                        WindowBar(window: w, color: w.isLong && g.mode == .split ? Palette.weekly : Palette.color(Level(remaining: w.left(at: now))), now: now)
-                    }
-                } else {
-                    Text(agent.notice ?? String(localized: "沒有資料"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-        }
-    }
-}
-
-struct WindowBar: View {
-    var window: UsageWindow
-    var color: Color
-    var now: Date
-
-    var body: some View {
-        HStack(spacing: 6) {
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Palette.track)
-                    Capsule().fill(color).frame(width: geo.size.width * window.left(at: now) / 100)
-                }
-            }
-            .frame(height: 5)
-            CountdownText(until: window.upcomingReset(at: now), didReset: window.hasReset(at: now), now: now, alignment: .trailing)
-                .font(.system(size: 10, weight: .medium))
+    /// One AI: "Claude 82%", its bar and when it resets.
+    private func rectangularSingle(_ a: Agent) -> some View {
+        let g = Gauge(a, now: entry.date)
+        let pct = g.main.map { "\(Int($0.rounded()))%" } ?? "–"
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: "\(a.name) \(pct)")
+                .font(.system(size: 14, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(width: 58, alignment: .trailing)
                 .lineLimit(1)
+                .widgetAccentable()
+            QuotaBar(value: a.primaryWindow?.left(at: entry.date), color: a.barColor(g), height: 8)
+            CountdownText(until: g.reset, didReset: g.didReset, now: entry.date, alignment: .leading)
+                .font(.system(size: 11, weight: .medium))
+                .monospacedDigit()
+                .lineLimit(1)
+                .opacity(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Two or three AIs: a line each with name, % and a thin bar.
+    private func rectangularRows(_ shown: [Agent]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(shown) { a in
+                let g = Gauge(a, now: entry.date)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Text(verbatim: a.name)
+                            .font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1)
+                        Spacer(minLength: 2)
+                        Text(verbatim: g.main.map { "\(Int($0.rounded()))%" } ?? "–")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    QuotaBar(value: a.primaryWindow?.left(at: entry.date), color: a.barColor(g), height: 4)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// DW Bar's dark-glass panel look (follows the system appearance).
+/// The widget's panel: solid night in dark, white in light (follows the system appearance).
 struct WidgetBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        if scheme == .dark {
-            LinearGradient(colors: [Color(UIColor(hex: 0x23212C)), Color(UIColor(hex: 0x15141B))], startPoint: .top, endPoint: .bottom)
-        } else {
-            LinearGradient(colors: [Color(UIColor(hex: 0xFAF9FC)), Color(UIColor(hex: 0xEDEBF3))], startPoint: .top, endPoint: .bottom)
-        }
+        Palette.widgetBg
     }
 }
 

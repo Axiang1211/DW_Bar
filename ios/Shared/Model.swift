@@ -69,6 +69,41 @@ struct UsageWindow: Codable, Equatable {
     func upcomingReset(at now: Date) -> Date? { hasReset(at: now) ? nil : resetDate }
 }
 
+extension UsageWindow {
+    /// The window's name as the app shows it ("5 小時", "每週").
+    var displayName: String {
+        switch period {
+        case "five_hour": return String(localized: "5 小時")
+        case "day": return String(localized: "每日")
+        case "week": return String(localized: "每週")
+        case "month": return String(localized: "本期")
+        default: return label
+        }
+    }
+
+    /// "2時05分後重置", "已重置", or nil when the reset time is unknown.
+    func resetText(at now: Date) -> String? {
+        if hasReset(at: now) { return String(localized: "已重置") }
+        guard let c = Countdown.text(until: resetDate, now: now) else { return nil }
+        return String(format: String(localized: "%@後重置"), c)
+    }
+}
+
+extension Agent {
+    /// The window behind the big number and the thick bar: the short window (5 h / day), or
+    /// the long one for weekly-only AIs. Matches what `Gauge` shows.
+    var primaryWindow: UsageWindow? { shortWindow ?? longWindow }
+
+    /// The window drawn as the thin purple bar: the long one, when there is also a short one.
+    var weeklyWindow: UsageWindow? { shortWindow != nil ? longWindow : nil }
+
+    /// Any other windows the computer sent (shown as extra thin bars, so nothing is hidden).
+    var otherWindows: [UsageWindow] {
+        let p = primaryWindow, w = weeklyWindow
+        return windows.filter { $0 != p && $0 != w }
+    }
+}
+
 enum Level: String {
     case ok, warn, crit, off, none
 

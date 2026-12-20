@@ -2,19 +2,57 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// DW Bar's colours (same as the desktop capsule, dark / light).
+/// DW Bar's colours: 「夜紫琥珀」 (night purple and amber, from the logo), dark / light.
+/// Every screen and widget takes its colours from here.
 enum Palette {
     static func dynamic(_ dark: UInt32, _ light: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
     }
-    static let ok = dynamic(0x3CCF6E, 0x1F9D4C)
-    static let warn = dynamic(0xF0B03C, 0xC98512)
-    static let crit = dynamic(0xF06450, 0xD4402E)
-    static let weekly = dynamic(0x8B80F9, 0x6A5EE6)
-    static let track = Color.primary.opacity(0.14)
-    static let off = Color.secondary.opacity(0.55)
-    static let logoBg = dynamic(0x18161F, 0xF4F3F7)
-    static let accent = Color(UIColor(hex: 0xF07052))
+    static func fixed(_ hex: UInt32) -> Color { Color(UIColor(hex: hex)) }
+
+    // Brand
+    /// The logo's purple.
+    static let purple = fixed(0x32226B)
+    /// The accent: primary buttons, step numbers, selection.
+    static let amber = fixed(0xF8A628)
+    /// Text and symbols on amber.
+    static let onAmber = fixed(0x32226B)
+    /// The logo plate.
+    static let lavender = fixed(0xE7E2FF)
+    static let accent = amber
+
+    // Surfaces
+    static let page = dynamic(0x120D26, 0xF5F3FD)
+    static let sidebar = dynamic(0x1A1435, 0xF5F3FD)
+    static let card = dynamic(0x1F1840, 0xFFFFFF)
+    static let raised = dynamic(0x241D47, 0xFFFFFF)
+    static let border = dynamic(0x2F2758, 0xE4E0F5)
+    static let outline = dynamic(0x4A3F86, 0xCFC8EE)
+    /// Widgets: solid night in dark, white in light.
+    static let widgetBg = dynamic(0x120D26, 0xFFFFFF)
+
+    // Text
+    static let text = dynamic(0xF3F1FF, 0x241A52)
+    static let heading = dynamic(0xF3F1FF, 0x32226B)
+    static let secondaryText = dynamic(0xCFC9EC, 0x4D4675)
+    static let muted = dynamic(0xA9A2CF, 0x6A6390)
+
+    // Chips (the AI's plan)
+    static let chipBg = dynamic(0x2F2758, 0xE7E2FF)
+    static let chipText = dynamic(0xCFC9EC, 0x32226B)
+
+    // Bars and rings
+    static let track = dynamic(0x3A3070, 0xE7E2FF)
+    static let ringTrack = dynamic(0x3A3070, 0xB8AFE3)
+    static let ringCenter = dynamic(0x18122F, 0xE7E2FF)
+
+    // Status (same in both themes)
+    static let ok = fixed(0x2FB86E)
+    static let warn = fixed(0xF8A628)
+    static let crit = fixed(0xEE5A47)
+    static let weekly = fixed(0x8C7CF0)
+    static let off = dynamic(0x6B6496, 0xB8AFE3)
+    static let logoBg = ringCenter
 
     static func color(_ level: Level) -> Color {
         switch level {
@@ -69,7 +107,7 @@ struct AgentLogo: View {
                     let mono = Monogram.of(agent)
                     Text(mono)
                         .font(.system(size: d * (mono.count > 1 ? 0.38 : 0.48), weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Palette.heading)
                 }
             }
             .frame(width: d, height: d)
@@ -78,55 +116,64 @@ struct AgentLogo: View {
     }
 }
 
-/// DW Bar's ring: the 5-hour window as the upper half arc (colour = level), the weekly
-/// window as the inner purple circle, the AI's icon in the middle. Weekly-only AIs get two
-/// full laps in the level colour.
+/// DW Bar's ring (Lock Screen and small spots): the 5-hour window as the outer full circle
+/// (colour = level), the weekly window as the inner purple circle, the AI's icon in the middle.
+/// Weekly-only AIs get two full laps in the level colour.
+/// On the Lock Screen (vibrant) it is drawn in white so the system can tint it, and the fills
+/// are accentable for tinted home screens.
 struct DWRing: View {
     var agent: Agent
     var now: Date = .now
     var showLogo = true
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         let g = Gauge(agent, now: now)
+        let vibrant = renderingMode == .vibrant
+        let track = vibrant ? Color.white.opacity(0.28) : Palette.ringTrack
+        let outerFill = vibrant ? Color.white : Palette.color(g.level)
+        let weeklyFill = vibrant ? Color.white.opacity(0.75) : Palette.weekly
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height)
             ZStack {
                 switch g.mode {
                 case .split:
-                    // Outer: upper half arc. A Circle starts at 3 o'clock and runs clockwise;
-                    // turned 180° it starts at 9 o'clock and runs over the top.
-                    Circle().trim(from: 0, to: 0.5)
-                        .rotation(.degrees(180))
-                        .stroke(Palette.track, style: StrokeStyle(lineWidth: s * 0.09, lineCap: .round))
-                        .frame(width: s * 0.87, height: s * 0.87)
-                    Circle().trim(from: 0, to: 0.5 * frac(g.short))
-                        .rotation(.degrees(180))
-                        .stroke(Palette.color(g.level), style: StrokeStyle(lineWidth: s * 0.09, lineCap: .round))
-                        .frame(width: s * 0.87, height: s * 0.87)
-                    // Inner: weekly circle from 12 o'clock.
+                    // Outer: the 5-hour window, a full circle from 12 o'clock.
                     Circle()
-                        .stroke(Palette.track, lineWidth: s * 0.07)
+                        .stroke(track, lineWidth: s * 0.09)
+                        .frame(width: s * 0.87, height: s * 0.87)
+                    Circle().trim(from: 0, to: frac(g.short))
+                        .rotation(.degrees(-90))
+                        .stroke(outerFill, style: StrokeStyle(lineWidth: s * 0.09, lineCap: .round))
+                        .frame(width: s * 0.87, height: s * 0.87)
+                        .widgetAccentable()
+                    // Inner: the weekly window from 12 o'clock.
+                    Circle()
+                        .stroke(track, lineWidth: s * 0.07)
                         .frame(width: s * 0.66, height: s * 0.66)
                     Circle().trim(from: 0, to: frac(g.long))
                         .rotation(.degrees(-90))
-                        .stroke(Palette.weekly, style: StrokeStyle(lineWidth: s * 0.07, lineCap: .round))
+                        .stroke(weeklyFill, style: StrokeStyle(lineWidth: s * 0.07, lineCap: .round))
                         .frame(width: s * 0.66, height: s * 0.66)
+                        .widgetAccentable()
                 case .laps:
                     let main = g.main ?? 0
                     Circle()
-                        .stroke(Palette.track, lineWidth: s * 0.09)
+                        .stroke(track, lineWidth: s * 0.09)
                         .frame(width: s * 0.87, height: s * 0.87)
                     Circle().trim(from: 0, to: frac(max(0, min(100, (main - 50) * 2))))
                         .rotation(.degrees(-90))
-                        .stroke(Palette.color(g.level), style: StrokeStyle(lineWidth: s * 0.09, lineCap: .round))
+                        .stroke(outerFill, style: StrokeStyle(lineWidth: s * 0.09, lineCap: .round))
                         .frame(width: s * 0.87, height: s * 0.87)
+                        .widgetAccentable()
                     Circle()
-                        .stroke(Palette.track, lineWidth: s * 0.07)
+                        .stroke(track, lineWidth: s * 0.07)
                         .frame(width: s * 0.66, height: s * 0.66)
                     Circle().trim(from: 0, to: frac(max(0, min(100, main * 2))))
                         .rotation(.degrees(-90))
-                        .stroke(Palette.color(g.level), style: StrokeStyle(lineWidth: s * 0.07, lineCap: .round))
+                        .stroke(outerFill, style: StrokeStyle(lineWidth: s * 0.07, lineCap: .round))
                         .frame(width: s * 0.66, height: s * 0.66)
+                        .widgetAccentable()
                 }
                 if showLogo {
                     AgentLogo(agent: agent.agent)
@@ -144,6 +191,114 @@ struct DWRing: View {
     }
 }
 
+/// The quota bar from the logo: a thick rounded track with a status-coloured fill showing the
+/// remaining percent. On the Lock Screen (vibrant) it is white on a faint track; the fill is
+/// accentable for tinted home screens.
+struct QuotaBar: View {
+    /// Remaining percent, 0...100 (nil = empty).
+    var value: Double?
+    var color: Color
+    var height: CGFloat = 12
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        let f = CGFloat(max(0, min(100, value ?? 0)) / 100)
+        let vibrant = renderingMode == .vibrant
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule(style: .continuous)
+                    .fill(vibrant ? Color.white.opacity(0.28) : Palette.track)
+                if f > 0 {
+                    Capsule(style: .continuous)
+                        .fill(vibrant ? Color.white : color)
+                        .frame(width: min(geo.size.width, max(height, geo.size.width * f)))
+                        .widgetAccentable()
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The thin weekly bar under the quota bar, in the weekly purple.
+struct WeeklyBar: View {
+    var value: Double?
+    var height: CGFloat = 5
+
+    var body: some View {
+        QuotaBar(value: value, color: Palette.weekly, height: height)
+    }
+}
+
+/// One big rounded number with a small "%" ("82%"), or "–" when there is none.
+struct BigPercent: View {
+    var value: Double?
+    var size: CGFloat
+    var dim = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text(verbatim: value.map { String(Int($0.rounded())) } ?? "–")
+                .font(.system(size: size, weight: .heavy, design: .rounded))
+            if value != nil {
+                Text(verbatim: "%")
+                    .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
+            }
+        }
+        .monospacedDigit()
+        .foregroundStyle(dim ? Palette.muted : Palette.text)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+}
+
+/// The AI's plan ("Pro") as a small pill.
+struct PlanChip: View {
+    var plan: String
+
+    var body: some View {
+        Text(verbatim: plan)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(Palette.chipText)
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Palette.chipBg))
+    }
+}
+
+/// DW Bar's mark on the lavender plate (rounded square, radius about 28%).
+struct LogoPlate: View {
+    var size: CGFloat
+
+    var body: some View {
+        Image("DWLogoMark")
+            .renderingMode(.original)
+            .resizable()
+            .fullColorInWidgets()
+            .scaledToFit()
+            .padding(size * 0.14)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(Palette.lavender))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Green when the computer uploaded recently, grey when it counts as offline.
+struct StatusDot: View {
+    var snapshot: SyncSnapshot
+    var now: Date = .now
+    var size: CGFloat = 6
+
+    var body: some View {
+        Circle()
+            .fill(snapshot.isStale(now: now) ? Palette.muted : Palette.ok)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 /// The computer's battery in the same visual language: one full ring and a computer symbol.
 struct BatteryRing: View {
     var battery: SyncSnapshot.Battery
@@ -155,16 +310,16 @@ struct BatteryRing: View {
             let s = min(geo.size.width, geo.size.height)
             ZStack {
                 Circle()
-                    .stroke(Palette.track, lineWidth: s * 0.09)
+                    .stroke(Palette.ringTrack, lineWidth: s * 0.09)
                     .frame(width: s * 0.87, height: s * 0.87)
                 Circle().trim(from: 0, to: CGFloat(battery.percent) / 100)
                     .rotation(.degrees(-90))
                     .stroke(Palette.color(level), style: StrokeStyle(lineWidth: s * 0.09, lineCap: .round))
                     .frame(width: s * 0.87, height: s * 0.87)
-                Circle().fill(Palette.logoBg).frame(width: s * 0.62, height: s * 0.62)
+                Circle().fill(Palette.ringCenter).frame(width: s * 0.62, height: s * 0.62)
                 Image(systemName: os == "macos" ? "laptopcomputer" : "pc")
                     .font(.system(size: s * 0.26, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Palette.heading)
                 if battery.charging {
                     Image(systemName: "bolt.fill")
                         .font(.system(size: s * 0.2, weight: .bold))
