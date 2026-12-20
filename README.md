@@ -4,7 +4,7 @@
 
 外圈上半弧是 **5 小時額度**，內圈是 **每週額度**，綠／黃／紅代表剩多少。滑鼠移到圖示上會跳出用量小卡（5 小時、每週、餘額），點一下開設定。
 
-> 目前版本 **v1.2.1**：已上架 **[Microsoft Store](https://apps.microsoft.com/detail/9PK1N7M4P647)**，支援繁體中文、簡體中文、英文；新增 **背景材質**（毛玻璃、液態玻璃、純色、漸層、液態金屬），修正開機自動啟動；提供 **Mac 版（DMG，Apple 晶片＋Intel）** 與 **Windows ARM64 版**；官方網站 [dwbar.app.dreamsworld.top](https://dwbar.app.dreamsworld.top)、半透明視窗開關；各家官方圖示（4 種風格）、滑鼠移上去的用量小卡、點一下開啟用量面板、九宮格位置；支援 Claude、Codex（ChatGPT）、Gemini、Antigravity、Cursor、Windsurf、DeepSeek（DSH）。自動偵測已安裝的 App，在 DW Bar 內連結帳號即可顯示用量。
+> 目前版本 **v2.0.0**：全新「夜紫琥珀」設計，Windows、Mac、iPhone 三端用同一套顏色、元件和新 logo；用量面板、小卡和小組件改成粗圓頭額度條；電腦端設定正式加入「iPhone」同步頁；Mac 選單列改用單色圖示。已上架 **[Microsoft Store](https://apps.microsoft.com/detail/9PK1N7M4P647)**，支援繁體中文、簡體中文、英文；支援 Claude、Codex（ChatGPT）、Gemini、Antigravity、Cursor、Windsurf、DeepSeek（DSH）。自動偵測已安裝的 App，在 DW Bar 內連結帳號即可顯示用量。
 
 ## 下載安裝（不用裝任何開發工具）
 
@@ -20,7 +20,7 @@
 
 不需要安裝任何命令列工具。
 
-從 1.2.2 起 Windows 只提供 Microsoft Store 版，不再提供 `.exe`／`.msi` 獨立安裝檔；Mac 版用 Apple 開發者簽章並經過公證，可以直接打開。Mac 沒有工作列，膠囊會懸浮在畫面上，選單列顯示最低的剩餘百分比；半透明視窗與 Antigravity 目前只支援 Windows。
+從 1.2.2 起 Windows 只提供 Microsoft Store 版，不再提供 `.exe`／`.msi` 獨立安裝檔；Mac 版用 Apple 開發者簽章並經過公證，可以直接打開。Mac 沒有工作列，膠囊會懸浮在畫面上，選單列顯示最低的剩餘百分比；Antigravity 目前只支援 Windows。
 
 ## 額度從哪裡來
 
@@ -55,8 +55,7 @@
 | 桌面 App 偵測 | 掃描程式資料夾、Microsoft Store 套件與開始功能表捷徑（也包含從 Chrome／Edge 安裝的網頁 App）。 |
 | 圖示 | 圈圈中間顯示各家官方圖示（執行時從官網載入，不隨 DW Bar 散布），風格：極簡線條、賽博霓虹、毛玻璃、像素風、原色。 |
 | 用量面板 | 點圈圈開啟：每個 AI 一張卡片，大圈＋剩餘百分比、每週、重置時間、餘額；可立即更新、連結帳號。 |
-| 半透明視窗 | 一個開關：用 Windows 公開的 DWM 視窗屬性讓檔案總管與其他視窗的標題列變成亞克力半透明。不注入程式碼，關閉或結束 DW Bar 時還原。預設關閉。 |
-| 設定視窗 | 用量、位置、外觀、AI 帳號、一般（開機啟動、更新頻率）、診斷（紀錄與狀態）。 |
+| 設定視窗 | 用量、位置、外觀、工作列內容、AI 帳號、iPhone（同步到 iPhone 小組件）、一般（開機啟動、更新頻率）、診斷（紀錄與狀態）。Windows 與 Mac 相同。 |
 
 沒有桌面 App、命令列工具，也沒有連結帳號的 AI 不會出現在工作列。設定存在 `%LOCALAPPDATA%\DWBar\config.json`，紀錄在 `%LOCALAPPDATA%\DWBar\logs\`。
 
@@ -99,7 +98,7 @@ site/                  官方網站 dwbar.app.dreamsworld.top（Cloudflare Pages
 
 ## 標誌
 
-DW Bar 的標誌以 Dreamsworld 的角色為主體，外圍加上 DW Bar 的額度計量表（上半弧＋星星指針）。
+DW Bar 的標誌是「AI」兩個字母（深紫 #32226B）加上下方一條琥珀色的額度條（#F8A628，未用完的部分是淺紫），放在薰衣草紫（#E7E2FF）的圓角方形底板上。額度條就是 App 裡顯示用量的樣子。原始檔：`branding/logo-1024.png`；Mac 選單列用單色的範本圖示（`src-tauri/icons/tray-template.png`），會跟著淺色／深色選單列自動變色。
 
 ## 致謝
 

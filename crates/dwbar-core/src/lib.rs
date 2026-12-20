@@ -16,7 +16,6 @@ pub mod log;
 pub mod phone;
 pub mod quota;
 pub mod startup;
-pub mod style;
 
 #[cfg(any(windows, feature = "lint-win"))]
 pub mod win;

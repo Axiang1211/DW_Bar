@@ -86,8 +86,6 @@ pub fn install(app: &AppHandle, update: Update, bytes: Vec<u8>) {
     dwbar_core::log::write("update", &format!("installing {}", update.version));
     set(app, Status { state: "installing", version: Some(update.version.clone()), ..Default::default() });
     app.state::<AppState>().inner.lock().unwrap().quitting = true;
-    #[cfg(any(windows, feature = "lint-win"))]
-    dwbar_core::win::styler::restore_all();
     match update.install(bytes) {
         Ok(()) => app.restart(),
         Err(e) => {

@@ -1,4 +1,4 @@
-import { $, invoke, listen, left, level, applyTheme, resetText, untilText, resetPassed, t, tb, setLang, gauge, windowLevel } from "./common.js";
+import { $, invoke, listen, applyTheme, resetText, untilText, resetPassed, t, tb, setLang, gauge, quotaBars, bigNumber } from "./common.js";
 import { applyMaterial } from "./material.js";
 
 let state = null;
@@ -19,31 +19,28 @@ function render({ tick = false } = {}) {
   if (!q) return;
   const pos = state.config.position || "taskbar";
   const corner = ["tl", "tr", "bl", "br"].includes(pos);
-  // Same layout as the prototype's hover card: name + plan, one row per window, balance, hint.
-  const head = `<div class="tip-head"><b>${esc(q.name)}</b><small>${esc(q.plan || q.account || "")}</small></div>`;
+  // Name + plan + one big number, the 額度條, then reset times, balance and the click hint.
+  const big = bigNumber(q);
+  const num = big ? `<span class="grow"></span><b class="bignum${big.blocked ? " off" : ""}">${big.value}<small>%</small></b>` : "";
+  const head = `<div class="tip-head"><b>${esc(q.name)}</b><small>${esc(q.plan || q.account || "")}</small>${num}</div>`;
   let rows = "";
-  if (q.ok) {
-    rows = q.windows
-      .map((w) => {
-        const r = left(w);
-        const long = w.period === "week" || w.period === "month";
-        const when = resetPassed(w) ? t("已重置") : w.resets_at ? t("{left}後重置", { left: untilText(w.resets_at) }) : "";
-        const lv = windowLevel(q, w);
-        const color = lv === "wk" ? "var(--weekly)" : lv === "off" ? "var(--fg-3)" : `var(--${lv})`;
-        return `<div class="tip-row"><span>${esc(tb(w.label))}</span><em>${t("剩 {n}%", { n: Math.round(r) })}<small>${when}</small></em>
-          <span class="tip-bar"><i style="width:${r}%;background:${color}"></i></span></div>`;
-      })
-      .join("");
-  } else {
-    rows = `<div class="tip-row"><span>${esc(tb(q.notice) || t("沒有資料"))}</span></div>`;
+  const meta = [];
+  if (q.ok && q.windows.length) {
+    rows = quotaBars(q);
+    for (const w of q.windows) {
+      const when = resetPassed(w) ? t("已重置") : w.resets_at ? t("{left}後重置", { left: untilText(w.resets_at) }) : "";
+      if (when) meta.push(`<span>${esc(tb(w.label))} · ${esc(when)}</span>`);
+    }
+  } else if (!q.ok) {
+    rows = `<div class="tip-note">${esc(tb(q.notice) || t("沒有資料"))}</div>`;
   }
-  rows += `<div class="tip-row"><span>${t("餘額")}</span><em>${esc(tb(q.balance) || "—")}</em></div>`;
+  meta.push(`<span>${t("餘額")} <b>${esc(tb(q.balance) || "—")}</b></span>`);
   const next = q.windows?.filter((w) => w.resets_at && !resetPassed(w)).sort((a, b) => a.resets_at - b.resets_at)[0];
   const blocked = q.ok && gauge(q).blocked ? `<div class="tip-blocked">${esc(t("每週額度已用完，要等每週重置後才能再用"))}</div>` : "";
   const foot = [next ? t("下次重置 {time}", { time: resetText(next.resets_at) }) : "", corner ? t("點擊展開全部 AI") : t("點擊開啟面板")]
     .filter(Boolean)
     .join(" · ");
-  $("#card").innerHTML = `${head}${blocked}<div class="tip-rows">${rows}</div><div class="tip-foot">${foot}</div>`;
+  $("#card").innerHTML = `${head}${blocked}${rows}<div class="tip-meta">${meta.join("")}</div><div class="tip-foot">${foot}</div>`;
   requestAnimationFrame(() => {
     const wrap = $("#wrap");
     const width = Math.ceil(wrap.offsetWidth);

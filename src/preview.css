@@ -1,7 +1,7 @@
-/* The settings page's live preview of the capsule (preview.html in an iframe). */
-html { background: #1c1c1f; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { background: #eef0f4; } }
-:root[data-theme="light"] { background: #eef0f4; }
-:root[data-theme="dark"] { background: #1c1c1f; }
+/* The settings page's live preview of the capsule (preview.html in an iframe), on a taskbar-like strip. */
+html { background: #0e0a1f; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { background: #f3f3f7; } }
+:root[data-theme="light"] { background: #f3f3f7; }
+:root[data-theme="dark"] { background: #0e0a1f; }
 body { justify-content: center; }
 .item { pointer-events: none; }

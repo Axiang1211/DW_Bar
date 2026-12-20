@@ -6,7 +6,7 @@
 "先看示範" = "Try the demo";
 "取消配對" = "Unpair";
 "取消配對這台電腦？" = "Unpair this computer?";
-"在電腦上打開 DW Bar → 設定 → iPhone，打開「同步到 iPhone」。" = "On your computer, open DW Bar → Settings → iPhone and turn on “Sync to iPhone”.";
+"在電腦打開 DW Bar → 設定 → iPhone，打開「同步到 iPhone」。" = "On your computer, open DW Bar → Settings → iPhone and turn on “Sync to iPhone”.";
 "好" = "OK";
 "打開 DW Bar App 配對電腦" = "Open the DW Bar app to pair a computer";
 "把 AI 用量放上主畫面" = "Your AI usage on the home screen";
@@ -46,3 +46,5 @@
 "DW Bar 是獨立開發的非官方工具，與 Anthropic、OpenAI、Google 等 AI 服務沒有關聯；各服務的名稱與圖示屬於其公司。" = "DW Bar is an independent, unofficial tool. It is not affiliated with Anthropic, OpenAI, Google or any other AI service; their names and icons belong to their owners.";
 "總覽" = "Overview";
 "選項" = "Options";
+"用量" = "Usage";
+"%@剩餘" = "%@ remaining";
