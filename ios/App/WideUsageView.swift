@@ -20,7 +20,8 @@ struct WideUsageView: View {
             List(selection: $selection) {
                 if let s = model.snapshot {
                     Section {
-                        ComputerRow(snapshot: s)
+                        DeviceCard(snapshot: s, filled: false)
+                            .padding(.vertical, 4)
                     }
                     Section {
                         Label("總覽", systemImage: "square.grid.2x2")
@@ -41,6 +42,8 @@ struct WideUsageView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Palette.sidebar.ignoresSafeArea())
             .navigationTitle(model.listTitle)
             .refreshable { await model.refresh() }
             .toolbar {
@@ -71,11 +74,14 @@ struct WideUsageView: View {
             }
         } else {
             ContentUnavailableView("等待電腦同步…", systemImage: "laptopcomputer.and.iphone")
+                .foregroundStyle(Palette.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Palette.page.ignoresSafeArea())
         }
     }
 }
 
-/// One AI in the sidebar: its ring, name and what's left.
+/// One AI in the sidebar: its icon, name, what's left and a small quota bar.
 struct SidebarAgentRow: View {
     var agent: Agent
 
@@ -83,70 +89,86 @@ struct SidebarAgentRow: View {
         TimelineView(.everyMinute) { ctx in
             let g = Gauge(agent, now: ctx.date)
             HStack(spacing: 12) {
-                DWRing(agent: agent, now: ctx.date).frame(width: 30, height: 30)
-                Text(agent.name)
-                Spacer()
-                Text(g.main.map { "\(Int($0.rounded()))%" } ?? "–")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                AgentLogo(agent: agent.agent)
+                    .frame(width: 26, height: 26)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(verbatim: agent.name)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(verbatim: g.main.map { "\(Int($0.rounded()))%" } ?? "–")
+                            .font(.subheadline.weight(.bold))
+                            .monospacedDigit()
+                            .foregroundStyle(g.blocked ? Palette.muted : Palette.text)
+                    }
+                    QuotaBar(value: agent.ok ? agent.primaryWindow?.left(at: ctx.date) : nil,
+                             color: g.blocked ? Palette.off : Palette.color(g.level), height: 6)
+                }
             }
+            .padding(.vertical, 2)
         }
     }
 }
 
-/// Every AI at once, as cards in two columns. An even number of columns, so that on iPhone Duo
-/// the cards divide cleanly at the fold (Apple's guidance for grids on iPhone Duo).
+/// Every AI at once, as the same cards as on iPhone in two columns. An even number of columns,
+/// so that on iPhone Duo the cards divide cleanly at the fold (Apple's guidance for grids on
+/// iPhone Duo).
 struct OverviewView: View {
     @EnvironmentObject private var model: AppModel
     var snapshot: SyncSnapshot
 
-    private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
+    private let columns = [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
+                UsageHeader(snapshot: snapshot)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                     ForEach(snapshot.agents) { a in
-                        AgentRow(agent: a)
-                            .padding(16)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 18).fill(Color(.secondarySystemGroupedBackground)))
+                        AgentCard(agent: a)
                     }
                 }
                 if let e = model.error {
-                    Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    ErrorCard(text: e)
                 }
                 DisclaimerText(demo: model.pairing?.isDemo == true)
+                    .padding(.horizontal, 4)
             }
             .padding(20)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Palette.page.ignoresSafeArea())
         .navigationTitle(Text("總覽"))
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh() }
     }
 }
 
-/// One AI on its own: a large ring with its limits under it.
+/// One AI on its own: its icon and a large number, then its card.
 struct AgentDetailView: View {
     var agent: Agent
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: 20) {
                 TimelineView(.everyMinute) { ctx in
-                    DWRing(agent: agent, now: ctx.date).frame(width: 180, height: 180)
+                    let g = Gauge(agent, now: ctx.date)
+                    VStack(spacing: 8) {
+                        AgentLogo(agent: agent.agent)
+                            .frame(width: 64, height: 64)
+                            .accessibilityHidden(true)
+                        BigPercent(value: g.main, size: 56, dim: g.blocked)
+                    }
                 }
                 .padding(.top, 12)
-                AgentRow(agent: agent)
-                    .padding(16)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(Color(.secondarySystemGroupedBackground)))
+                AgentCard(agent: agent, numberSize: 24)
             }
             // Keep the column readable when the detail is wide.
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
             .padding(20)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Palette.page.ignoresSafeArea())
         .navigationTitle(agent.name)
     }
 }
@@ -164,7 +186,7 @@ struct DisclaimerText: View {
             }
             Text("DW Bar 是獨立開發的非官方工具，與 Anthropic、OpenAI、Google 等 AI 服務沒有關聯；各服務的名稱與圖示屬於其公司。")
         }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
+        .font(.caption)
+        .foregroundStyle(Palette.muted)
     }
 }
