@@ -18,7 +18,9 @@
 # from Keychain Access as a .p12 and pasted as base64. Its password is IOS_CERTIFICATE_PASSWORD,
 # or, if that secret is not set, the Mac build's APPLE_CERTIFICATE_PASSWORD.
 # The runner can't use the login keychain (codesign fails with errSecInternalComponent), so
-# the certificate goes into a temporary keychain of its own for each upload.
+# the certificate goes into a temporary keychain of its own for each upload, and only that
+# keychain is searched during the job: the export then signs with the cloud-managed
+# distribution certificate instead of the login keychain's Apple Distribution identity.
 name: iOS
 on:
   push:
@@ -143,8 +145,17 @@ jobs:
             exit 1
           fi
           rm -f "$RUNNER_TEMP/ios.p12"
+          # Apple's intermediate certificate, so the chain builds without the login keychain.
+          if curl -fsSL -o "$RUNNER_TEMP/AppleWWDRCAG3.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer; then
+            security import "$RUNNER_TEMP/AppleWWDRCAG3.cer" -k "$KC" >/dev/null 2>&1 || true
+            rm -f "$RUNNER_TEMP/AppleWWDRCAG3.cer"
+          fi
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" >/dev/null
-          security list-keychains -d user -s "$KC" $(cat "$RUNNER_TEMP/keychains.before")
+          # Only the temporary keychain is searched while this job runs. The login keychain
+          # also holds an Apple Distribution identity, and the export picks it and fails the
+          # same way; without it, the export signs with the cloud-managed distribution
+          # certificate through the App Store Connect API key.
+          security list-keychains -d user -s "$KC"
           security find-identity -v -p codesigning "$KC"
           echo "IOS_KEYCHAIN=$KC" >> "$GITHUB_ENV"
 
