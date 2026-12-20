@@ -8,23 +8,19 @@
 
 ## 下載安裝（不用裝任何開發工具）
 
-到 **[dwbar.app.dreamsworld.top](https://dwbar.app.dreamsworld.top)** 按「下載」（Windows 預設從 **[Microsoft Store](https://apps.microsoft.com/detail/9PK1N7M4P647)** 安裝，下方也可下載獨立安裝檔），或在本專案的 **Releases** 下載：
+到 **[dwbar.app.dreamsworld.top](https://dwbar.app.dreamsworld.top)** 按「下載」（Windows 從 **[Microsoft Store](https://apps.microsoft.com/detail/9PK1N7M4P647)** 安裝，Mac 下載 DMG），或在本專案的 **Releases** 下載 Mac 版：
 
 | 來源 / 檔案 | 適用 |
 | --- | --- |
 | **[Microsoft Store](https://apps.microsoft.com/detail/9PK1N7M4P647)** | Windows 10／11（x64 與 ARM64，推薦、自動更新） |
-| `DW-Bar-Setup.exe` / `DW-Bar.msi` | Windows 10／11（一般 x64 電腦獨立安裝檔） |
-| `DW-Bar-Setup-arm64.exe` | Windows on ARM（Snapdragon 等獨立安裝檔） |
 | `DW-Bar.dmg` | macOS 11 以上（Apple 晶片與 Intel） |
 
-1. Windows 推薦直接從 Microsoft Store 安裝（或執行 `.exe` 安裝檔）；Mac 打開 DMG，把 DW Bar 拖進「應用程式」
+1. Windows 從 Microsoft Store 安裝；Mac 打開 DMG，把 DW Bar 拖進「應用程式」
 2. 打開設定 →「AI 帳號」→ 按想要的 AI 的「連結」按鈕，在跳出的官方登入頁登入
 
 不需要安裝任何命令列工具。
 
-若使用獨立 `.exe`／`.msi` 安裝檔，第一次執行時 Windows SmartScreen 可能會提示「無法辨識的應用程式」（因為獨立安裝檔尚未購買數位簽章；從 Microsoft Store 安裝則不會出現此提示）：按「其他資訊 → 仍要執行」。
-
-Mac 版還沒有 Apple 開發者簽章：第一次打開被擋時，到「系統設定 → 隱私權與安全性」按「強制打開」；若顯示「已損毀」，在終端機執行 `xattr -cr "/Applications/DW Bar.app"`。Mac 沒有工作列，膠囊會懸浮在畫面上，選單列顯示最低的剩餘百分比；半透明視窗與 Antigravity 目前只支援 Windows。
+從 1.2.2 起 Windows 只提供 Microsoft Store 版，不再提供 `.exe`／`.msi` 獨立安裝檔；Mac 版用 Apple 開發者簽章並經過公證，可以直接打開。Mac 沒有工作列，膠囊會懸浮在畫面上，選單列顯示最低的剩餘百分比；半透明視窗與 Antigravity 目前只支援 Windows。
 
 ## 額度從哪裡來
 

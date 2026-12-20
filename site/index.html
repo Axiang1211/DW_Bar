@@ -42,7 +42,7 @@
             <a class="btn ghost" href="#how">怎麼使用</a>
           </div>
           <p class="meta" id="version">推薦 · Microsoft Store · Windows 10／11（x64／ARM64）</p>
-          <p class="meta others" id="others">其他版本：<a href="/download/win-x64">Windows（x64 .exe）</a> · <a href="/download/win-arm64">Windows ARM64（.exe）</a> · <a href="/download/win-msi">Windows MSI</a> · <a href="/download/mac">macOS（.dmg）</a></p>
+          <p class="meta others" id="others">其他版本：<a href="/download/mac">macOS（.dmg）</a> · iPhone／iPad（即將推出）</p>
         </div>
         <div class="hero-art">
           <img class="logo" src="/assets/logo-512.png" alt="DW Bar 標誌：AI 字樣下方一條額度用量條" width="320" height="320" />
@@ -92,7 +92,7 @@
         <h2>使用方式</h2>
         <p class="sub">不需要安裝任何其他工具，也不用懂指令。</p>
         <div class="steps">
-          <div class="step"><h3>下載並安裝</h3><p>按上面的「下載」，Windows 會打開 Microsoft Store 直接安裝（也可以在下方「其他版本」下載 <code>.exe</code> 安裝檔）；Mac 打開 <code>DW-Bar.dmg</code>，把 DW Bar 拖進「應用程式」。</p></div>
+          <div class="step"><h3>下載並安裝</h3><p>按上面的「下載」，Windows 會打開 Microsoft Store 直接安裝；Mac 打開 <code>DW-Bar.dmg</code>，把 DW Bar 拖進「應用程式」。</p></div>
           <div class="step"><h3>連結 AI 帳號</h3><p>系統匣（Mac 是畫面上方的選單列）出現 DW Bar 圖示後打開設定 →「AI 帳號」，按想用的 AI 旁邊的「連結」，在跳出的官方網站登入。</p></div>
           <div class="step"><h3>看工作列</h3><p>登入後幾秒，工作列（Mac 是畫面下方）就會出現圓圈。移上去看細節，點一下開面板。</p></div>
           <div class="step"><h3>調整成你喜歡的樣子</h3><p>在「位置」選九宮格任一格；在「外觀」換圖示風格、深淺色、開啟半透明視窗。</p></div>
@@ -108,34 +108,18 @@
           <div class="note">
             <h3>系統需求</h3>
             <ul>
-              <li><b>Windows</b>：Windows 11，或 Windows 10 版本 1809 以上（x64 與 ARM64 皆支援；推薦從 Microsoft Store 安裝，可自動更新）</li>
-              <li>需要 Microsoft Edge WebView2（Windows 11 已內建；沒有的話安裝程式會自動下載）</li>
-              <li><b>Mac</b>：macOS 11 Big Sur 以上，Apple 晶片（M 系列）與 Intel 都可以用同一個檔案</li>
+              <li><b>Windows</b>：Windows 11，或 Windows 10 版本 1809 以上（x64 與 ARM64 皆支援；從 Microsoft Store 安裝，會自動更新）</li>
+              <li>需要 Microsoft Edge WebView2（Windows 11 已內建；Windows 10 若沒有，可到 Microsoft 官網免費安裝）</li>
+              <li><b>Mac</b>：macOS 11 Big Sur 以上，Apple 晶片（M 系列）與 Intel 都可以用同一個檔案；已用 Apple 開發者簽章並通過公證，可以直接打開</li>
+              <li><b>iPhone／iPad</b>：即將推出</li>
               <li>不到 30 MB 磁碟空間，不需要系統管理員權限</li>
             </ul>
           </div>
           <div class="note">
-            <h3>出現「Windows 已保護您的電腦」？</h3>
-            <ol>
-              <li>從 Microsoft Store 安裝不會出現這個提示；如果你下載的是「其他版本」裡的 <code>.exe</code>／<code>.msi</code> 安裝檔，因為還沒有購買獨立數位簽章，Windows 可能會提醒你（不是病毒）</li>
-              <li>按「<b>其他資訊</b>」</li>
-              <li>再按「<b>仍要執行</b>」</li>
-            </ol>
-          </div>
-          <div class="note">
-            <h3>Mac 顯示「無法打開」？</h3>
-            <ol>
-              <li>同樣是因為還沒有 Apple 開發者簽章，不是病毒</li>
-              <li>先試一次打開 DW Bar，跳出警告後按「完成」</li>
-              <li>到「<b>系統設定</b>」→「<b>隱私權與安全性</b>」，往下找到 DW Bar，按「<b>強制打開</b>」</li>
-              <li>如果顯示「已損毀」，打開「終端機」貼上 <code>xattr -cr "/Applications/DW Bar.app"</code> 再打開</li>
-            </ol>
-          </div>
-          <div class="note">
             <h3>更新與解除安裝</h3>
             <ul>
-              <li>更新：Microsoft Store 版會自動更新；獨立安裝檔版回到這個網站下載最新版，直接安裝覆蓋即可，設定會保留</li>
-              <li>Windows 解除安裝：設定 →「應用程式」→ 找到 DW Bar →「解除安裝」（Store 版會完整移除；獨立安裝檔版若想連同設定一起刪除，再刪掉 <code>%LOCALAPPDATA%\DWBar</code>）</li>
+              <li>更新：Windows 版由 Microsoft Store 自動更新；Mac 版會在 App 裡自動下載新版本，設定會保留</li>
+              <li>Windows 解除安裝：設定 →「應用程式」→ 找到 DW Bar →「解除安裝」</li>
               <li>Mac 解除安裝：結束 DW Bar，把「應用程式」裡的 DW Bar 丟到垃圾桶；設定在 <code>~/Library/Application Support/DWBar</code></li>
             </ul>
           </div>
@@ -159,7 +143,7 @@
         <details class="faq"><summary>沒有出現圓圈？</summary><p>到設定 →「AI 帳號」確認已連結；Antigravity 需要開著它的 App 才讀得到。也可以在「診斷」頁按「複製診斷資訊」，方便回報問題。</p></details>
         <details class="faq"><summary>會讓電腦變慢嗎？</summary><p>不會。DW Bar 預設每 5 分鐘更新一次額度，平常只在工作列顯示圓圈。</p></details>
         <details class="faq"><summary>支援 Mac 嗎？</summary><p>支援。macOS 11 以上，Apple 晶片和 Intel 都能用。Mac 沒有工作列，所以膠囊會懸浮在畫面上（可在「位置」選九宮格任一格），選單列也會顯示最低的剩餘百分比。Antigravity 目前只支援 Windows 版。</p></details>
-        <details class="faq"><summary>我的 Windows 是 ARM 電腦，要下載哪個？</summary><p>直接從 Microsoft Store 安裝即可，Store 會自動提供原生 ARM64 版本。如果想用獨立安裝檔，也可以在下載按鈕下面的「其他版本」選「Windows ARM64（.exe）」。</p></details>
+        <details class="faq"><summary>我的 Windows 是 ARM 電腦，要下載哪個？</summary><p>直接從 Microsoft Store 安裝即可，Store 會自動提供原生 ARM64 版本。</p></details>
       </div>
     </section>
 
@@ -173,7 +157,7 @@
             <span data-label>免費下載 DW Bar</span>
           </a>
           <span class="meta" id="version2">推薦 · Microsoft Store · Windows 10／11（x64／ARM64）</span>
-          <span class="meta others" id="others2">其他版本：<a href="/download/win-x64">Windows（x64 .exe）</a> · <a href="/download/win-arm64">Windows ARM64（.exe）</a> · <a href="/download/win-msi">Windows MSI</a> · <a href="/download/mac">macOS（.dmg）</a></span>
+          <span class="meta others" id="others2">其他版本：<a href="/download/mac">macOS（.dmg）</a> · iPhone／iPad（即將推出）</span>
         </div>
       </div>
     </section>
@@ -202,6 +186,9 @@
 
     // Pick the right download for this computer, and list the other versions.
     const STORE_URL = "https://apps.microsoft.com/detail/9PK1N7M4P647";
+    // iPhone／iPad: put the App Store (or public TestFlight) link here once it exists.
+    // While it's empty the page shows the iPhone version as coming soon, with no link.
+    const IOS_URL = "";
     const BUILDS = {
       store: {
         name: "Microsoft Store",
@@ -209,34 +196,27 @@
         req: "Microsoft Store · Windows 10／11（x64／ARM64）",
         href: STORE_URL,
       },
-      "win-x64": {
-        name: "Windows",
-        label: "下載 Windows 版（.exe）",
-        req: "Windows 10／11 · x64",
-        href: "/download/win-x64",
-      },
-      "win-arm64": {
-        name: "Windows ARM64",
-        label: "下載 Windows ARM 版（.exe）",
-        req: "Windows 11／10 · ARM64",
-        href: "/download/win-arm64",
-      },
       mac: {
         name: "macOS",
         label: "下載 Mac 版",
         req: "macOS 11 以上 · Apple 晶片／Intel",
         href: "/download/mac",
       },
+      ios: {
+        name: "iPhone／iPad",
+        label: "下載 iPhone／iPad 版",
+        req: "iPhone／iPad · iOS 17 以上",
+        href: IOS_URL,
+      },
     };
     const OTHERS = [
       ["store", "Windows（Microsoft Store）", STORE_URL],
-      ["win-x64", "Windows（x64 .exe）", "/download/win-x64"],
-      ["win-arm64", "Windows ARM64（.exe）", "/download/win-arm64"],
-      ["win-msi", "Windows MSI", "/download/win-msi"],
       ["mac", "macOS（.dmg）", "/download/mac"],
+      ["ios", "iPhone／iPad", IOS_URL],
     ];
     let pick = "store";
     let mobile = false;
+    let apple = false; // iPhone or iPad
     let sizes = {};
     let version = "";
 
@@ -244,7 +224,9 @@
       const ua = navigator.userAgent;
       const plat = navigator.userAgentData?.platform || navigator.platform || "";
       const touchMac = (/Macintosh/i.test(ua) || /mac/i.test(plat)) && navigator.maxTouchPoints > 1; // iPad asking for desktop pages
-      if (/iPhone|iPad|iPod|Android/i.test(ua) || touchMac || navigator.userAgentData?.mobile) mobile = true;
+      if (/iPhone|iPad|iPod/i.test(ua) || touchMac) apple = true;
+      if (apple && IOS_URL) pick = "ios";
+      else if (apple || /Android/i.test(ua) || navigator.userAgentData?.mobile) mobile = true;
       else if (/Macintosh|Mac OS X/i.test(ua) || /mac/i.test(plat)) pick = "mac";
     }
     const mb = (b) => (b ? ` · ${(b / 1048576).toFixed(1)} MB` : "");
@@ -256,12 +238,14 @@
         if (label && !label.dataset.keep) label.textContent = b.label;
       });
       const meta = mobile
-        ? "DW Bar 是電腦版工具，請用 Windows 或 Mac 電腦打開這個網站下載"
-        : `${version ? `最新版本 v${version}` : "推薦"} · ${b.req}${mb(sizes[pick])}`;
+        ? apple
+          ? "iPhone／iPad 版即將推出；電腦版請用 Windows 或 Mac 打開這個網站下載"
+          : "DW Bar 是電腦版工具，請用 Windows 或 Mac 電腦打開這個網站下載"
+        : `${version && pick !== "ios" ? `最新版本 v${version}` : "推薦"} · ${b.req}${mb(sizes[pick])}`;
       document.getElementById("version").textContent = meta;
       document.getElementById("version2").textContent = meta;
       const links = OTHERS.filter(([k]) => mobile || k !== pick)
-        .map(([, n, href]) => `<a href="${href}">${n}</a>`)
+        .map(([, n, href]) => (href ? `<a href="${href}">${n}</a>` : `${n}（即將推出）`))
         .join(" · ");
       document.getElementById("others").innerHTML = `${mobile ? "下載" : "其他版本"}：${links}`;
       document.getElementById("others2").innerHTML = `${mobile ? "下載" : "其他版本"}：${links}`;
@@ -271,7 +255,7 @@
     detectSync();
     render();
     // Version and sizes: this site's /api/latest, or GitHub's public API if that isn't running.
-    const FILES = { "win-x64": "DW-Bar-Setup.exe", "win-arm64": "DW-Bar-Setup-arm64.exe", mac: "DW-Bar.dmg" };
+    const FILES = { mac: "DW-Bar.dmg" };
     const fromGitHub = () =>
       fetch("https://api.github.com/repos/Axiang1211/DW_Bar/releases/latest")
         .then((r) => r.json())
@@ -286,7 +270,7 @@
       .then((v) => {
         if (!v?.version) return;
         version = v.version;
-        sizes = v.sizes || { "win-x64": v.size };
+        sizes = v.sizes || {};
         render();
       })
       .catch(() => {});

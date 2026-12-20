@@ -1,10 +1,12 @@
 # Test installers built on the owner's own computers, not GitHub's cloud machines:
 # Mac on the Mac mini, Windows on the Windows laptop (both self-hosted runners).
 #
-# Actions → Local build → Run workflow, tick Mac and / or Windows. The installers come out
-# as artifacts on the run page. Tick "release" (with both Mac and Windows) to also publish
-# them as the GitHub release the website downloads from, with latest.json for app updates.
-# Nothing is uploaded to any store.
+# Actions → Local build → Run workflow, tick Mac and / or Windows. The builds come out as
+# artifacts on the run page: the Mac DMG, and on Windows only the Microsoft Store package
+# (DW-Bar.msixbundle) — Windows is offered through the Store only, so no .exe or .msi is
+# built. Tick "release" (with Mac) to also publish the Mac build as the GitHub release the
+# website downloads from, with latest.json for Mac app updates. Nothing is uploaded to any
+# store.
 #
 # The repository is public, so these jobs only run when the repository owner starts them by
 # hand from main — never on a push or a pull request. Keep "Require approval for all external
@@ -26,7 +28,7 @@ on:
         type: boolean
         default: true
       release:
-        description: "發布到官網（GitHub Release，需要 Mac 和 Windows 都勾）"
+        description: "發布 Mac 版到官網（GitHub Release，需要勾 Mac）"
         type: boolean
         default: false
 
@@ -165,34 +167,15 @@ jobs:
         with:
           targets: aarch64-pc-windows-msvc
       - run: npm ci
+      # Only the app itself (no .exe / .msi installer): it goes into the Store package below.
       - name: Build (x64 + ARM64)
         shell: pwsh
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
-          # Update files (.sig) only when the updater signing key is set.
-          if ($env:TAURI_SIGNING_PRIVATE_KEY) { $cfg = '{}' } else {
-            Write-Host "::warning::TAURI_SIGNING_PRIVATE_KEY is not set: no auto-update files"
-            $cfg = '{"bundle":{"createUpdaterArtifacts":false}}'
-          }
-          npx tauri build --bundles nsis,msi --config $cfg
+          npx tauri build --no-bundle
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          npx tauri build --target aarch64-pc-windows-msvc --bundles nsis --config $cfg
+          npx tauri build --target aarch64-pc-windows-msvc --no-bundle
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Collect
-        shell: pwsh
-        run: |
           New-Item -ItemType Directory -Force out | Out-Null
-          # copy SRC DEST: the file, and its update signature when there is one.
-          function CopyWithSig($src, $dest) {
-            Copy-Item $src $dest
-            if (Test-Path "$src.sig") { Copy-Item "$src.sig" "$dest.sig" }
-          }
-          CopyWithSig (Get-ChildItem target/release/bundle/nsis/*.exe)[0].FullName out/DW-Bar-Setup.exe
-          CopyWithSig (Get-ChildItem target/release/bundle/msi/*.msi)[0].FullName out/DW-Bar.msi
-          CopyWithSig (Get-ChildItem target/aarch64-pc-windows-msvc/release/bundle/nsis/*.exe)[0].FullName out/DW-Bar-Setup-arm64.exe
-          Get-ChildItem out | Format-Table Name, Length
 
       # Microsoft Store package, as in the cloud Build workflow: one MSIX per architecture,
       # bundled into DW-Bar.msixbundle (unsigned; the Store signs it). Not uploaded anywhere.
@@ -241,11 +224,13 @@ jobs:
           path: out/*
 
   # Publish the GitHub release the website downloads from (releases/latest/download/…):
-  # the installers from both computers plus latest.json for the app updater. Runs on the
-  # Mac mini; only when "release" is ticked and the version has not been released yet.
+  # the Mac DMG plus the Mac update files and latest.json for the app updater. Windows is
+  # offered through the Microsoft Store only, so nothing for Windows goes in the release.
+  # Runs on the Mac mini; only when "release" is ticked and the version has not been
+  # released yet.
   publish:
     name: Publish release
-    needs: [mac, windows]
+    needs: [mac]
     if: inputs.release && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
     runs-on: [self-hosted, macOS]
     permissions:
@@ -257,9 +242,8 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          pattern: DW-Bar-*
+          name: DW-Bar-mac
           path: out
-          merge-multiple: true
       - name: Check files and version
         id: v
         shell: bash
@@ -268,7 +252,7 @@ jobs:
         run: |
           set -e
           ls -la out
-          for f in DW-Bar.dmg DW-Bar-Setup.exe DW-Bar-Setup-arm64.exe DW-Bar.msi; do
+          for f in DW-Bar.dmg DW-Bar.app.tar.gz DW-Bar.app.tar.gz.sig; do
             [ -f "out/$f" ] || { echo "::error::$f is missing: the website needs it, so nothing is published"; exit 1; }
           done
           V=$(node -p "require('./src-tauri/tauri.conf.json').version")

@@ -1,4 +1,4 @@
-// GET /download/store | /download/win-x64 | /download/win-arm64 | /download/win-msi | /download/mac
+// GET /download/store | /download/mac (old /download/win-x64 | win-arm64 | win-msi go to the Store)
 import { serve } from "../download.js";
 
 export function onRequestGet({ params }) {
