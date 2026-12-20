@@ -1,6 +1,6 @@
 import {
-  $, $$, invoke, listen, ringSVG, left, win, level, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS,
-  t, tb, setLang, localizePage, locale, windowLevel, batterySVG,
+  $, $$, invoke, listen, ringSVG, level, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS,
+  t, tb, setLang, localizePage, locale, batterySVG, gauge, quotaBars, bigNumber, aiTile, shortWin, longWin,
 } from "./common.js";
 import { LANGS } from "./i18n.js";
 import qrcode from "qrcode-generator";
@@ -89,7 +89,6 @@ function bindControls() {
   $("#refreshMin").addEventListener("change", (e) => save({ refresh_minutes: parseInt(e.target.value, 10) }));
   $("#language").innerHTML = LANGS.map(([v, name]) => `<option value="${v}">${name}</option>`).join("");
   $("#language").addEventListener("change", (e) => save({ language: e.target.value }));
-  bindStyle();
   bindMaterial();
   $("#widgetsToggle").addEventListener("change", async (e) => {
     const show = e.target.checked;
@@ -169,21 +168,8 @@ function syncControls() {
   if (document.activeElement !== $("#offset")) $("#offset").value = config.offset_x;
   $("#refreshMin").value = String(config.refresh_minutes);
   $("#language").value = config.language || "auto";
-  syncStyle();
   syncMaterial();
   $("#widgetsToggle").checked = !!state.placement.widgets;
-}
-
-// ───────── 半透明視窗 ─────────
-// One switch: acrylic title bars on normal windows, everything else left to Windows.
-const TRANSLUCENT = { target: "all", apps: [], backdrop: "acrylic", titlebar: "auto", corners: "default", border: "default", caption: "", extend_frame: false };
-function bindStyle() {
-  $("#translucent").addEventListener("change", (e) =>
-    save({ style: { ...config.style, ...TRANSLUCENT, enabled: e.target.checked } }),
-  );
-}
-function syncStyle() {
-  $("#translucent").checked = !!config.style?.enabled;
 }
 
 // ───────── 背景材質 ─────────
@@ -236,8 +222,7 @@ function buildMaterialUI() {
 }
 function bindMaterial() {
   buildMaterialUI();
-  $("#matBrand").innerHTML = ringSVG("dw", { ok: true, windows: [{ period: "five_hour", used_percent: 36 }, { period: "week", used_percent: 28 }] });
-  $("#matRing").innerHTML = ringSVG("claude", { ok: true, windows: [{ period: "five_hour", used_percent: 20 }, { period: "week", used_percent: 34 }] });
+  $("#matTile").outerHTML = aiTile("claude");
   $("#matTiles").addEventListener("click", (e) => {
     const t = e.target.closest("[data-kind]");
     if (t) saveMaterial({ kind: t.dataset.kind });
@@ -351,17 +336,10 @@ function syncPosition() {
 }
 
 // ───────── 用量 ─────────
-function bar(q, w) {
-  const r = left(w);
-  const lv = windowLevel(q, w);
-  const reset = resetPassed(w)
-    ? t("已重置 · 等待更新")
-    : w.resets_at ? t("{time} 重置 · 還有 {left}", { time: resetText(w.resets_at), left: untilText(w.resets_at) }) : "";
-  return `<div class="bar">
-    <div class="bar-top"><span>${escapeHtml(tb(w.label))}</span><b>${t("剩 {n}%", { n: Math.round(r) })}</b></div>
-    <div class="bar-track"><div class="bar-fill ${lv === "wk" ? "wk" : "lv-" + lv}" style="width:${r}%"></div></div>
-    <small>${reset}</small>
-  </div>`;
+/** "15:20 重置 · 還有 1 小時 20 分" for one window ("" when it has no reset time). */
+function resetLine(w) {
+  if (resetPassed(w)) return t("已重置 · 等待更新");
+  return w.resets_at ? t("{time} 重置 · 還有 {left}", { time: resetText(w.resets_at), left: untilText(w.resets_at) }) : "";
 }
 
 function connectButton(agent, primary = true) {
@@ -391,10 +369,22 @@ function renderUsage() {
   cards.innerHTML = shown
     .map((q) => {
       let body;
-      if (q.ok) body = q.windows.length
-        ? q.windows.map((w) => bar(q, w)).join("")
-        : `<div class="bigbal"><small>${t("餘額")}</small><b>${escapeHtml(tb(q.balance) || "—")}</b></div>`;
-      else {
+      let num = "";
+      if (q.ok && q.windows.length) {
+        const big = bigNumber(q);
+        num = `<b class="bignum${big.blocked ? " off" : ""}" title="${escapeHtml(t("{label} 剩餘", { label: big.label }))}">${big.value}<small>%</small></b>`;
+        const blocked = gauge(q).blocked ? `<div class="card-blocked">${escapeHtml(t("每週額度已用完，要等每週重置後才能再用"))}</div>` : "";
+        // Every window's reset time, labelled.
+        const resets = q.windows
+          .map((w) => [w, resetLine(w)])
+          .filter(([, r]) => r)
+          .map(([w, r]) => `<li><span>${escapeHtml(tb(w.label))}</span>${escapeHtml(r)}</li>`)
+          .join("");
+        body = `${blocked}${quotaBars(q)}${resets ? `<ul class="resets">${resets}</ul>` : ""}`;
+      } else if (q.ok) {
+        num = `<b class="bignum bal">${escapeHtml(tb(q.balance) || "—")}</b>`;
+        body = "";
+      } else {
         const cta = AGENTS[q.agent]?.local
           ? `<button class="btn" data-refresh>${t("重新偵測")}</button>`
           : q.connected
@@ -404,18 +394,39 @@ function renderUsage() {
       }
       const src = q.source === "account" ? t("帳號") : q.source === "cli" ? t("命令列") : "";
       const meta = [
-        q.plan && `<span>${t("方案")} <b>${escapeHtml(q.plan)}</b></span>`,
         `<span>${t("餘額")} <b>${q.balance ? escapeHtml(tb(q.balance)) : "—"}</b></span>`,
         src && `<span class="src">${t("來源")} ${src}</span>`,
       ].filter(Boolean).join("");
       return `<article class="card">
-        <div class="card-head"><span class="ring">${ringSVG(q.agent, q)}</span>
-          <div><b>${escapeHtml(q.name)}</b><span>${escapeHtml(q.account || "")}</span></div></div>
+        <div class="card-head">${aiTile(q.agent)}
+          <div class="card-name"><b>${escapeHtml(q.name)}${q.plan ? `<span class="chip" title="${escapeHtml(t("方案"))}">${escapeHtml(q.plan)}</span>` : ""}</b><span>${escapeHtml(q.account || "")}</span></div>
+          ${num}</div>
         ${body}
         <div class="meta">${meta}</div>
       </article>`;
     })
     .join("");
+}
+
+/** Sidebar: the AI with the least usable quota, as one bar. */
+function renderLowest() {
+  const ok = state.quotas.filter((q) => q.installed && q.ok && q.windows.length);
+  const box = $("#lowest");
+  if (!ok.length) {
+    box.hidden = true;
+    return;
+  }
+  const q = [...ok].sort((a, b) => (gauge(a).effective ?? 101) - (gauge(b).effective ?? 101))[0];
+  const g = gauge(q);
+  const main = shortWin(q) || longWin(q) || q.windows[0];
+  const n = Math.round(g.effective ?? 0);
+  box.hidden = false;
+  $("#lowestName").textContent = t("最低剩餘 · {name}", { name: q.name });
+  const bar = $("#lowestBar");
+  bar.className = "lv-" + (g.blocked ? "off" : level(n));
+  bar.style.width = `${n}%`;
+  const when = resetPassed(main) ? t("已重置") : main.resets_at ? t("{left}後重置", { left: untilText(main.resets_at) }) : "";
+  $("#lowestLine").textContent = when ? `${n}% · ${when}` : `${n}%`;
 }
 
 // ───────── AI 帳號 ─────────
@@ -425,7 +436,7 @@ function renderAgents() {
     box.innerHTML = Object.entries(AGENTS)
       .filter(([id]) => id !== "dw")
       .map(([id, a]) => `<div class="row agent" data-agent="${id}">
-        <span class="ring" style="width:40px;height:40px">${ringSVG(id, null)}</span>
+        ${aiTile(id)}
         <div class="lbl">
           <b>${a.name}</b>
           <span class="acct"></span>
@@ -547,6 +558,11 @@ function renderPhone() {
   $("#batteryLine").textContent = b
     ? `${b.percent}%` + (b.charging ? ` · ${t("充電中")}` : "")
     : t("這台電腦沒有電池，iPhone 上不會顯示電量。");
+  $("#batteryMeter").hidden = !b;
+  if (b) {
+    $("#batteryBar").className = "lv-" + level(b.percent);
+    $("#batteryBar").style.width = `${Math.max(0, Math.min(100, b.percent))}%`;
+  }
 }
 
 function renderIconPreview() {
@@ -572,7 +588,7 @@ function renderAll() {
     $("#agentRows").dataset.built = "";
     buildMaterialUI();
   }
-  // Hide options that only exist on Windows (taskbar rules, widgets, translucent windows, …).
+  // Hide options that only exist on Windows (taskbar rules, the weather widget, …).
   $$("[data-os=windows]").forEach((el) => {
     if (!onWindows()) el.hidden = true;
   });
@@ -593,6 +609,7 @@ function renderAll() {
   renderUpdate();
   syncControls();
   renderUsage();
+  renderLowest();
   renderAgents();
   renderIconPreview();
   renderPhone();
@@ -600,7 +617,6 @@ function renderAll() {
   renderBar();
 }
 
-$("#brandRing").innerHTML = ringSVG("dw", { windows: [{ period: "five_hour", used_percent: 36 }, { period: "week", used_percent: 28 }] });
 $("#legendRing").innerHTML = ringSVG("dw", { windows: [{ period: "five_hour", used_percent: 32 }, { period: "week", used_percent: 55 }] });
 bindControls();
 listen("state", (e) => {
@@ -611,7 +627,9 @@ listen("state", (e) => {
 });
 // Keep the countdowns (and windows whose reset has passed) current on the usage page.
 setInterval(() => {
-  if (state && config && !saveTimer && $("#page-usage").classList.contains("on")) renderUsage();
+  if (!state || !config || saveTimer) return;
+  renderLowest();
+  if ($("#page-usage").classList.contains("on")) renderUsage();
 }, 30000);
 invoke("get_state").then((s) => {
   state = s;

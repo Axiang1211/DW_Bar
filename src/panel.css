@@ -1,91 +1,74 @@
-/* The prototype's flyout: glass panel, one card per AI with a big ring and the numbers that matter. */
+/* Usage panel (夜紫琥珀): solid night / white panel, one card per AI with one big number and
+   the 額度條 (thick 5-hour bar in its status colour, thin purple weekly bar). */
 :root {
-  --glass: rgba(26, 24, 34, 0.94);
-  --line: rgba(255, 255, 255, 0.1);
-  --card: rgba(255, 255, 255, 0.055);
-  --fg: #f4f2f8; --fg-2: #b5b1c4; --fg-3: #7f7b92;
-  --accent: #f07052; --track: rgba(255, 255, 255, 0.11);
-  --ok: #34c759; --warn: #e5a93c; --crit: #e8604d; --weekly: #8b80f9;
-  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+  --glass: #120d26;
+  --line: #2f2758;
+  --card: #1f1840;
+  --tile: #2a2252;
+  --chip: #2a2252;
+  --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --fg-soft: #cfc9ec;
+  --accent: #f8a628; --accent-fg: #32226b; --link: #f8a628; --track: #3a3070;
+  --ok: #2fb86e; --warn: #f8a628; --crit: #ee5a47; --weekly: #8c7cf0;
+  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC", system-ui, sans-serif;
+  --font-num: "Plus Jakarta Sans", ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --glass: rgba(250, 249, 252, 0.96); --line: rgba(36, 28, 52, 0.11); --card: rgba(255, 255, 255, 0.8);
-    --fg: #1d1a26; --fg-2: #565266; --fg-3: #8a8698; --accent: #e85d3f; --track: rgba(36, 28, 52, 0.1);
-    --ok: #2ea852; --warn: #d7962a; --crit: #da4a3a; --weekly: #7266ea;
+    --glass: #ffffff; --line: #e4e0f5; --card: #f7f5fe; --tile: #e7e2ff; --chip: #e7e2ff;
+    --fg: #241a52; --fg-2: #6a6390; --fg-3: #8e88b0; --fg-soft: #32226b; --link: #32226b; --track: #e7e2ff;
   }
 }
 :root[data-theme="light"] {
-  --glass: rgba(250, 249, 252, 0.96); --line: rgba(36, 28, 52, 0.11); --card: rgba(255, 255, 255, 0.8);
-  --fg: #1d1a26; --fg-2: #565266; --fg-3: #8a8698; --accent: #e85d3f; --track: rgba(36, 28, 52, 0.1);
-  --ok: #2ea852; --warn: #d7962a; --crit: #da4a3a; --weekly: #7266ea;
+  --glass: #ffffff; --line: #e4e0f5; --card: #f7f5fe; --tile: #e7e2ff; --chip: #e7e2ff;
+  --fg: #241a52; --fg-2: #6a6390; --fg-3: #8e88b0; --fg-soft: #32226b; --link: #32226b; --track: #e7e2ff;
 }
 html, body { margin: 0; background: transparent; overflow: hidden; font: 13px/1.45 var(--font); color: var(--fg); user-select: none; }
 .wrap { display: inline-block; padding: 12px; }
 .panel {
-  width: 372px; max-height: 560px; overflow: auto; box-sizing: border-box; padding: 14px 14px 10px;
-  background: var(--glass); border: 1px solid var(--line); border-radius: 22px;
-  box-shadow: 0 22px 50px -16px rgba(0, 0, 0, 0.6), 0 3px 10px rgba(0, 0, 0, 0.25);
+  width: 372px; max-height: 560px; overflow: auto; box-sizing: border-box; padding: 16px 16px 10px;
+  background: var(--glass); border: 1px solid var(--line); border-radius: 20px;
+  box-shadow: 0 20px 50px -14px rgba(18, 13, 38, 0.6), 0 3px 10px rgba(18, 13, 38, 0.25);
   animation: pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
-.fly-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.fly-brand { display: flex; align-items: center; gap: 10px; }
-.fly-brand .ring { width: 30px; height: 30px; }
-.fly-brand b { display: block; font-size: 14.5px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
-.fly-brand small { color: var(--fg-3); font-size: 11.5px; }
-.fly-tools { display: flex; gap: 2px; margin-right: -4px; }
+.fly-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.fly-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.plate { width: 36px; height: 36px; flex: none; border-radius: 10px; background: #e7e2ff; display: grid; place-items: center; }
+.plate img { width: 27px; height: 27px; display: block; }
+.fly-brand b { display: block; font-size: 16px; font-weight: 800; line-height: 1.2; }
+.fly-brand small { display: block; color: var(--fg-2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fly-tools { display: flex; align-items: center; gap: 2px; margin-right: -4px; flex: none; }
+.pill-btn {
+  display: inline-flex; align-items: center; gap: 5px; margin-right: 4px;
+  border: 0; border-radius: 999px; padding: 6px 12px 6px 10px; cursor: pointer;
+  background: var(--accent); color: var(--accent-fg); font: inherit; font-size: 12.5px; font-weight: 800;
+}
+.pill-btn:hover { filter: brightness(1.06); }
+.pill-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pill-btn.spin svg { animation: spin 0.9s linear infinite; }
 .icon-btn { width: 30px; height: 30px; border: 0; border-radius: 9px; background: none; color: var(--fg-2); display: grid; place-items: center; cursor: pointer; }
 .icon-btn:hover { background: var(--card); color: var(--fg); }
 .icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.icon-btn.spin svg { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .cards { display: grid; gap: 10px; }
-.mc { position: relative; overflow: hidden; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
-.mc.focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-.mc-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0.5; }
-.mc-grid { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; }
-.mc-grid > div { min-width: 0; }
-.mc-grid .ring { width: 72px; height: 72px; }
-.mc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.mc-name { font-weight: 650; font-size: 14.5px; }
-.chip { font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: var(--track); color: var(--fg-2); white-space: nowrap; }
-.mc-big { display: flex; align-items: baseline; gap: 6px; margin-top: 1px; }
-.mc-big b { font-size: 28px; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.mc-big small { color: var(--fg-3); font-size: 11.5px; }
-.mc-big.off b { color: var(--fg-3); }
-.mc-blocked { font-size: 11.5px; color: var(--warn); margin-top: 2px; }
-.mc-rows { margin: 6px 0 0; display: grid; gap: 2px; }
-.mc-rows div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
-.mc-rows dt { color: var(--fg-2); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mc-rows dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The label gives way (…) so the numbers always fit. */
-.mc-rows > div, .mc-rows dt { min-width: 0; }
-.mc-rows dt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.mc-rows dd { flex: none; max-width: 75%; }
-.mc-rows dd small { font-size: 10.5px; font-weight: 500; color: var(--fg-3); margin-right: 6px; }
-.sw { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
-.mc-note { color: var(--fg-2); font-size: 12px; margin-top: 4px; }
-.mc-act { margin-top: 8px; }
-.btn { border: 1px solid var(--line); background: var(--accent); color: #fff; border-radius: 9px; padding: 5px 12px; font: inherit; font-weight: 600; cursor: pointer; }
-.fly-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 8px 2px 0; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--fg-3); }
-.link { border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
+.mc { position: relative; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 10px; }
+.mc.focus { border-color: var(--accent); }
+.mc-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mc-name { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chip { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--fg-soft); white-space: nowrap; font-weight: 700; }
+.mc-top .grow { flex: 1; }
+.mc-top .bignum { font-size: 26px; }
+.mc-top .bignum.bal { font-size: 20px; }
+.mc-blocked { font-size: 12px; color: var(--warn); font-weight: 700; }
+.mc-foot { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--fg-2); }
+.mc-foot b { color: var(--fg); font-weight: 700; }
+.mc-note { color: var(--fg-2); font-size: 12.5px; }
+.mc-act { margin-top: -2px; }
+.btn { border: 0; background: var(--accent); color: var(--accent-fg); border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 800; cursor: pointer; }
+.btn:hover { filter: brightness(1.06); }
+.fly-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 2px 0; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--fg-2); }
+.link { border: 0; background: none; color: var(--link); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
 .empty { padding: 18px; text-align: center; color: var(--fg-2); }
-
-/* rings */
-.ring { display: inline-grid; flex: none; }
-.ring svg { width: 100%; height: 100%; overflow: visible; }
-.trk { fill: none; stroke: var(--track); }
-.arc { fill: none; stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
-.trk-5, .arc-5 { stroke-width: 9; } .trk-w, .arc-w { stroke-width: 7; }
-.arc-w { stroke: var(--weekly); }
-.lv-ok { stroke: var(--ok); } .lv-warn { stroke: var(--warn); } .lv-crit { stroke: var(--crit); } .lv-none { stroke: transparent; }
-.mono { fill: var(--fg); font: 700 30px var(--font); } .mono-2 { font-size: 24px; letter-spacing: -0.04em; }
-@media (prefers-reduced-motion: reduce) { .panel, .arc { animation: none; transition: none; } }
-
-/* Battery style: logo above a battery, in the ring's place. */
-.mc-bat { width: 72px; display: grid; justify-items: center; gap: 7px; }
-.mc-bat .ring.mini { width: 30px; height: 30px; }
-.mc-bat .battery { width: 66px; }
-.mc-bat .bat-num { font-size: 11px; }
+.mono { fill: var(--fg); font: 800 30px var(--font-num); } .mono-2 { font-size: 24px; letter-spacing: -0.04em; }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } .pill-btn.spin svg { animation: none; } }

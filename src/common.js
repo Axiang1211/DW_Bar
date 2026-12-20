@@ -39,7 +39,7 @@ export function level(remaining) {
 }
 
 export const win = (reading, period) => reading?.windows?.find((w) => w.period === period) || null;
-/** Outer half arc: the short window (5 h, else daily). Inner circle: the long one (week, else month). */
+/** Outer circle: the short window (5 h, else daily). Inner circle: the long one (week, else month). */
 export const shortWin = (r) => win(r, "five_hour") || win(r, "day");
 export const longWin = (r) => win(r, "week") || win(r, "month");
 
@@ -70,8 +70,11 @@ export function untilText(unix) {
   return t("{m} 分", { m });
 }
 
-// Upper half arc (5-hour window) and inner circle (weekly), same geometry as the prototype.
-const HALF = "M6.5 50 A43.5 43.5 0 0 1 93.5 50";
+// Ring geometry (夜紫琥珀): outer full circle = the short window (5 h), inner circle =
+// the long one (weekly), a filled centre behind the letter / logo.
+const R_OUT = 43;
+const R_IN = 29.5;
+const R_CTR = 25.5;
 
 /**
  * Each AI's own icon, loaded at runtime from its official site (the same icon its
@@ -199,9 +202,9 @@ export function computerRingSVG(battery, os) {
   const v = Math.max(0, Math.min(100, battery.percent));
   const bolt = battery.charging ? chargingBadge() : "";
   return `<svg viewBox="0 0 100 100" aria-hidden="true">
-    <circle class="trk trk-5" cx="50" cy="50" r="43.5"/>
-    <circle class="arc arc-5 lap lv-${level(v)}" cx="50" cy="50" r="43.5" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${100 - v}"/>
-    <circle class="mini-bg" cx="50" cy="50" r="28"/>
+    <circle class="trk trk-5" cx="50" cy="50" r="${R_OUT}"/>
+    <circle class="arc arc-5 lap lv-${level(v)}" cx="50" cy="50" r="${R_OUT}" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${100 - v}"/>
+    <circle class="mini-bg" cx="50" cy="50" r="30"/>
     ${computerGlyph(os)}${bolt}</svg>`;
 }
 
@@ -232,23 +235,25 @@ function ringOnly(agent, reading, letter = true) {
     const outer = Math.max(0, Math.min(100, (g.main - 50) * 2));
     const inner = Math.max(0, Math.min(100, g.main * 2));
     return `<svg viewBox="0 0 100 100" aria-hidden="true">
-    <circle class="trk trk-5" cx="50" cy="50" r="43.5"/>
-    <circle class="arc arc-5 lap lv-${g.level}" cx="50" cy="50" r="43.5" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${off(outer)}"/>
-    <circle class="trk trk-w" cx="50" cy="50" r="33"/>
-    <circle class="arc lap lap-i lv-${g.level}" cx="50" cy="50" r="33" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${off(inner)}"/>
+    <circle class="trk trk-5" cx="50" cy="50" r="${R_OUT}"/>
+    <circle class="arc arc-5 lap lv-${g.level}" cx="50" cy="50" r="${R_OUT}" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${off(outer)}"/>
+    <circle class="ctr" cx="50" cy="50" r="${R_CTR}"/>
+    <circle class="trk trk-w" cx="50" cy="50" r="${R_IN}"/>
+    <circle class="arc lap lap-i lv-${g.level}" cx="50" cy="50" r="${R_IN}" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${off(inner)}"/>
     ${label}</svg>`;
   }
   return `<svg viewBox="0 0 100 100" aria-hidden="true">
-    <path class="trk trk-5" d="${HALF}"/>
-    <path class="arc arc-5 lv-${g.level}" d="${HALF}" pathLength="100" style="stroke-dashoffset:${off(g.h5)}"/>
-    <circle class="trk trk-w" cx="50" cy="50" r="33"/>
-    <circle class="arc arc-w" cx="50" cy="50" r="33" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${off(g.wk)}"/>
+    <circle class="trk trk-5" cx="50" cy="50" r="${R_OUT}"/>
+    <circle class="arc arc-5 lv-${g.level}" cx="50" cy="50" r="${R_OUT}" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${off(g.h5)}"/>
+    <circle class="ctr" cx="50" cy="50" r="${R_CTR}"/>
+    <circle class="trk trk-w" cx="50" cy="50" r="${R_IN}"/>
+    <circle class="arc arc-w" cx="50" cy="50" r="${R_IN}" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${off(g.wk)}"/>
     ${label}</svg>`;
 }
 
 /**
  * How a reading is drawn and judged.
- * - "split": the short window (5 h / day) as the outer half arc, the long one (week / month) inside.
+ * - "split": the short window (5 h / day) as the outer circle, the long one (week / month) inside.
  *   When the long window is spent the short one can't be used, so it is `blocked` (drawn grey).
  * - "laps": only a long window (some AIs dropped the 5-hour limit): two full circles in the
  *   level colour — green while more than half is left, then the usual yellow / red.
@@ -293,4 +298,40 @@ export function tooltip(reading) {
   if (reading.plan) lines.push(`${t("方案")}　${reading.plan}`);
   if (reading.balance) lines.push(`${t("餘額")}　${tb(reading.balance)}`);
   return lines.join("\n");
+}
+
+const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+/**
+ * 額度條 (the bar from the logo): the short window (5 h, or the only window) as a thick
+ * bar in its status colour, the weekly one as a thin purple bar with "剩 n%" after it, and
+ * any other window as a thin bar in its own level colour. Empty for readings without windows.
+ */
+export function quotaBars(q) {
+  if (!q?.ok || !q.windows?.length) return "";
+  const s = shortWin(q);
+  const l = longWin(q);
+  const main = s || l || q.windows[0];
+  const row = (w, thick, lv) => {
+    const r = left(w);
+    const val = thick ? "" : `<span class="qval">${escHtml(t("剩 {n}%", { n: Math.round(r) }))}</span>`;
+    return `<div class="qrow${thick ? " main" : ""}"><span class="qlbl">${escHtml(tb(w.label))}</span><span class="qbar${thick ? "" : " thin"}"><i class="lv-${lv}" style="width:${r}%"></i></span>${val}</div>`;
+  };
+  const out = [row(main, true, windowLevel(q, main))];
+  if (s && l && main === s) out.push(row(l, false, "wk"));
+  for (const w of q.windows) if (w !== main && !(w === l && s)) out.push(row(w, false, level(left(w))));
+  return `<div class="qbars">${out.join("")}</div>`;
+}
+
+/** The one big number of a card: the usable percent of the main window, or null. */
+export function bigNumber(q) {
+  if (!q?.ok || !q.windows?.length) return null;
+  const g = gauge(q);
+  const main = shortWin(q) || longWin(q) || q.windows[0];
+  return { value: Math.round(left(main)), blocked: g.blocked, label: tb(main.label) };
+}
+
+/** The AI's own icon on a small rounded tile (cards, account rows). */
+export function aiTile(agent, opts) {
+  return `<span class="ring mini tile">${logoOnly(agent, opts)}</span>`;
 }
