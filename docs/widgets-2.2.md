@@ -97,7 +97,11 @@ Bearer access token, same as `/api/state`.
    (tie: keep the server's / the incoming remote copy).
 2. Union tombstones by `id` (keep the larger `at`). Drop an item whose tombstone `at` ≥ the item's `updated`;
    an item edited after its tombstone survives (and its tombstone is dropped).
-3. Groups: same rule as items (by `id`, `updated`, tombstones).
+3. Groups: same rule as items (by `id`, `updated`, tombstones). Groups may carry an optional
+   `order` (missing = 0) and are sorted by `order`, then `id` (plain byte order). Group names ≤ 60 chars.
+   Clients only: a tombstone under one of their own `local: true` items is kept (not dropped as
+   "revived"). Switching an item to 只存在這台裝置 writes a tombstone at `updated - 1`, so the next
+   PUT makes the server drop its older copy while the device keeps its own.
 4. Drop tombstones older than 30 days. Drop items with `local: true` (server only — clients keep theirs).
 5. Sort items by `order`, then `id`.
 

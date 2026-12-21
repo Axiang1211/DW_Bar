@@ -297,3 +297,36 @@ test('old relay still answers', async () => {
   const r = await call('/api/sync/AAAAAAAAAAAAAAAAAAAAAA');
   assert.equal(r.status, 503, 'no SYNC binding in this test env → sync_unavailable');
 });
+
+test('widgets: GET / PUT merge across devices, limits, deleted with the account', async () => {
+  const { call, post, signIn } = await setup();
+  const tm = await (await post('/api/auth/exchange', { code: await signIn(), device: MAC })).json();
+  const tp = await (await post('/api/auth/exchange', { code: await signIn(), device: PHONE })).json();
+  const auth = (t) => ({ Authorization: `Bearer ${t.access}` });
+  const putW = (t, body) => call('/api/widgets', { method: 'PUT', headers: auth(t), body: typeof body === 'string' ? body : JSON.stringify(body) });
+  const item = (id, updated) => ({ id, kind: 'countdown', name: id, group: '', order: 0, updated, date: '2027-01-13' });
+
+  assert.equal((await call('/api/widgets')).status, 401);
+  assert.deepEqual(await (await call('/api/widgets', { headers: auth(tm) })).json(), { doc: { v: 1, groups: [], items: [], deleted: [] }, updated: 0 });
+
+  const r1 = await putW(tm, { doc: { v: 1, items: [item('w_mac', 1), { ...item('w_here', 1), local: true }] } });
+  assert.equal(r1.status, 200);
+  assert.deepEqual((await r1.json()).doc.items.map((x) => x.id), ['w_mac']);
+  const again = await putW(tm, { doc: { v: 1, items: [] } });
+  assert.equal(again.status, 429);
+  assert.ok(Number(again.headers.get('Retry-After')) >= 1);
+
+  const r2 = await (await putW(tp, { doc: { v: 1, items: [item('w_phone', 1)], deleted: [{ id: 'w_mac', at: 2 }] } })).json();
+  assert.deepEqual(r2.doc.items.map((x) => x.id), ['w_phone']);
+  assert.ok(r2.updated > 0);
+  assert.deepEqual(await (await call('/api/widgets', { headers: auth(tm) })).json(), r2);
+
+  assert.equal((await putW(tp, '{')).status, 400);
+  assert.equal((await putW(tp, { doc: [] })).status, 400);
+  assert.equal((await putW(tp, 'x'.repeat(70 * 1024))).status, 413);
+  assert.equal((await call('/api/widgets', { method: 'POST', headers: auth(tp) })).status, 405);
+
+  assert.equal((await call('/api/account', { method: 'DELETE', headers: auth(tp) })).status, 204);
+  const tn = await (await post('/api/auth/exchange', { code: await signIn(), device: MAC })).json();
+  assert.deepEqual((await (await call('/api/widgets', { headers: auth(tn) })).json()).updated, 0, 'widgets gone with the account');
+});
