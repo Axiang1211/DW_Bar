@@ -5,7 +5,7 @@
 //        both end with a redirect to ret?code=<one-time code>&state=<app state> (or ?error=…)
 //   POST /api/auth/apple      native Sign in with Apple (iOS, audience app.dwbar.ios)
 //   POST /api/auth/exchange   one-time code → tokens
-//   POST /api/auth/refresh    refresh token → new tokens (rotation, reuse revokes the session)
+//   POST /api/auth/refresh    refresh token → new tokens (rotation; reuse revokes the session, except a replay of the just-rotated token within 60 s, which is refused but kept)
 //   POST /api/auth/signout    (Bearer) → 204
 //   GET  /api/auth/config     which sign-in methods are set up (extra, optional for clients)
 //   GET / DELETE /api/account, DELETE / PUT /api/devices/<id>, GET /api/state   (Bearer)

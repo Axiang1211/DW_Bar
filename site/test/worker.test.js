@@ -157,7 +157,8 @@ test('full account flow', async () => {
   const account = await (await call('/api/account', { headers: auth(t2.access) })).json();
   assert.equal(account.devices.length, 2);
 
-  // refresh rotates; the rotated token's reuse signs the Mac out
+  // refresh rotates; an immediate replay of the old token (app/widget race) is refused,
+  // but the session and the new tokens keep working
   const r = await post('/api/auth/refresh', { refresh: t1.refresh });
   assert.equal(r.status, 200);
   const t1b = await r.json();
@@ -165,7 +166,7 @@ test('full account flow', async () => {
   const reuse = await post('/api/auth/refresh', { refresh: t1.refresh });
   assert.equal(reuse.status, 401);
   assert.deepEqual(await reuse.json(), { error: 'signed_out' });
-  assert.equal((await call('/api/state', { headers: auth(t1b.access) })).status, 401);
+  assert.equal((await call('/api/state', { headers: auth(t1b.access) })).status, 200);
 
   // the phone removes the Mac, then signs out
   assert.equal((await call(`/api/devices/${MAC.id}`, { method: 'DELETE', headers: auth(t2.access) })).status, 204);

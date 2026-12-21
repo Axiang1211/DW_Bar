@@ -30,6 +30,8 @@ import {
 
 const HOUR = 3_600_000;
 const PREV_KEEP = 8;
+/** How long a replay of the just-rotated refresh token counts as an app/widget race. */
+const REUSE_GRACE_MS = 60_000;
 
 export class AccountStore {
   /** @param {{ exec(query: string, ...params: unknown[]): { toArray(): any[] } }} sql */
@@ -176,6 +178,12 @@ export class AccountStore {
     if (!s) return { ok: false, error: 'signed_out' };
     const prev = JSON.parse(s.prev);
     if (prev.some((h) => sameString(h, hash))) {
+      // The app and its widget (two processes) can race to refresh with the same token. A replay
+      // of the token rotated away moments ago is that race, not theft: refuse it but keep the
+      // session, so the loser can re-read the new token the winner stored.
+      if (prev.length && sameString(prev[prev.length - 1], hash) && now - s.used < REUSE_GRACE_MS) {
+        return { ok: false, error: 'signed_out', race: true };
+      }
       this.run('DELETE FROM sessions WHERE id = ?', s.id);
       return { ok: false, error: 'signed_out', reuse: true };
     }

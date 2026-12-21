@@ -69,6 +69,25 @@ test('refresh rotates; the old token no longer works and its reuse ends the sess
   assert.equal(db.check(claims, NOW + 4000), false, 'access token stops working at once');
 });
 
+test('app and widget racing with the same token: the loser is refused but the session lives', async () => {
+  const { db } = await fresh();
+  const s = await db.newSession(MAC, NOW);
+  const win = await db.refresh(s.refresh, NOW + 1000);
+  assert.equal(win.ok, true);
+  const lose = await db.refresh(s.refresh, NOW + 2000);
+  assert.deepEqual(lose, { ok: false, error: 'signed_out', race: true });
+  assert.equal((await db.refresh(win.refresh, NOW + 3000)).ok, true, 'winner token still works');
+});
+
+test('a replay of the just-rotated token after the grace window revokes the session', async () => {
+  const { db } = await fresh();
+  const s = await db.newSession(MAC, NOW);
+  const win = await db.refresh(s.refresh, NOW + 1000);
+  const late = await db.refresh(s.refresh, NOW + 1000 + 61_000);
+  assert.deepEqual(late, { ok: false, error: 'signed_out', reuse: true });
+  assert.equal((await db.refresh(win.refresh, NOW + 70_000)).ok, false);
+});
+
 test('a guessed token for a real session does not revoke it', async () => {
   const { id, db } = await fresh();
   const s = await db.newSession(MAC, NOW);
