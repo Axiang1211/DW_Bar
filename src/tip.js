@@ -1,4 +1,4 @@
-import { $, invoke, listen, applyTheme, resetText, untilText, resetPassed, t, tb, setLang, gauge, quotaBars, bigNumber } from "./common.js";
+import { $, invoke, listen, applyTheme, resetText, untilText, resetPassed, t, tb, setLang, gauge, quotaBars, bigNumber, windowLabel } from "./common.js";
 import { applyMaterial } from "./material.js";
 
 let state = null;
@@ -29,7 +29,7 @@ function render({ tick = false } = {}) {
     rows = quotaBars(q);
     for (const w of q.windows) {
       const when = resetPassed(w) ? t("已重置") : w.resets_at ? t("{left}後重置", { left: untilText(w.resets_at) }) : "";
-      if (when) meta.push(`<span>${esc(tb(w.label))} · ${esc(when)}</span>`);
+      if (when) meta.push(`<span>${esc(windowLabel(w))} · ${esc(when)}</span>`);
     }
   } else if (!q.ok) {
     rows = `<div class="tip-note">${esc(tb(q.notice) || t("沒有資料"))}</div>`;

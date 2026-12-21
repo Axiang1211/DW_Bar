@@ -15,6 +15,13 @@ pub fn tr(lang: &str, key: &'static str) -> &'static str {
         "結束 DW Bar" => ["Quit DW Bar", "退出 DW Bar"],
         "DW Bar 設定" => ["DW Bar Settings", "DW Bar 设置"],
         "登入" => ["Sign in to", "登录"],
+        // DW Bar account sign-in: the browser tab once it is back, and the report window.
+        "可以回到 DW Bar 了" => ["You can go back to DW Bar now.", "可以回到 DW Bar 了"],
+        "登入沒有完成，可以關閉這個分頁，回到 DW Bar 再試一次。" => [
+            "Sign-in didn't finish. You can close this tab and try again in DW Bar.",
+            "登录没有完成，可以关闭这个标签页，回到 DW Bar 再试一次。",
+        ],
+        "回報問題" => ["Report a problem", "反馈问题"],
         _ => return key,
     };
     row[i]

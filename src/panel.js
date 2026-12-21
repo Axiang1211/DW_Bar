@@ -1,5 +1,6 @@
-import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile } from "./common.js";
+import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile, windowLabel, agoText, level } from "./common.js";
 import { applyMaterial } from "./material.js";
+import { GLYPHS } from "./bar.js";
 
 let state = null;
 let focusAgent = null;
@@ -11,6 +12,7 @@ function close() {
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+/** An AI card. `q.remote`: reported by the account's other devices (`q.sources`). */
 function card(q) {
   const a = AGENTS[q.agent] || {};
   const s = shortWin(q);
@@ -30,20 +32,56 @@ function card(q) {
     }
     // The other windows' reset times (e.g. the weekly one), small.
     for (const w of q.windows.filter((w) => w !== main && w.resets_at)) {
-      foot.push(`<span>${esc(tb(w.label))} ${resetPassed(w) ? esc(t("已重置")) : esc(t("{time} 重置", { time: resetText(w.resets_at) }))}</span>`);
+      foot.push(`<span>${esc(windowLabel(w))} ${resetPassed(w) ? esc(t("已重置")) : esc(t("{time} 重置", { time: resetText(w.resets_at) }))}</span>`);
     }
     if (q.balance) foot.push(`<span>${t("餘額")} <b>${esc(tb(q.balance))}</b></span>`);
     body = `${blocked}${quotaBars(q)}${foot.length ? `<div class="mc-foot">${foot.join("")}</div>` : ""}`;
   } else if (q.ok) {
     num = `<b class="bignum bal">${esc(tb(q.balance) || "—")}</b>`;
     body = `<div class="mc-foot"><span>${t("餘額")}</span></div>`;
+  } else if (q.remote) {
+    body = `<div class="mc-note">${esc(tb(q.notice) || t("沒有資料"))}</div>`;
   } else {
     const act = a.local ? `<div class="mc-act"><button class="btn" data-refresh>${t("重新偵測")}</button></div>` : `<div class="mc-act"><button class="btn" data-connect="${q.agent}">${q.connected ? t("重新登入") : t("連結帳號")}</button></div>`;
     body = `<div class="mc-note">${esc(tb(q.notice) || t("沒有資料"))}</div>${act}`;
   }
-  return `<article class="mc${q.agent === focusAgent ? " focus" : ""}">
+  const from = q.remote
+    ? `<div class="mc-from">${esc(t("來自 {device}", { device: (q.sources || []).join(t("、")) }))} · ${esc(agoText(q.updated))}</div>`
+    : "";
+  return `<article class="mc${q.agent === focusAgent && !q.remote ? " focus" : ""}${q.remote ? " remote" : ""}">
     <div class="mc-top">${aiTile(q.agent)}<span class="mc-name">${esc(q.name)}</span>${q.plan ? `<span class="chip">${esc(q.plan)}</span>` : ""}<span class="grow"></span>${num}</div>
-    ${body}</article>`;
+    ${from}${body}</article>`;
+}
+
+/** The glyph of a device of the account (or of one of its Bluetooth devices). */
+function glyph(name) {
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="pc-glyph">${GLYPHS[name] || GLYPHS.phone}</g></svg>`;
+}
+const deviceGlyph = (d) => (d.os === "ios" || d.kind === "phone" ? "phone" : d.os === "macos" ? "laptop" : "monitor");
+const BT_GLYPH = { headphones: "headphones", mouse: "mouse", trackpad: "mouse", keyboard: "keyboard", gamepad: "gamepad", phone: "phone" };
+
+function batteryChip(b, name) {
+  const v = Math.max(0, Math.min(100, b.percent));
+  return `<span class="dv-bat" title="${esc(name)}"><span class="qbar thin"><i class="lv-${level(v)}" style="width:${v}%"></i></span>${v}%${b.charging ? ` <span class="bolt" title="${esc(t("充電中"))}">⚡</span>` : ""}</span>`;
+}
+
+/** 其他裝置: each other device of the account, its battery and its Bluetooth batteries. */
+function others() {
+  if (!state.cloud?.signed_in) return "";
+  const list = (state.remote?.devices || []).filter((d) => !d.this);
+  const rows = list.map((d) => {
+    const when = d.online ? t("在線") : t("{ago}更新", { ago: agoText(d.updated) });
+    const bt = (d.bluetooth || [])
+      .map((x) => `<li><span class="dv-g">${glyph(BT_GLYPH[x.kind] || "phone")}</span><span class="dv-n">${esc(x.name)}</span>${batteryChip(x, x.name)}</li>`)
+      .join("");
+    return `<div class="dv">
+      <div class="dv-top"><span class="dv-g big">${glyph(deviceGlyph(d))}</span>
+        <div class="dv-t"><b>${esc(d.name)}</b><small><i class="dot${d.online ? " ok" : ""}"></i>${esc(when)}</small></div>
+        <span class="grow"></span>${d.battery ? batteryChip(d.battery, t("電量")) : ""}</div>
+      ${bt ? `<ul class="dv-bt">${bt}</ul>` : ""}</div>`;
+  });
+  const body = rows.length ? rows.join("") : `<div class="dv-empty">${esc(t("在其他裝置登入同一個 DW Bar 帳號後，會顯示在這裡。"))}</div>`;
+  return `<section class="others"><h2>${esc(t("其他裝置"))}</h2>${body}</section>`;
 }
 
 function render() {
@@ -60,9 +98,11 @@ function render() {
   $("#refresh").classList.toggle("spin", !!state.refreshing);
   // The AI that was clicked goes first.
   const ordered = [...shown].sort((a, b) => (b.agent === focusAgent) - (a.agent === focusAgent));
-  $("#cards").innerHTML = ordered.length
-    ? ordered.map(card).join("")
-    : `<div class="empty">${t("還沒有連結任何 AI。")}<br><button class="link" data-goto="agents">${t("連結帳號")}</button></div>`;
+  // AIs only the account's other devices report come after this computer's own.
+  const remote = state.cloud?.signed_in ? state.remote?.agents || [] : [];
+  $("#cards").innerHTML = (ordered.length || remote.length
+    ? ordered.map(card).join("") + remote.map(card).join("")
+    : `<div class="empty">${t("還沒有連結任何 AI。")}<br><button class="link" data-goto="agents">${t("連結帳號")}</button></div>`) + others();
   const u = state.update;
   if (u?.state === "ready") {
     $("#foot").innerHTML = `<button class="link" id="doUpdate">${esc(t("新版本 {v} 已下載，點此更新", { v: `v${u.version}` }))}</button>`;

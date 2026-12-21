@@ -115,7 +115,7 @@ pub(crate) fn windows(limits: &Value) -> Vec<Window> {
             .as_str()
             .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
             .map(|d| d.timestamp());
-        Some(Window { period, label: label.into(), used_percent: used.clamp(0.0, 100.0), resets_at })
+        Some(Window { period, label: label.into(), used_percent: used.clamp(0.0, 100.0), resets_at, group: None })
     };
     let mut out = Vec::new();
     out.extend(window("five_hour", Period::FiveHour, "5 小時"));

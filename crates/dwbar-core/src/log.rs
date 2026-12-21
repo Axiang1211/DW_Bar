@@ -1,5 +1,5 @@
 //! Diagnostics log at `%LOCALAPPDATA%\DWBar\logs\dwbar.log`.
-//! One line per event, rotated to `dwbar.old.log` at 1 MB. Never panics.
+//! One line per event, rotated to `dwbar.old.log` at 1 MB. Never panics. No emails.
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -26,6 +26,8 @@ pub fn write(tag: &str, message: &str) {
     }
     let stamp = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
     if let Ok(mut out) = OpenOptions::new().create(true).append(true).open(&file) {
+        // Emails never reach the log (it is attached to error reports).
+        let message = crate::report::scrub(message).replace('\n', " ");
         let _ = writeln!(out, "{stamp} [{tag}] {message}");
     }
     #[cfg(debug_assertions)]

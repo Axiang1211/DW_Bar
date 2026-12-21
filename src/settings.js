@@ -1,11 +1,11 @@
 import {
   $, $$, invoke, listen, ringSVG, level, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS,
   t, tb, setLang, localizePage, locale, batterySVG, gauge, quotaBars, bigNumber, aiTile, shortWin, longWin,
+  windowLabel, agoText,
 } from "./common.js";
 import { LANGS } from "./i18n.js";
-import qrcode from "qrcode-generator";
 import { KINDS, GRADIENTS, METALS, applyMaterial, osBlurs, prefersDark } from "./material.js";
-import { blank, defaultItems } from "./bar.js";
+import { blank, defaultItems, GLYPHS } from "./bar.js";
 
 let state = null;
 let config = null;
@@ -19,6 +19,8 @@ function goto(page) {
     a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"),
   );
   if (page === "diag") loadLog();
+  // The account page shows the account's devices as they are now.
+  if (page === "account") invoke("account_refresh").catch(() => {});
   // The device list is read when the page opens (Bluetooth reads take a moment).
   if (page === "bar") invoke("list_devices").then((d) => { if (state) { state.devices = d; renderBar(); } }).catch(() => {});
 }
@@ -127,36 +129,10 @@ function bindControls() {
     invoke("clear_accounts");
     toast(t("已清除登入資料"));
   });
-  $("#phoneToggle").addEventListener("change", async (e) => {
-    const on = e.target.checked;
-    try {
-      state = await invoke(on ? "phone_pair" : "phone_unpair");
-      renderAll();
-    } catch (err) {
-      toast(tb(String(err)));
-    }
-  });
-  $("#phoneNew").addEventListener("click", async () => {
-    if (!confirm(t("重新產生後，已配對的 iPhone 要重新掃描。要繼續嗎？"))) return;
-    try {
-      state = await invoke("phone_pair");
-      renderAll();
-      toast(t("已產生新的配對"));
-    } catch (err) {
-      toast(tb(String(err)));
-    }
-  });
-  $("#phoneCopy").addEventListener("click", async () => {
-    if (!state.phone_link) return;
-    try {
-      await navigator.clipboard.writeText(state.phone_link);
-      toast(t("已複製配對連結"));
-    } catch {
-      toast(t("無法存取剪貼簿"));
-    }
-  });
+  bindAccount();
   $("#reloadLog").addEventListener("click", loadLog);
   $("#copyDiag").addEventListener("click", copyDiag);
+  $("#openReport").addEventListener("click", () => invoke("open_report"));
 }
 
 function syncControls() {
@@ -378,7 +354,7 @@ function renderUsage() {
         const resets = q.windows
           .map((w) => [w, resetLine(w)])
           .filter(([, r]) => r)
-          .map(([w, r]) => `<li><span>${escapeHtml(tb(w.label))}</span>${escapeHtml(r)}</li>`)
+          .map(([w, r]) => `<li><span>${escapeHtml(windowLabel(w))}</span>${escapeHtml(r)}</li>`)
           .join("");
         body = `${blocked}${quotaBars(q)}${resets ? `<ul class="resets">${resets}</ul>` : ""}`;
       } else if (q.ok) {
@@ -534,35 +510,115 @@ function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-let shownLink = null;
-function renderPhone() {
-  const on = !!config.phone?.enabled;
-  $("#phoneToggle").checked = on;
-  $("#phonePair").hidden = !on || !state.phone_link;
-  if (state.phone_link && state.phone_link !== shownLink) {
-    shownLink = state.phone_link;
-    const qr = qrcode(0, "M");
-    qr.addData(state.phone_link);
-    qr.make();
-    $("#phoneQR").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
-  }
-  const st = $("#phoneStatus");
-  const p = state.phone || {};
-  st.classList.toggle("err", !!p.error);
-  if (p.error) st.textContent = tb(p.error);
-  else if (p.uploaded) {
-    const time = new Date(p.uploaded * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false });
-    st.textContent = t("已同步 · {time}", { time });
-  } else st.textContent = t("等待第一次同步…");
-  const b = state.battery;
-  $("#batteryLine").textContent = b
-    ? `${b.percent}%` + (b.charging ? ` · ${t("充電中")}` : "")
-    : t("這台電腦沒有電池，iPhone 上不會顯示電量。");
-  $("#batteryMeter").hidden = !b;
-  if (b) {
-    $("#batteryBar").className = "lv-" + level(b.percent);
-    $("#batteryBar").style.width = `${Math.max(0, Math.min(100, b.percent))}%`;
-  }
+// ───────── 帳號 (DW Bar account) ─────────
+const PROVIDER_NAME = { google: "Google", apple: "Apple" };
+/** What a sign-in / account error code means. "" = nothing worth saying. */
+function accountError(code) {
+  if (!code || code === "cancelled") return "";
+  const known = {
+    not_configured: "登入暫時無法使用",
+    network: "連不到 DW Bar 伺服器，請檢查網路後再試一次。",
+    timeout: "等太久沒有完成登入，請再試一次。",
+    access_denied: "登入被取消了。",
+    browser: "打不開瀏覽器，請確認已設定預設瀏覽器。",
+    busy: "已經有一個登入正在進行。",
+    signed_out: "登入已過期，請重新登入。",
+    rate_limited: "太頻繁了，請稍後再試。",
+  };
+  return known[code] ? t(known[code]) : t("登入失敗（{code}）", { code });
+}
+
+function bindAccount() {
+  $$("[data-signin]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const provider = b.dataset.signin;
+      try {
+        state = await invoke("account_sign_in", { provider });
+        renderAll();
+        toast(t("已登入 DW Bar 帳號"));
+      } catch (err) {
+        const msg = accountError(String(err));
+        if (msg) toast(msg);
+        else if (String(err) === "cancelled") toast(t("已取消登入"));
+      }
+    }),
+  );
+  $("#acctCancel").addEventListener("click", () => invoke("account_cancel"));
+  $("#acctSignOut").addEventListener("click", async () => {
+    if (!confirm(t("要登出 DW Bar 帳號嗎？這台電腦上傳的資料會從帳號移除。"))) return;
+    state = await invoke("account_sign_out");
+    renderAll();
+    toast(t("已登出"));
+  });
+  $("#acctDelete").addEventListener("click", () => {
+    $("#delEmail").textContent = state.cloud?.email || "";
+    $("#delDialog").returnValue = "";
+    $("#delDialog").showModal();
+  });
+  $("#delDialog").addEventListener("close", async () => {
+    if ($("#delDialog").returnValue !== "delete") return;
+    try {
+      state = await invoke("account_delete");
+      renderAll();
+      toast(t("帳號已刪除"));
+    } catch (err) {
+      toast(accountError(String(err)) || t("刪除失敗，請稍後再試"));
+    }
+  });
+  $("#acctDevices").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-remove]");
+    if (!b) return;
+    const name = b.dataset.name || "";
+    if (!confirm(t("要從帳號移除「{name}」嗎？那台裝置要重新登入才會再同步。", { name }))) return;
+    try {
+      state = await invoke("account_remove_device", { id: b.dataset.remove });
+      renderAll();
+      toast(t("已移除 {name}", { name }));
+    } catch (err) {
+      toast(accountError(String(err)) || t("移除失敗，請稍後再試"));
+    }
+  });
+}
+
+const OS_NAME = { windows: "Windows", macos: "macOS", ios: "iOS" };
+const deviceGlyph = (d) => (d.os === "ios" || d.kind === "phone" ? "phone" : d.os === "macos" ? "laptop" : "monitor");
+
+function renderAccount() {
+  const c = state.cloud || {};
+  $("#acctOut").hidden = !!c.signed_in;
+  $("#acctIn").hidden = !c.signed_in;
+  const waiting = !!c.signing_in;
+  $("#acctBtns").hidden = waiting;
+  $("#acctWait").hidden = !waiting;
+  if (waiting) $("#acctWaitText").textContent = t("請在瀏覽器完成 {provider} 登入…", { provider: PROVIDER_NAME[c.signing_in] || c.signing_in });
+  const err = c.signed_in ? "" : accountError(c.error);
+  $("#acctErr").hidden = !err;
+  $("#acctErr").textContent = err;
+  if (!c.signed_in) return;
+  $("#acctEmail").textContent = c.email || t("DW Bar 帳號");
+  const methods = (c.providers?.length ? c.providers : [c.method]).filter(Boolean).map((p) => PROVIDER_NAME[p] || p);
+  $("#acctMethod").textContent = methods.length ? t("登入方式：{list}", { list: methods.join(t("、")) }) : "";
+  $("#acctSync").textContent = c.sync_error
+    ? t("上傳失敗（{code}），稍後會自動再試", { code: c.sync_error })
+    : c.uploaded
+      ? t("這台電腦已同步 · {time}", { time: new Date(c.uploaded * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }) })
+      : t("等待第一次同步…");
+  $("#acctSync").classList.toggle("err", !!c.sync_error);
+  const devices = state.remote?.devices || [];
+  // Before /api/state answers, this computer is listed on its own.
+  const list = devices.length ? devices : [{ id: c.device_id, name: c.device_name, os: state.platform, kind: "computer", this: true, online: true, updated: c.uploaded || 0 }];
+  $("#acctDevices").innerHTML = list
+    .map((d) => {
+      const os = [OS_NAME[d.os] || d.os, d.app_version && `DW Bar ${d.app_version}`].filter(Boolean).join(" · ");
+      const when = d.this || d.online ? t("在線") : d.updated ? t("{ago}更新", { ago: agoText(d.updated) }) : t("還沒有同步");
+      const last = d.updated && !d.this ? ` · ${t("最後更新 {time}", { time: new Date(d.updated * 1000).toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) })}` : "";
+      const act = d.this ? `<span class="chip">${escapeHtml(t("這台電腦"))}</span>` : `<button class="btn small" data-remove="${escapeHtml(d.id)}" data-name="${escapeHtml(d.name)}">${escapeHtml(t("移除"))}</button>`;
+      return `<div class="row dev">
+        <span class="dev-g"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="pc-glyph">${GLYPHS[deviceGlyph(d)]}</g></svg></span>
+        <div class="lbl"><b>${escapeHtml(d.name)}</b><span><i class="dot${d.online || d.this ? " ok" : ""}"></i>${escapeHtml(when)}${escapeHtml(last)}</span><span>${escapeHtml(os)}</span></div>
+        ${act}</div>`;
+    })
+    .join("");
 }
 
 function renderIconPreview() {
@@ -612,7 +668,7 @@ function renderAll() {
   renderLowest();
   renderAgents();
   renderIconPreview();
-  renderPhone();
+  renderAccount();
   renderDiag();
   renderBar();
 }

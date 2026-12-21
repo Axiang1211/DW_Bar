@@ -2,11 +2,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
+mod cloud;
 mod i18n;
-mod phone;
-mod updates;
 mod platform;
+mod report;
 mod state;
+mod updates;
 
 use dwbar_core::{config::Config, log};
 use state::{AppState, Snapshot};
@@ -74,7 +75,7 @@ fn build_capsule(app: &AppHandle) {
             });
             log::write("app", "capsule window created");
         }
-        Err(e) => log::write("app", &format!("capsule window failed: {e}")),
+        Err(e) => report::error("app", "app.window", &format!("capsule window failed: {e}")),
     }
 }
 
@@ -101,7 +102,7 @@ fn create_tip(app: &AppHandle) {
                 let _ = app.run_on_main_thread(move || platform::prepare(&win));
                 apply_backdrop(&app);
             }
-            Err(e) => log::write("app", &format!("tip window failed: {e}")),
+            Err(e) => report::error("app", "app.window", &format!("tip window failed: {e}")),
         }
     });
 }
@@ -125,7 +126,7 @@ fn create_panel(app: &AppHandle) {
             .build();
         match built {
             Ok(_) => apply_backdrop(&app),
-            Err(e) => log::write("app", &format!("panel window failed: {e}")),
+            Err(e) => report::error("app", "app.window", &format!("panel window failed: {e}")),
         }
     });
 }
@@ -229,6 +230,12 @@ fn start_quota_thread(app: &AppHandle) {
             broadcast(&app);
             let readings = accounts::read_all(&app);
             let battery = dwbar_core::battery::read();
+            // Signed in, the Bluetooth batteries go up with the usage: have them ready for the
+            // first upload (the battery thread keeps them current after that).
+            let first_devices = {
+                let empty = app.state::<AppState>().inner.lock().unwrap().devices.is_empty();
+                (empty && cloud::signed_in()).then(dwbar_core::devices::read)
+            };
             let interval = config.refresh_minutes as i64 * 60;
             let now = dwbar_core::now();
             let next_reset = {
@@ -236,11 +243,14 @@ fn start_quota_thread(app: &AppHandle) {
                 let mut s = state.inner.lock().unwrap();
                 s.quotas = keep_good_readings(&s.quotas, readings, 2 * interval, now);
                 s.battery = battery;
+                if let Some(devices) = first_devices {
+                    s.devices = devices;
+                }
                 s.refreshing = false;
                 earliest_reset(&s.quotas, now)
             };
             broadcast(&app);
-            phone::after_refresh(&app);
+            cloud::after_refresh(&app);
             let wait = Duration::from_secs(next_wait(interval, next_reset, dwbar_core::now()));
             match rx.recv_timeout(wait) {
                 Ok(()) | Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -326,7 +336,8 @@ fn start_battery_thread(app: &AppHandle) {
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(60));
             let now = dwbar_core::battery::read();
-            let wants_devices = app.state::<AppState>().inner.lock().unwrap().config.bar.uses_devices();
+            // Device blocks on the taskbar, or the DW Bar account (which uploads them).
+            let wants_devices = app.state::<AppState>().inner.lock().unwrap().config.bar.uses_devices() || cloud::signed_in();
             let devices = wants_devices.then(dwbar_core::devices::read);
             let changed = {
                 let state = app.state::<AppState>();
@@ -515,8 +526,6 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
         for agent in dwbar_core::config::AGENTS {
             config.agent_mut(agent).connected = s.config.agent(agent).connected;
         }
-        // Phone pairing is owned by phone_pair / phone_unpair.
-        config.phone = s.config.phone.clone();
         let changed = dwbar_core::config::AGENTS.iter().any(|a| s.config.agent(a) != config.agent(a))
             || s.config.refresh_minutes != config.refresh_minutes;
         let autostart = (s.config.autostart != config.autostart).then_some(config.autostart);
@@ -554,39 +563,78 @@ async fn refresh_quotas(app: AppHandle) {
     request_refresh(&app);
 }
 
-/// Start iPhone sync with a fresh pairing (the old box, if any, is deleted).
+// ───────────────────────── DW Bar account ─────────────────────────
+
+/// 用 Google 登入 / 用 Apple 登入: opens the browser and waits for it (up to 5 minutes).
 #[tauri::command]
-async fn phone_pair(app: AppHandle) -> Result<Snapshot, String> {
-    let old = set_phone(&app, dwbar_core::phone::new_pairing())?;
-    phone::forget(&old).await;
-    phone::reset();
-    phone::after_refresh(&app);
-    log::write("phone", "paired");
+async fn account_sign_in(app: AppHandle, provider: String) -> Result<Snapshot, String> {
+    cloud::sign_in(&app, &provider).await?;
     Ok(app.state::<AppState>().inner.lock().unwrap().snapshot())
 }
 
-/// Stop iPhone sync and delete the box on the relay.
+/// 取消 while the browser sign-in runs.
 #[tauri::command]
-async fn phone_unpair(app: AppHandle) -> Result<Snapshot, String> {
-    let old = set_phone(&app, Default::default())?;
-    phone::forget(&old).await;
-    app.state::<AppState>().inner.lock().unwrap().phone = Default::default();
-    broadcast(&app);
-    log::write("phone", "unpaired");
+fn account_cancel() {
+    cloud::cancel_sign_in();
+}
+
+#[tauri::command]
+async fn account_sign_out(app: AppHandle) -> Snapshot {
+    cloud::sign_out(&app).await;
+    app.state::<AppState>().inner.lock().unwrap().snapshot()
+}
+
+/// 刪除帳號 (the page has already asked for confirmation).
+#[tauri::command]
+async fn account_delete(app: AppHandle) -> Result<Snapshot, String> {
+    cloud::delete_account(&app).await?;
     Ok(app.state::<AppState>().inner.lock().unwrap().snapshot())
 }
 
-/// Replace the pairing, save, and return the previous one.
-fn set_phone(app: &AppHandle, new: dwbar_core::config::PhoneConfig) -> Result<dwbar_core::config::PhoneConfig, String> {
-    let (old, to_save) = {
-        let state = app.state::<AppState>();
-        let mut s = state.inner.lock().unwrap();
-        let old = std::mem::replace(&mut s.config.phone, new);
-        (old, s.config.clone())
-    };
-    to_save.save().map_err(|e| format!("無法儲存設定：{e}"))?;
-    broadcast(app);
-    Ok(old)
+/// Remove another device of the account.
+#[tauri::command]
+async fn account_remove_device(app: AppHandle, id: String) -> Result<Snapshot, String> {
+    cloud::remove_device(&app, &id).await?;
+    Ok(app.state::<AppState>().inner.lock().unwrap().snapshot())
+}
+
+/// The account page opened: read the account and its devices again.
+#[tauri::command]
+async fn account_refresh(app: AppHandle) {
+    if cloud::signed_in() {
+        cloud::fetch_account(&app).await;
+        cloud::fetch_state(&app).await;
+    }
+}
+
+// ───────────────────────── error reports ─────────────────────────
+
+#[tauri::command]
+fn report_pending(id: u64) -> report::Pending {
+    report::pending(id)
+}
+
+#[tauri::command]
+async fn report_send(app: AppHandle, id: u64, description: String, with_email: bool) -> Result<(), String> {
+    report::send(&app, id, description, with_email).await
+}
+
+#[tauri::command]
+fn report_dismiss(app: AppHandle, id: u64) {
+    report::dismiss(&app, id);
+}
+
+/// 回報問題 on the diagnostics page.
+#[tauri::command]
+async fn open_report(app: AppHandle) {
+    report::open_window(&app, 0);
+}
+
+#[tauri::command]
+async fn close_report(app: AppHandle) {
+    if let Some(win) = app.get_webview_window(report::REPORT) {
+        let _ = win.close();
+    }
 }
 
 #[tauri::command]
@@ -671,6 +719,7 @@ async fn open_panel(app: AppHandle, agent: Option<String>) {
         }
     });
     let _ = app.emit_to(PANEL, "panel-open", agent);
+    cloud::panel_opened(&app);
 }
 
 #[tauri::command]
@@ -809,6 +858,7 @@ fn sync_autostart(app: &AppHandle, on: bool) {
 // ───────────────────────── main ─────────────────────────
 
 fn main() {
+    report::install_panic_hook();
     let at_login = std::env::args().any(|a| a == dwbar_core::startup::ARG);
     log::write("app", &format!("DW Bar {} starting{}", env!("CARGO_PKG_VERSION"), if at_login { " (at login)" } else { "" }));
     let config = Config::load();
@@ -829,8 +879,17 @@ fn main() {
             save_config,
             refresh_quotas,
             list_devices,
-            phone_pair,
-            phone_unpair,
+            account_sign_in,
+            account_cancel,
+            account_sign_out,
+            account_delete,
+            account_remove_device,
+            account_refresh,
+            report_pending,
+            report_send,
+            report_dismiss,
+            open_report,
+            close_report,
             capsule_resize,
             show_settings,
             read_log,
@@ -851,6 +910,8 @@ fn main() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle().clone();
+            report::init(&handle);
+            cloud::init(&handle);
             if let Err(e) = build_tray(&handle) {
                 log::write("app", &format!("tray icon failed: {e}"));
             }
@@ -861,7 +922,6 @@ fn main() {
             dwbar_core::quota::rules::load_cached(env!("CARGO_PKG_VERSION"));
             start_quota_thread(&handle);
             start_battery_thread(&handle);
-            phone::start_heartbeat(&handle);
             updates::start(&handle);
             let autostart = handle.state::<AppState>().inner.lock().unwrap().config.autostart;
             sync_autostart(&handle, autostart);

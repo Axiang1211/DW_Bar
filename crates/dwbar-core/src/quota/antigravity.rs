@@ -420,6 +420,7 @@ pub fn parse(v: &Value) -> Reading {
                 label,
                 used_percent: ((1.0 - frac) * 100.0).clamp(0.0, 100.0),
                 resets_at: reset_of(&b["remaining"]).or_else(|| reset_of(b)),
+                group: group["displayName"].as_str().map(str::to_owned),
             });
         }
     }
@@ -436,6 +437,7 @@ pub fn parse(v: &Value) -> Reading {
                 label: "模型額度".into(),
                 used_percent: ((1.0 - frac) * 100.0).clamp(0.0, 100.0),
                 resets_at: reset_of(&m["quotaInfo"]),
+                group: None,
             });
         }
     }
@@ -471,6 +473,8 @@ mod tests {
         assert_eq!(r.windows.len(), 3);
         // tightest five-hour window first
         assert_eq!(r.window(Period::FiveHour).unwrap().label, "Claude and GPT models · 5 小時");
+        assert_eq!(r.window(Period::FiveHour).unwrap().group.as_deref(), Some("Claude and GPT models"));
+        assert_eq!(r.window(Period::Week).unwrap().group.as_deref(), Some("Gemini Models"));
         assert!((r.window(Period::Week).unwrap().used_percent - 60.0).abs() < 1e-9);
         assert_eq!(r.account.as_deref(), Some("a@b.c"));
     }

@@ -70,5 +70,29 @@ html, body { margin: 0; background: transparent; overflow: hidden; font: 13px/1.
 .fly-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 2px 0; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--fg-2); }
 .link { border: 0; background: none; color: var(--link); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
 .empty { padding: 18px; text-align: center; color: var(--fg-2); }
+/* AIs from the account's other devices, and 其他裝置 */
+.mc.remote { border-style: dashed; }
+.mc-from { margin-top: -4px; font-size: 11.5px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.others { display: grid; gap: 8px; margin-top: 4px; }
+.others h2 { margin: 4px 2px 0; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; color: var(--fg-2); }
+.dv { padding: 11px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 8px; }
+.dv-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dv-top .grow { flex: 1; }
+.dv-g { width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
+.dv-g.big { width: 34px; height: 34px; border-radius: 10px; background: var(--tile); }
+.dv-g svg { width: 100%; height: 100%; }
+.dv-g.big svg { width: 30px; height: 30px; }
+.dv-t { display: grid; min-width: 0; }
+.dv-t b { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-t small { display: flex; align-items: center; gap: 5px; color: var(--fg-2); font-size: 11.5px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-3); display: inline-block; flex: none; }
+.dot.ok { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+.dv-bat { display: inline-flex; align-items: center; gap: 6px; font: 700 12px var(--font-num); color: var(--fg); white-space: nowrap; }
+.dv-bat .qbar { flex: none; width: 38px; }
+.dv-bat .bolt { color: var(--accent); font-size: 11px; }
+.dv-bt { list-style: none; margin: 0; padding: 0 0 0 2px; display: grid; gap: 5px; }
+.dv-bt li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; min-width: 0; }
+.dv-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-soft); }
+.dv-empty { padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--line); color: var(--fg-2); font-size: 12px; }
 .mono { fill: var(--fg); font: 800 30px var(--font-num); } .mono-2 { font-size: 24px; letter-spacing: -0.04em; }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } .pill-btn.spin svg { animation: none; } }
