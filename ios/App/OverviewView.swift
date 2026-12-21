@@ -29,7 +29,7 @@ struct OverviewView: View {
                 }
             }
         }
-        .refreshable { await model.refresh() }
+        .refreshable { await Task { await model.refresh() }.value }
         .sheet(item: $detail) { ref in
             AIDetailSheet(entryId: ref.id)
                 .environmentObject(model)

@@ -91,6 +91,9 @@ enum API {
             return (data, (resp as? HTTPURLResponse)?.statusCode ?? 0)
         } catch is CancellationError {
             throw CancellationError()
+        } catch let e as URLError where e.code == .cancelled {
+            // The request was cancelled (the screen that asked went away), not a network failure.
+            throw CancellationError()
         } catch {
             AppLog.write("[net] \(method) \(path) failed: \((error as NSError).domain) \((error as NSError).code)")
             throw APIError.network

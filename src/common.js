@@ -116,7 +116,7 @@ const R_CTR = 25.5;
  */
 const LOGOS = {
   claude: ["https://claude.ai/apple-touch-icon.png", "https://claude.ai/favicon.ico"],
-  codex: ["https://chatgpt.com/apple-touch-icon.png", "https://chatgpt.com/favicon.ico"],
+  codex: ["https://chatgpt.com/apple-touch-icon.png", "https://chatgpt.com/favicon.ico", "https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128"],
   gemini: ["https://gemini.google.com/favicon.ico", "https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64"],
   antigravity: ["https://antigravity.google/favicon.ico", "https://www.google.com/s2/favicons?domain=antigravity.google&sz=64"],
   cursor: ["https://cursor.com/apple-touch-icon.png", "https://cursor.com/favicon.ico"],

@@ -9,7 +9,7 @@ actor LogoStore {
 
     static let sources: [String: [String]] = [
         "claude": ["https://claude.ai/apple-touch-icon.png", "https://claude.ai/favicon.ico"],
-        "codex": ["https://chatgpt.com/apple-touch-icon.png", "https://chatgpt.com/favicon.ico"],
+        "codex": ["https://chatgpt.com/apple-touch-icon.png", "https://chatgpt.com/favicon.ico", "https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128"],
         "gemini": ["https://gemini.google.com/favicon.ico", "https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64"],
         "antigravity": ["https://antigravity.google/favicon.ico", "https://www.google.com/s2/favicons?domain=antigravity.google&sz=64"],
         "cursor": ["https://cursor.com/apple-touch-icon.png", "https://cursor.com/favicon.ico"],
@@ -48,7 +48,7 @@ actor LogoStore {
         let defaults = CloudStore.shared.defaults
         // The app and the widget remember failures separately: a 5-second miss in the widget
         // shouldn't stop the app from trying with its longer timeout.
-        let failuresKey = refreshOld ? "logoFailures.app" : "logoFailures.widget"
+        let failuresKey = refreshOld ? "logoFailures.app.v2" : "logoFailures.widget.v2"
         var failures = defaults.dictionary(forKey: failuresKey) as? [String: Double] ?? [:]
         let now = Date()
         let config = URLSessionConfiguration.ephemeral
