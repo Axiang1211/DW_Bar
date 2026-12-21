@@ -510,10 +510,17 @@ struct MixWidgetView: View {
                         Rectangle().frame(width: 1).opacity(0.5)
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: "\(c.name) \(c.percentText)")
-                            .font(.system(size: 12, weight: .bold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
+                        HStack(spacing: 3) {
+                            Text(verbatim: "\(c.name) \(c.percentText)")
+                                .font(.system(size: 12, weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                            if c.charging && c.kind == .battery {
+                                Image(systemName: "bolt.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .accessibilityLabel(Text("充電中"))
+                            }
+                        }
                         QuotaBar(value: c.percent, color: .white, height: 5)
                     }
                 }
@@ -556,10 +563,15 @@ struct MixRingCell: View {
                         .foregroundStyle(Palette.text)
                 }
             }
-            Text(verbatim: cell?.percentText ?? "–")
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(Palette.text)
+            HStack(spacing: 2) {
+                if let c = cell, c.charging && c.kind == .battery {
+                    ChargingBolt(size: 11)
+                }
+                Text(verbatim: cell?.percentText ?? "–")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.text)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -588,10 +600,13 @@ struct MixColumn: View {
                             .foregroundStyle(Palette.text)
                             .lineLimit(1)
                         Spacer(minLength: 2)
-                        Text(verbatim: c.charging && c.kind == .battery ? String(localized: "充電中") : c.percentText)
+                        if c.charging && c.kind == .battery {
+                            ChargingBolt(size: 10)
+                        }
+                        Text(verbatim: c.percentText)
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(c.charging && c.kind == .battery ? Palette.ok : Palette.text)
+                            .foregroundStyle(Palette.text)
                             .fixedSize()
                     }
                     QuotaBar(value: c.percent, color: c.color, height: 5)

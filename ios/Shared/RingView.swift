@@ -428,3 +428,15 @@ struct CountdownText: View {
         }
     }
 }
+
+/// A green bolt shown next to (or on) a battery percent while the device is charging.
+struct ChargingBolt: View {
+    var size: CGFloat = 11
+
+    var body: some View {
+        Image(systemName: "bolt.fill")
+            .font(.system(size: size, weight: .bold))
+            .foregroundStyle(Palette.ok)
+            .accessibilityLabel(Text("充電中"))
+    }
+}

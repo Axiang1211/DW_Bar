@@ -292,6 +292,7 @@ struct BatteryStrip: View {
         var name: String
         var value: String
         var color: Color
+        var charging = false
     }
 
     var body: some View {
@@ -309,6 +310,9 @@ struct BatteryStrip: View {
                                 Text(verbatim: c.name)
                                     .foregroundStyle(Palette.text)
                                     .lineLimit(1)
+                                if c.charging {
+                                    ChargingBolt(size: 12)
+                                }
                                 Text(verbatim: c.value)
                                     .fontWeight(.heavy)
                                     .monospacedDigit()
@@ -331,18 +335,18 @@ struct BatteryStrip: View {
         var out: [Chip] = []
         for d in model.state?.sortedDevices ?? [] where d.isComputer {
             if let b = d.snapshot?.battery {
-                out.append(Chip(id: d.id, name: d.name, value: "\(b.percent)%", color: color(b.percent)))
+                out.append(Chip(id: d.id, name: d.name, value: "\(b.percent)%", color: color(b.percent), charging: b.charging))
             } else if d.snapshot != nil {
                 out.append(Chip(id: d.id, name: d.name, value: String(localized: "接電源"), color: Palette.ok))
             }
         }
         for item in model.state?.bluetooth() ?? [] {
             if let p = item.device.percent {
-                out.append(Chip(id: item.id, name: item.device.name, value: "\(p)%", color: color(p)))
+                out.append(Chip(id: item.id, name: item.device.name, value: "\(p)%", color: color(p), charging: item.device.charging == true))
             }
         }
         if let b = model.localBattery {
-            out.append(Chip(id: "this-device", name: model.thisDeviceName, value: "\(b.percent)%", color: color(b.percent)))
+            out.append(Chip(id: "this-device", name: model.thisDeviceName, value: "\(b.percent)%", color: color(b.percent), charging: b.charging))
         }
         return out
     }
