@@ -84,8 +84,45 @@ pub fn foreground_covers_monitor() -> bool {
 }
 
 pub fn detect() -> Reason {
-    match shell_state() {
-        Reason::None if foreground_covers_monitor() => Reason::CoversMonitor,
+    decide(shell_state(), foreground_covers_monitor)
+}
+
+/// The shell's answer, checked against the foreground window.
+///
+/// `QUNS_BUSY` is not reliable on its own: Windows 11 also reports it when every window is
+/// closed or minimised and only the desktop is showing, which hid DW Bar on an empty desktop
+/// until some window came back. So "busy" counts only when the window in front really
+/// covers its monitor (a borderless fullscreen app). Games (D3D) and presentation mode are
+/// trusted as they are.
+fn decide(shell: Reason, covers: impl Fn() -> bool) -> Reason {
+    match shell {
+        Reason::Busy if covers() => Reason::Busy,
+        Reason::Busy => Reason::None,
+        Reason::None if covers() => Reason::CoversMonitor,
         r => r,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn busy_needs_a_window_that_covers_the_monitor() {
+        // Empty desktop: the shell says busy, nothing covers the monitor → keep showing.
+        assert_eq!(decide(Reason::Busy, || false), Reason::None);
+        assert_eq!(decide(Reason::Busy, || true), Reason::Busy);
+    }
+
+    #[test]
+    fn games_and_presentations_are_trusted() {
+        assert_eq!(decide(Reason::D3D, || false), Reason::D3D);
+        assert_eq!(decide(Reason::Presentation, || false), Reason::Presentation);
+    }
+
+    #[test]
+    fn a_borderless_window_covering_the_monitor_hides() {
+        assert_eq!(decide(Reason::None, || true), Reason::CoversMonitor);
+        assert_eq!(decide(Reason::None, || false), Reason::None);
     }
 }
