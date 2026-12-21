@@ -20,6 +20,8 @@ enum Palette {
     /// The logo plate.
     static let lavender = fixed(0xE7E2FF)
     static let accent = amber
+    /// Amber used as text on the page: darker in light mode so it stays readable on white.
+    static let accentText = dynamic(0xF8A628, 0x9A5B00)
 
     // Surfaces
     static let page = dynamic(0x120D26, 0xF5F3FD)
@@ -236,6 +238,8 @@ struct BigPercent: View {
     var value: Double?
     var size: CGFloat
     var dim = false
+    /// The number's colour (default: the text colour).
+    var color: Color? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 1) {
@@ -247,9 +251,9 @@ struct BigPercent: View {
             }
         }
         .monospacedDigit()
-        .foregroundStyle(dim ? Palette.muted : Palette.text)
+        .foregroundStyle(dim ? Palette.muted : (color ?? Palette.text))
         .lineLimit(1)
-        .minimumScaleFactor(0.6)
+        .minimumScaleFactor(0.5)
     }
 }
 
@@ -285,52 +289,93 @@ struct LogoPlate: View {
     }
 }
 
-/// Green when the computer uploaded recently, grey when it counts as offline.
+/// Green when the device uploaded recently, grey when it counts as offline.
 struct StatusDot: View {
-    var snapshot: SyncSnapshot
-    var now: Date = .now
+    var online: Bool
     var size: CGFloat = 6
 
     var body: some View {
         Circle()
-            .fill(snapshot.isStale(now: now) ? Palette.muted : Palette.ok)
+            .fill(online ? Palette.ok : Palette.muted)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
 }
 
-/// The computer's battery in the same visual language: one full ring and a computer symbol.
-struct BatteryRing: View {
-    var battery: SyncSnapshot.Battery
-    var os: String
+/// One full ring showing a percent (a Bluetooth device's battery, one quota window), with
+/// whatever goes in the middle.
+struct PercentRing<Center: View>: View {
+    var value: Double?
+    var color: Color
+    /// Ring thickness as a share of the size.
+    var thickness: CGFloat = 0.12
+    @ViewBuilder var center: () -> Center
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        let level = Level(remaining: Double(battery.percent))
+        let vibrant = renderingMode == .vibrant
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height)
+            let line = s * thickness
             ZStack {
                 Circle()
-                    .stroke(Palette.ringTrack, lineWidth: s * 0.09)
-                    .frame(width: s * 0.87, height: s * 0.87)
-                Circle().trim(from: 0, to: CGFloat(battery.percent) / 100)
+                    .stroke(vibrant ? Color.white.opacity(0.28) : Palette.ringTrack, lineWidth: line)
+                    .frame(width: s - line, height: s - line)
+                Circle().trim(from: 0, to: CGFloat(max(0, min(100, value ?? 0)) / 100))
                     .rotation(.degrees(-90))
-                    .stroke(Palette.color(level), style: StrokeStyle(lineWidth: s * 0.09, lineCap: .round))
-                    .frame(width: s * 0.87, height: s * 0.87)
-                Circle().fill(Palette.ringCenter).frame(width: s * 0.62, height: s * 0.62)
-                Image(systemName: os == "macos" ? "laptopcomputer" : "pc")
-                    .font(.system(size: s * 0.26, weight: .semibold))
-                    .foregroundStyle(Palette.heading)
-                if battery.charging {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: s * 0.2, weight: .bold))
-                        .foregroundStyle(Palette.color(level))
-                        .offset(y: -s * 0.43)
-                }
+                    .stroke(vibrant ? Color.white : color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .frame(width: s - line, height: s - line)
+                    .widgetAccentable()
+                center()
             }
             .frame(width: s, height: s)
             .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+/// Two rings: the 5-hour window outside (level colour), the weekly one inside (purple), and
+/// the AI's icon in the middle. Weekly-only AIs fill the outer ring with the weekly window.
+struct DualRing: View {
+    var agent: Agent
+    var now: Date
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        let g = Gauge(agent, now: now)
+        let vibrant = renderingMode == .vibrant
+        let track = vibrant ? Color.white.opacity(0.28) : Palette.ringTrack
+        let outerColor = vibrant ? Color.white : Palette.color(g.blocked ? .off : g.level)
+        let innerColor = vibrant ? Color.white.opacity(0.75) : Palette.weekly
+        let outer = g.mode == .laps ? g.long : g.short
+        let inner = g.mode == .laps ? nil : g.long
+        GeometryReader { geo in
+            let s = min(geo.size.width, geo.size.height)
+            ZStack {
+                ring(outer, color: outerColor, track: track, diameter: s * 0.9, line: s * 0.1)
+                if g.mode == .split {
+                    ring(inner, color: innerColor, track: track, diameter: s * 0.66, line: s * 0.08)
+                }
+                AgentLogo(agent: agent.agent)
+                    .frame(width: s * 0.44, height: s * 0.44)
+            }
+            .frame(width: s, height: s)
+            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    @ViewBuilder
+    private func ring(_ value: Double?, color: Color, track: Color, diameter: CGFloat, line: CGFloat) -> some View {
+        Circle()
+            .stroke(track, lineWidth: line)
+            .frame(width: diameter, height: diameter)
+        Circle().trim(from: 0, to: CGFloat(max(0, min(100, value ?? 0)) / 100))
+            .rotation(.degrees(-90))
+            .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+            .frame(width: diameter, height: diameter)
+            .widgetAccentable()
     }
 }
 
