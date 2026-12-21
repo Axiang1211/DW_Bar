@@ -1088,7 +1088,7 @@ struct ProgressWidgetView: View {
         let label = ProgressMath.label(item, now: now)
         switch family {
         case .accessoryCircular:
-            Gauge(value: f ?? 0) {
+            SwiftUI.Gauge(value: f ?? 0) {
                 EmptyView()
             } currentValueLabel: {
                 Text(verbatim: f.map { "\(Int(($0 * 100).rounded(.down)))" } ?? "–")
