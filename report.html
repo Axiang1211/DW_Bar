@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>回報問題</title>
+    <link rel="stylesheet" href="/src/settings.css" />
+  </head>
+  <body class="report">
+    <div id="form">
+      <div class="rp-head">
+        <span class="plate"><img src="/logo.png" alt="" draggable="false" /></span>
+        <div><h1 id="rpTitle">要回報這個問題嗎？</h1><p id="rpSub">DW Bar 遇到了問題。回報會把問題和最近的紀錄傳給開發者。</p></div>
+      </div>
+      <pre class="rp-msg" id="rpMsg" data-no-i18n hidden></pre>
+      <label class="rp-field">簡述（選填）
+        <textarea id="rpDesc" maxlength="1000" placeholder="發生了什麼事？在做什麼的時候出現的？"></textarea>
+      </label>
+      <label class="rp-check" id="rpEmailRow" hidden><input type="checkbox" id="rpEmail" /><span id="rpEmailText"></span></label>
+      <p class="rp-note">紀錄不含 email、密碼、Cookie 或 AI 對話內容。</p>
+      <div class="rp-acts">
+        <button class="btn" id="rpNo">不用</button>
+        <button class="btn primary" id="rpSend">回報</button>
+      </div>
+    </div>
+    <div class="rp-done" id="rpDone" hidden>謝謝！已收到你的回報。</div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/report.js"></script>
+  </body>
+</html>

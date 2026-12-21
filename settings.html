@@ -16,7 +16,7 @@
       <a href="#look" data-page="look">外觀</a>
       <a href="#bar" data-page="bar">工作列內容</a>
       <a href="#agents" data-page="agents">AI 帳號</a>
-      <a href="#phone" data-page="phone">iPhone</a>
+      <a href="#account" data-page="account">帳號</a>
       <a href="#general" data-page="general">一般</a>
       <a href="#diag" data-page="diag">診斷</a>
       <span class="grow"></span>
@@ -213,39 +213,74 @@
         </div>
       </section>
 
-      <!-- iPhone -->
-      <section id="page-phone" class="page">
-        <header><h1>iPhone</h1></header>
-        <p class="hint">在 iPhone 主畫面放 DW Bar 小組件，隨時看各 AI 的用量和這台電腦的電量。</p>
-        <div class="group">
-          <div class="row">
-            <div class="lbl"><b>同步到 iPhone</b><span>用量會先在這台電腦加密，再經 DW Bar 網站轉給你的 iPhone，伺服器看不到內容。</span></div>
-            <label class="switch"><input type="checkbox" id="phoneToggle" /><i></i></label>
+      <!-- 帳號 (DW Bar account) -->
+      <section id="page-account" class="page">
+        <header><h1>帳號</h1></header>
+        <p class="hint">用同一個帳號登入 DW Bar 的電腦和手機，就能在每台裝置上看到所有裝置的 AI 用量、電量和藍牙裝置。</p>
+
+        <div id="acctOut">
+          <div class="group acct-signin">
+            <div class="acct-hero">
+              <span class="plate big"><img src="/logo.png" alt="" draggable="false" /></span>
+              <div><b>登入 DW Bar 帳號</b>
+                <p>同步的內容：各 AI 的用量與重置時間、這台電腦的電量、藍牙裝置的電量。不會上傳 AI 的密碼、Cookie 或對話內容。</p></div>
+            </div>
+            <div class="acct-btns" id="acctBtns">
+              <button class="btn sso" data-signin="google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6H1.4a12 12 0 0 0 0 10.9l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg><span>用 Google 登入</span></button>
+              <button class="btn sso apple" data-signin="apple"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8a4.6 4.6 0 0 0-3.6-2c-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.8a4.9 4.9 0 0 0-4.1 2.5c-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.1 2.6 1.3-.1 1.7-.8 3.3-.8 1.5 0 1.9.8 3.3.8 1.4 0 2.2-1.3 3-2.5a10 10 0 0 0 1.4-2.8 4.3 4.3 0 0 1-2.7-4.2zM13.9 5.2A4.4 4.4 0 0 0 15 2a4.5 4.5 0 0 0-2.9 1.5A4.2 4.2 0 0 0 11 6.6a3.7 3.7 0 0 0 2.9-1.4z"/></svg><span>用 Apple 登入</span></button>
+            </div>
+            <div class="acct-wait" id="acctWait" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="acctWaitText">請在瀏覽器完成登入…</span>
+              <button class="btn small" id="acctCancel">取消</button>
+            </div>
+            <p class="acct-err" id="acctErr" hidden></p>
           </div>
         </div>
-        <div class="group phone-pair" id="phonePair" hidden>
-          <div class="qr" id="phoneQR" role="img" aria-label="配對 QR Code"></div>
-          <div class="phone-steps">
-            <ol>
-              <li>在 iPhone 安裝 DW Bar App。</li>
-              <li>用 iPhone 的相機掃描左邊的 QR Code，點跳出的連結就會打開 App 完成配對。</li>
-              <li>長按主畫面空白處 → 左上角「編輯」→「加入小工具」→ 選 DW Bar。</li>
-            </ol>
-            <p class="phone-status" id="phoneStatus"></p>
-            <p class="warn-note">這個 QR Code 就是解開用量的鑰匙，不要把截圖傳給別人。</p>
-            <p class="phone-copy-hint">掃不到的話，複製配對連結傳到 iPhone，在 App 裡點「貼上配對連結」。</p>
-            <div class="phone-acts">
-              <button class="btn small" id="phoneCopy">複製連結</button>
-              <button class="btn small" id="phoneNew">重新產生配對</button>
+
+        <div id="acctIn" hidden>
+          <div class="group">
+            <div class="row">
+              <span class="plate"><img src="/logo.png" alt="" draggable="false" /></span>
+              <div class="lbl"><b id="acctEmail" data-no-i18n></b><span id="acctMethod"></span></div>
+              <button class="btn" id="acctSignOut">登出</button>
+            </div>
+            <div class="row">
+              <div class="lbl"><b>同步狀態</b><span id="acctSync"></span></div>
+            </div>
+          </div>
+
+          <h2 class="sec-h">裝置</h2>
+          <p class="hint">登入這個帳號的裝置。移除後，那台裝置要重新登入才會再同步。</p>
+          <div class="group" id="acctDevices"></div>
+
+          <div class="group danger">
+            <div class="row">
+              <div class="lbl"><b>刪除帳號</b><span>立即刪除這個 DW Bar 帳號，以及所有裝置上傳的資料。每台裝置都會被登出。</span></div>
+              <button class="btn" id="acctDelete">刪除帳號</button>
             </div>
           </div>
         </div>
+
+        <h2 class="sec-h">錯誤回報</h2>
         <div class="group">
           <div class="row">
-            <div class="lbl"><b>這台電腦的電量</b><span id="batteryLine"></span></div>
-            <span class="qbar bat-meter" id="batteryMeter" hidden><i id="batteryBar"></i></span>
+            <div class="lbl"><b>自動上傳錯誤報告</b><span>出問題時如果沒有回答「要回報這個問題嗎？」，就匿名上傳錯誤紀錄（不含 email 和帳號資料），幫助我們修正問題。</span></div>
+            <label class="switch"><input type="checkbox" data-key="auto_report" /><i></i></label>
           </div>
         </div>
+
+        <dialog class="confirm" id="delDialog">
+          <form method="dialog">
+            <h3>要刪除 DW Bar 帳號嗎？</h3>
+            <p>帳號、所有裝置和上傳的資料會立即刪除，無法復原。每台裝置都會被登出。</p>
+            <p class="confirm-email" id="delEmail" data-no-i18n></p>
+            <div class="confirm-acts">
+              <button class="btn" value="cancel">取消</button>
+              <button class="btn danger-btn" value="delete" id="delConfirm">刪除帳號</button>
+            </div>
+          </form>
+        </dialog>
       </section>
 
       <!-- 一般 -->
@@ -289,6 +324,12 @@
           <button class="btn" id="copyDiag">複製診斷資訊</button>
         </header>
         <dl class="kv" id="kv"></dl>
+        <div class="group">
+          <div class="row">
+            <div class="lbl"><b>回報問題</b><span>把問題的簡述和最近的紀錄傳給開發者。</span></div>
+            <button class="btn" id="openReport">回報問題</button>
+          </div>
+        </div>
         <div class="loghead"><b>紀錄</b><button class="btn small" id="reloadLog">重新整理</button></div>
         <pre class="log" id="log"></pre>
       </section>

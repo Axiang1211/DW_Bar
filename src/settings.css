@@ -380,31 +380,56 @@ details summary { cursor: pointer; width: max-content; }
 .upd-line:empty, #updateStatus:empty { display: none; }
 #updateStatus { color: var(--fg-2); font-size: 12px; }
 
-/* ── iPhone pairing ── */
-.phone-pair { display: flex; gap: 26px; align-items: flex-start; padding: 22px 24px; }
-.phone-pair .qr { flex: none; width: 196px; height: 196px; padding: 12px; border-radius: 16px; background: #fff; box-sizing: border-box; }
-.phone-pair .qr svg { display: block; width: 100%; height: 100%; }
-.phone-steps { min-width: 0; color: var(--fg); display: grid; gap: 10px; }
-.phone-steps ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
-.phone-steps li { counter-increment: step; display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; line-height: 1.6; }
-.phone-steps li::before {
-  content: counter(step); flex: none; width: 28px; height: 28px; border-radius: 50%;
-  background: var(--accent); color: var(--accent-fg); font: 800 14px/28px var(--font-num); text-align: center;
-}
-.phone-steps .warn-note { margin: 0; color: var(--fg-2); }
-.phone-status { margin: 0; color: var(--ok); font-weight: 700; font-size: 13.5px; }
-.phone-status::before { content: "● "; }
-.phone-status.err { color: var(--crit); }
-.phone-copy-hint { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--fg-2); }
-.phone-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.qbar.bat-meter { flex: 0 0 160px; height: 10px; }
+/* ── 帳號 (DW Bar account) ── */
+.acct-signin { padding: 22px 24px; display: grid; gap: 18px; }
+.acct-hero { display: flex; gap: 16px; align-items: flex-start; }
+.acct-hero b { font-size: 17px; font-weight: 800; }
+.acct-hero p { margin: 4px 0 0; color: var(--fg-2); font-size: 13.5px; line-height: 1.6; }
+.plate.big { width: 52px; height: 52px; border-radius: 15px; }
+.plate.big img { width: 38px; height: 38px; }
+.acct-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.sso { display: inline-flex; align-items: center; gap: 10px; padding: 9px 20px; font-weight: 700; background: var(--field); }
+.btn.sso svg { width: 18px; height: 18px; flex: none; }
+.btn.sso.apple { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.btn.sso.apple:hover { filter: brightness(1.12); background: var(--fg); border-color: var(--fg); }
+.acct-wait { display: flex; align-items: center; gap: 12px; color: var(--fg-2); font-size: 13.5px; }
+.spinner { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2.5px solid var(--track); border-top-color: var(--accent); animation: acct-spin 0.8s linear infinite; }
+@keyframes acct-spin { to { transform: rotate(360deg); } }
+.acct-err { margin: 0; color: var(--crit); font-weight: 700; font-size: 13px; }
+#acctSync.err { color: var(--crit); }
+.row.dev { gap: 14px; }
+.dev-g { width: 38px; height: 38px; flex: none; border-radius: 11px; background: var(--tile); display: grid; place-items: center; }
+.dev-g svg { width: 32px; height: 32px; }
+.row.dev .lbl span { display: flex; align-items: center; gap: 6px; }
+dialog.confirm { border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; max-width: 420px; background: var(--card); color: var(--fg); box-shadow: 0 24px 60px -20px rgba(18, 13, 38, 0.6); }
+dialog.confirm::backdrop { background: rgba(18, 13, 38, 0.45); }
+dialog.confirm h3 { margin: 0 0 8px; font-size: 17px; }
+dialog.confirm p { margin: 0 0 10px; color: var(--fg-2); font-size: 13.5px; line-height: 1.6; }
+.confirm-email { font-weight: 700; color: var(--fg) !important; }
+.confirm-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.btn.danger-btn { background: var(--crit); border-color: var(--crit); color: #fff; font-weight: 800; }
+.btn.danger-btn:hover { filter: brightness(1.06); background: var(--crit); border-color: var(--crit); }
+
+/* ── 回報問題 window ── */
+body.report { display: block; padding: 22px 24px; overflow: auto; }
+.rp-head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+.rp-head h1 { margin: 0; font-size: 18px; font-weight: 800; }
+.rp-head p { margin: 2px 0 0; color: var(--fg-2); font-size: 13px; }
+.rp-msg { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); font: 12.5px/1.5 var(--mono); color: var(--fg-2); max-height: 96px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.rp-field { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 700; }
+.rp-field textarea { min-height: 96px; resize: vertical; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); font: 13.5px/1.5 var(--font); color: var(--fg); }
+.rp-check { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--fg-2); }
+.rp-check input { accent-color: var(--accent); margin-top: 3px; }
+.rp-note { margin: 0 0 14px; color: var(--fg-3); font-size: 12px; line-height: 1.5; }
+.rp-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.rp-done { padding: 30px 6px; text-align: center; font-weight: 700; }
 
 @media (max-width: 720px) {
   body { grid-template-columns: 168px 1fr; }
   main { padding: 20px; }
   .row { flex-wrap: wrap; }
   .posgrid-wrap { flex-direction: column; }
-  .phone-pair { flex-direction: column; }
+  .acct-hero { flex-direction: column; }
   .lowest { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

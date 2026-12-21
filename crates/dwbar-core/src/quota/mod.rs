@@ -42,6 +42,9 @@ pub struct Window {
     pub used_percent: f64,
     /// Unix seconds.
     pub resets_at: Option<i64>,
+    /// The model group a window belongs to (Antigravity: "Claude and GPT models",
+    /// "Gemini models"); `None` for AIs with one set of limits.
+    pub group: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

@@ -40,10 +40,13 @@ pub struct Inner {
     pub update: crate::updates::Status,
     /// This computer's battery (laptops), read with each refresh.
     pub battery: Option<dwbar_core::battery::Battery>,
-    /// Bluetooth devices that report a battery (read only while a block or the settings page uses them).
+    /// Bluetooth devices that report a battery (read while a block, the settings page or the
+    /// DW Bar account uses them).
     pub devices: Vec<dwbar_core::devices::Device>,
-    /// iPhone widget sync.
-    pub phone: crate::phone::Status,
+    /// DW Bar account (sign-in, uploads).
+    pub cloud: crate::cloud::Status,
+    /// The last `/api/state` and when it was read (local Unix seconds).
+    pub remote: Option<(dwbar_core::cloud::api::StateResponse, i64)>,
 }
 
 pub struct AppState {
@@ -61,7 +64,8 @@ impl AppState {
                 update: Default::default(),
                 battery: None,
                 devices: Vec::new(),
-                phone: Default::default(),
+                cloud: Default::default(),
+                remote: None,
                 config,
                 quotas: Vec::new(),
                 refreshing: false,
@@ -101,9 +105,10 @@ pub struct Snapshot {
     pub rules_version: Option<u32>,
     pub battery: Option<dwbar_core::battery::Battery>,
     pub devices: Vec<dwbar_core::devices::Device>,
-    pub phone: crate::phone::Status,
-    /// `dwbar://pair?…` for the QR code, while phone sync is on.
-    pub phone_link: Option<String>,
+    /// DW Bar account.
+    pub cloud: crate::cloud::Status,
+    /// The account's devices and the AIs only other devices report.
+    pub remote: dwbar_core::cloud::merge::RemoteView,
     pub device_name: String,
 }
 
@@ -126,10 +131,19 @@ impl Inner {
             rules_version: dwbar_core::quota::rules::version(),
             battery: self.battery,
             devices: self.devices.clone(),
-            phone: self.phone.clone(),
-            phone_link: (self.config.phone.enabled && !self.config.phone.id.is_empty())
-                .then(|| dwbar_core::phone::pair_link(&self.config.phone, &dwbar_core::phone::device_name())),
-            device_name: dwbar_core::phone::device_name(),
+            cloud: self.cloud.clone(),
+            remote: match (&self.remote, self.cloud.signed_in) {
+                (Some((state, at)), true) => dwbar_core::cloud::merge::view(
+                    Some(state),
+                    *at,
+                    &self.cloud.device_id,
+                    &self.cloud.account_id,
+                    &self.quotas,
+                    dwbar_core::now(),
+                ),
+                _ => Default::default(),
+            },
+            device_name: dwbar_core::cloud::device_name(),
         }
     }
 }
