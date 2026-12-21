@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/src/settings.css" />
     <link rel="stylesheet" href="/src/ring.css" />
     <link rel="stylesheet" href="/src/material.css" />
+    <link rel="stylesheet" href="/src/widget.css" />
   </head>
   <body>
     <nav class="side" aria-label="設定分類">
@@ -15,6 +16,7 @@
       <a href="#position" data-page="position">位置</a>
       <a href="#look" data-page="look">外觀</a>
       <a href="#bar" data-page="bar">工作列內容</a>
+      <a href="#widgets" data-page="widgets">小工具</a>
       <a href="#agents" data-page="agents">AI 帳號</a>
       <a href="#account" data-page="account">帳號</a>
       <a href="#general" data-page="general">一般</a>
@@ -192,12 +194,34 @@
             <button class="btn small" data-add="ai">＋ AI</button>
             <button class="btn small" data-add="logo">＋ Logo</button>
             <button class="btn small" data-add="split">＋ 分成新膠囊</button>
+            <button class="btn small" data-add="widget">＋ 小工具</button>
+            <button class="btn small" data-add="divider">＋ 分隔線 ｜</button>
             <span class="grow"></span>
             <button class="btn small" id="barReset">還原預設</button>
           </div>
           <p class="hint" id="barDevHint"></p>
         </div>
         <input type="file" id="barFile" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" hidden />
+      </section>
+
+      <!-- 小工具 (2.2) -->
+      <section id="page-widgets" class="page">
+        <header><h1>小工具</h1><button class="btn primary" id="wAddBtn">＋ 新增小工具</button></header>
+        <p class="hint" id="wHint"></p>
+        <div class="wkinds" id="wKinds" hidden></div>
+        <div id="wListView">
+          <div class="wchips" id="wChips" role="toolbar" aria-label="分類"></div>
+          <div class="wgroup-acts" id="wGroupActs"></div>
+          <div class="group wlist" id="wList"></div>
+          <p class="hint">拖曳可以排序。「放到桌面」會在桌面放一張浮動小卡；倒數日、QR／條碼、時鐘、番茄鐘和年度進度也可以在「工作列內容」加到膠囊裡。</p>
+        </div>
+        <div id="wEditView" hidden>
+          <div class="wed-head"><button class="btn small" id="wBack">← 返回</button><h2 class="sec-h" id="wEdTitle"></h2></div>
+          <div class="wed">
+            <div class="wed-form group" id="wForm"></div>
+            <div class="wed-side"><div id="wPrev"></div><div class="wed-acts" id="wActs"></div></div>
+          </div>
+        </div>
       </section>
 
       <!-- AI 偵測 -->

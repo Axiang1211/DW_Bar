@@ -96,3 +96,11 @@ html, body { margin: 0; background: transparent; overflow: hidden; font: 13px/1.
 .dv-empty { padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--line); color: var(--fg-2); font-size: 12px; }
 .mono { fill: var(--fg); font: 800 30px var(--font-num); } .mono-2 { font-size: 24px; letter-spacing: -0.04em; }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } .pill-btn.spin svg { animation: none; } }
+
+/* 小工具 popover (2.2) */
+[hidden] { display: none !important; }
+.wpanel { width: 320px; padding: 16px 16px 10px; }
+.wpanel.big { width: 380px; }
+.wpanel .wc-code { padding: 12px; }
+.wpanel .wc-code .code-svg { max-height: 320px; }
+.wacts { display: flex; gap: 14px; }

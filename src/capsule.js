@@ -78,8 +78,20 @@ function reportSize() {
 new ResizeObserver(reportSize).observe(bar);
 listen("state", (e) => render(e.payload));
 invoke("get_state").then(render);
-// Reset times in tooltips go stale; re-render once a minute.
-setInterval(() => invoke("get_state").then(render), 60_000);
+// Reset times in tooltips (and countdowns / clocks / progress blocks) go stale; re-render once a
+// minute, on the minute so clock blocks turn over with the system clock.
+setTimeout(() => {
+  invoke("get_state").then(render);
+  setInterval(() => invoke("get_state").then(render), 60_000);
+}, 60_000 - (Date.now() % 60_000) + 300);
+// A running 番茄鐘 block counts down every second.
+const pad2 = (n) => String(n).padStart(2, "0");
+setInterval(() => {
+  for (const el of bar.querySelectorAll(".wtime[data-end]")) {
+    const s = Math.max(0, Math.ceil((+el.dataset.end - Date.now()) / 1000));
+    el.textContent = `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`;
+  }
+}, 1000);
 
 // Online reading rules (signed; the app checks the signature): at start and every 6 hours.
 const RULES = "https://dwbar.app.dreamsworld.top/rules/v1/";

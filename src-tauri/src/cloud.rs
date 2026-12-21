@@ -184,7 +184,7 @@ async fn access(app: &AppHandle, stale: Option<&str>) -> Result<String, ApiError
 }
 
 /// An authenticated call; refreshes once on `expired`, signs out on `signed_out`.
-async fn authed(app: &AppHandle, method: Method, path: &str, body: Option<Vec<u8>>) -> Result<String, ApiError> {
+pub(crate) async fn authed(app: &AppHandle, method: Method, path: &str, body: Option<Vec<u8>>) -> Result<String, ApiError> {
     let token = access(app, None).await?;
     let a = send(method.clone(), path, Some(&token), body.clone()).await?;
     let result = match api::classify(a.status, &a.body) {
@@ -234,6 +234,7 @@ pub fn init(app: &AppHandle) {
         tauri::async_runtime::spawn(async move {
             fetch_account(&app).await;
             fetch_state(&app).await;
+            crate::widgets::pull(&app).await;
         });
     }
 }
@@ -273,7 +274,11 @@ pub async fn sign_in(app: &AppHandle, provider: &str) -> Result<(), String> {
                 sync(app, true);
             }
             let app = app.clone();
-            tauri::async_runtime::spawn(async move { fetch_state(&app).await });
+            tauri::async_runtime::spawn(async move {
+                fetch_state(&app).await;
+                // The widget list: the account's, merged with what this computer made signed out.
+                crate::widgets::pull(&app).await;
+            });
             Ok(())
         }
         Err(code) => {
@@ -451,7 +456,10 @@ fn start_thread(app: &AppHandle) {
             }
             if now() - LAST_STATE.load(Ordering::SeqCst) >= STATE_EVERY_SECS {
                 let app = app.clone();
-                tauri::async_runtime::spawn(async move { fetch_state(&app).await });
+                tauri::async_runtime::spawn(async move {
+                    fetch_state(&app).await;
+                    crate::widgets::pull(&app).await;
+                });
             }
         })
         .ok();

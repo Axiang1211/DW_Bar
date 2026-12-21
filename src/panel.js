@@ -1,10 +1,12 @@
 import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile, windowLabel, agoText, level } from "./common.js";
 import { applyMaterial } from "./material.js";
 import { GLYPHS } from "./bar.js";
+import { cardHTML, findWidget, codeOf, copyCodeImage, widgetName } from "./widgets.js";
 
 let state = null;
 let focusAgent = null;
 let open = false; // only an open panel may resize / show its window
+let widgetId = null; // the 小工具 popover shows this widget instead of the AI cards
 
 function close() {
   open = false;
@@ -84,8 +86,38 @@ function others() {
   return `<section class="others"><h2>${esc(t("其他裝置"))}</h2>${body}</section>`;
 }
 
+/** The 小工具 popover: the widget drawn large (QR code / barcode, countdown, clock, …). */
+function renderWidget() {
+  const w = findWidget(state, widgetId);
+  if (!w) {
+    close();
+    return;
+  }
+  $("#wpanel").classList.toggle("big", w.kind === "code");
+  $("#wbody").innerHTML = cardHTML(w, state, { big: true });
+  $("#wcopy").hidden = !(w.kind === "code" && codeOf(w));
+  $("#wfoot").textContent = w.kind === "code" ? t("Esc 或點外面就收起") : "";
+}
+
 function render() {
   if (!state) return;
+  $("#panel").hidden = !!widgetId;
+  $("#wpanel").hidden = !widgetId;
+  if (widgetId) {
+    setLang(state.config.language);
+    localizePage();
+    applyTheme(state.config.theme);
+    applyIconStyle(state.config.icon_style);
+    applyMaterial(state.config.material, { theme: state.config.theme, blur: true, platform: state.platform, round: state.round_corners });
+    renderWidget();
+    if (open) {
+      requestAnimationFrame(() => {
+        const w = $("#wrap");
+        invoke("panel_resize", { width: Math.ceil(w.offsetWidth), height: Math.ceil(w.offsetHeight) });
+      });
+    }
+    return;
+  }
   setLang(state.config.language);
   localizePage();
   applyTheme(state.config.theme);
@@ -134,7 +166,33 @@ window.addEventListener("blur", () => setTimeout(() => open && !document.hasFocu
 
 listen("state", (e) => { state = e.payload; render(); });
 listen("panel-close", () => (open = false));
+listen("panel-widget", async (e) => {
+  widgetId = e.payload || null;
+  open = true;
+  state = await invoke("get_state");
+  const p = $("#wpanel");
+  p.style.animation = "none"; void p.offsetWidth; p.style.animation = "";
+  render();
+});
+$("#wcopy").addEventListener("click", async () => {
+  const w = findWidget(state, widgetId);
+  const code = w && codeOf(w);
+  if (!code) return;
+  const how = await copyCodeImage(code, widgetName(w));
+  $("#wfoot").textContent = how === "copied" ? t("已複製圖片") : t("已儲存圖片");
+});
+$("#wedit").addEventListener("click", () => {
+  const id = widgetId;
+  close();
+  invoke("show_settings", { page: `widgets/${id}` });
+});
+// Pomodoro buttons in the popover.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pomo]");
+  if (b) invoke("pomodoro_action", { id: b.dataset.id, action: b.dataset.pomo });
+});
 listen("panel-open", async (e) => {
+  widgetId = null;
   focusAgent = e.payload || null;
   open = true;
   state = await invoke("get_state");
@@ -144,4 +202,12 @@ listen("panel-open", async (e) => {
 });
 invoke("get_state").then((s) => (state = s));
 // Keep the countdowns (and windows whose reset has passed) current while the panel is open.
-setInterval(() => open && state && render(), 30000);
+setInterval(() => open && state && !widgetId && render(), 30000);
+// The widget popover: a 番茄鐘 ticks every second, clocks / countdowns / progress every 15 s.
+let ticks = 0;
+setInterval(() => {
+  ticks++;
+  if (!open || !state || !widgetId) return;
+  const kind = findWidget(state, widgetId)?.kind;
+  if (kind === "pomodoro" || (kind !== "code" && ticks % 15 === 0)) renderWidget();
+}, 1000);

@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import { resolve } from "node:path";
 
-// The pages: taskbar capsule (index.html), settings, hover card, usage panel, preview, error report.
+// The pages: taskbar capsule (index.html), settings, hover card, usage panel, preview, error report,
+// desktop cards (card.html, 2.2).
 export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true },
@@ -17,6 +18,7 @@ export default defineConfig({
         panel: resolve(import.meta.dirname, "panel.html"),
         preview: resolve(import.meta.dirname, "preview.html"),
         report: resolve(import.meta.dirname, "report.html"),
+        card: resolve(import.meta.dirname, "card.html"),
       },
     },
   },

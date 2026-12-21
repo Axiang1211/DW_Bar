@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "cards",
+  "description": "Desktop cards (小工具 placed on the desktop): one window per card, dragged by their own drag region",
+  "windows": ["card-*"],
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
+}
