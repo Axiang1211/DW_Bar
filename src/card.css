@@ -1,4 +1,4 @@
-/* 桌面浮動小卡 (2.2): one widget per borderless, transparent window, kept below other windows.
+/* 桌面浮動小卡 (2.0.3): one widget per borderless, transparent window, kept below other windows.
    Always the night card of the mockups: #1f1840 at ~94 %, 22 px corners, amber accents. */
 :root {
   --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --line: #2f2758; --track: #3a3070; --tile: #2a2252;

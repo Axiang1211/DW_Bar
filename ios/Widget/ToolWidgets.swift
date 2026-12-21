@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// The 小工具 widgets (DW Bar 2.2): 倒數日, 電量｜AI, QR／條碼, 世界時鐘, 番茄鐘, 年度進度.
+// The 小工具 widgets (DW Bar 2.0.3): 倒數日, 電量｜AI, QR／條碼, 世界時鐘, 番茄鐘, 年度進度.
 
 // MARK: - Entry
 

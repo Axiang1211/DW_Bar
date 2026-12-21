@@ -1,5 +1,5 @@
-//! 小工具 (DW Bar 2.2 widgets): one list per DW Bar account, shared by Windows, Mac and iPhone.
-//! The contract is `docs/widgets-2.2.md`. This module keeps the document (`widgets.json` next to
+//! 小工具 (DW Bar 2.0.3 widgets): one list per DW Bar account, shared by Windows, Mac and iPhone.
+//! The contract is `docs/widgets-2.0.3.md`. This module keeps the document (`widgets.json` next to
 //! `config.json`), validates it, merges two copies (the server's into this computer's), and does
 //! the date math the countdown and progress widgets show. Plain Rust, unit-tested on any OS.
 //!

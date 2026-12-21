@@ -29,7 +29,7 @@ Cloudflare 後台 → Workers 和 Pages → `dw-bar` → 設定 → 建置：
 | --- | --- |
 | `/auth/google/*`、`/auth/apple/*` | 網頁登入（電腦版：Google、Apple；iPhone：Google），完成後帶一次性代碼回到 App |
 | `/api/auth/*`、`/api/account`、`/api/devices/<id>`、`/api/state` | 帳號、權杖、各裝置資料（格式見 `dw-bar-2.0.1-plan/api.md`） |
-| `GET`／`PUT /api/widgets` | 小工具清單（每個帳號一份，PUT 時合併；格式見 `docs/widgets-2.2.md`） |
+| `GET`／`PUT /api/widgets` | 小工具清單（每個帳號一份，PUT 時合併；格式見 `docs/widgets-2.0.3.md`） |
 | `/api/sync/<id>` | 舊的 2.0.0 加密轉送，保留給還沒更新的 App |
 | `POST /api/report`、`GET /api/issues`、`/issues/`、`/en/issues/`、`/zh-cn/issues/` | 錯誤回報與公開的問題列表 |
 | `/admin/` | 錯誤回報後台（Cloudflare Access） |

@@ -10,7 +10,7 @@
 // - codes:    one-time sign-in codes (hash only, 60 s, single use).
 // - devices:  name, os, kind, app version, updated (s, last PUT), active (ms, last API use),
 //             last_put (ms, rate limit), snapshot (JSON, already validated by parsePut).
-// - widgets:  one row (k = 1) — the merged 小工具 document (JSON, docs/widgets-2.2.md) and when it
+// - widgets:  one row (k = 1) — the merged 小工具 document (JSON, docs/widgets-2.0.3.md) and when it
 //             last changed (ms).
 // - widget_puts: per device, the last accepted PUT /api/widgets (ms, 2 s rate limit).
 

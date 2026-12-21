@@ -1,4 +1,4 @@
-// 桌面浮動小卡 (2.2): one widget on the desktop. The window is `card-<id>`, the page `card.html?id=<id>`.
+// 桌面浮動小卡 (2.0.3): one widget on the desktop. The window is `card-<id>`, the page `card.html?id=<id>`.
 // Drag to move (unless locked); hover for 鎖定 / 透明度 / 大小 / 移除 (right-click keeps them shown).
 import { $, invoke, listen, setLang, localizePage, t } from "./common.js";
 import { getCurrentWindow } from "@tauri-apps/api/window";

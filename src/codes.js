@@ -1,4 +1,4 @@
-// QR codes and barcodes for 小工具 (2.2), with no outside library:
+// QR codes and barcodes for 小工具 (2.0.3), with no outside library:
 // - QR: byte mode (UTF-8), error correction level M, versions 1–40, mask chosen by penalty score
 // - Code 128: code set B (printable ASCII), or code set C for an even run of digits
 // - EAN-13: 12 digits (the check digit is added) or 13 with a correct check digit

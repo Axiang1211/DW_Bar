@@ -203,7 +203,7 @@ pub struct Config {
     pub auto_report: bool,
     /// 自訂工作列: which blocks the capsule shows, in what order, and how each looks.
     pub bar: BarLayout,
-    /// 桌面浮動小卡 (2.2): widgets placed on this computer's desktop, one window each.
+    /// 桌面浮動小卡 (2.0.3): widgets placed on this computer's desktop, one window each.
     pub cards: Vec<CardConfig>,
 }
 
@@ -249,8 +249,8 @@ pub struct BarLayout {
 pub struct BarItem {
     /// "device" (a battery), "ai" (an AI's usage), "logo" (a picture only),
     /// "split" (end this capsule and start another one next to it),
-    /// "widget" (a saved 小工具: countdown, code, clock, pomodoro or progress — 2.2) or
-    /// "divider" (a thin vertical line inside the capsule — 2.2).
+    /// "widget" (a saved 小工具: countdown, code, clock, pomodoro or progress — 2.0.3) or
+    /// "divider" (a thin vertical line inside the capsule — 2.0.3).
     pub kind: String,
     /// device: "this" (this computer) or a [`crate::devices::Device`] id; ai: the agent id;
     /// widget: the widget id (see [`crate::widgets`]).

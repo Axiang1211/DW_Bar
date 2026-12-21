@@ -9,7 +9,7 @@
 //   POST /api/auth/signout    (Bearer) → 204
 //   GET  /api/auth/config     which sign-in methods are set up (extra, optional for clients)
 //   GET / DELETE /api/account, DELETE / PUT /api/devices/<id>, GET /api/state   (Bearer)
-//   GET / PUT /api/widgets    (Bearer) 小工具 document, merged on PUT (contract: docs/widgets-2.2.md)
+//   GET / PUT /api/widgets    (Bearer) 小工具 document, merged on PUT (contract: docs/widgets-2.0.3.md)
 //
 // Secrets (Cloudflare dashboard): SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
 // APPLE_SERVICES_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY. Missing → 503 not_configured.
