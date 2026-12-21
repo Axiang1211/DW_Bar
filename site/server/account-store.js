@@ -10,6 +10,9 @@
 // - codes:    one-time sign-in codes (hash only, 60 s, single use).
 // - devices:  name, os, kind, app version, updated (s, last PUT), active (ms, last API use),
 //             last_put (ms, rate limit), snapshot (JSON, already validated by parsePut).
+// - widgets:  one row (k = 1) — the merged 小工具 document (JSON, docs/widgets-2.2.md) and when it
+//             last changed (ms).
+// - widget_puts: per device, the last accepted PUT /api/widgets (ms, 2 s rate limit).
 
 import {
   ACCOUNT_IDLE_MS,
@@ -27,6 +30,7 @@ import {
   sameString,
   sha256hex,
 } from './account-core.js';
+import { WIDGETS_PUT_GAP_MS, emptyDoc, mergeWidgets, withinLimits } from './widgets-core.js';
 
 const HOUR = 3_600_000;
 const PREV_KEEP = 8;
@@ -52,6 +56,8 @@ export class AccountStore {
         app_version TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL, active INTEGER NOT NULL,
         last_put INTEGER, snapshot TEXT
       );
+      CREATE TABLE IF NOT EXISTS widgets (k INTEGER PRIMARY KEY CHECK (k = 1), doc TEXT NOT NULL, updated INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS widget_puts (device TEXT PRIMARY KEY, at INTEGER NOT NULL);
     `);
   }
 
@@ -227,6 +233,7 @@ export class AccountStore {
     this.run('DELETE FROM sessions WHERE id = ?', claims.s);
     this.run('DELETE FROM sessions WHERE device = ?', claims.d);
     this.run('DELETE FROM devices WHERE id = ?', claims.d);
+    this.run('DELETE FROM widget_puts WHERE device = ?', claims.d);
   }
 
   /** Remove a device (and end its session). false when there is no such device. */
@@ -234,6 +241,7 @@ export class AccountStore {
     const had = Boolean(this.row('SELECT id FROM devices WHERE id = ?', id) || this.row('SELECT id FROM sessions WHERE device = ?', id));
     this.run('DELETE FROM sessions WHERE device = ?', id);
     this.run('DELETE FROM devices WHERE id = ?', id);
+    this.run('DELETE FROM widget_puts WHERE device = ?', id);
     return had;
   }
 
@@ -260,6 +268,42 @@ export class AccountStore {
       put.snapshot ? JSON.stringify(put.snapshot) : null,
     );
     return { ok: true };
+  }
+
+  /* ---------------- widgets ---------------- */
+
+  /** GET /api/widgets: { doc, updated } (no document yet: the empty one and 0). */
+  widgetsGet(now = Date.now()) {
+    const w = this.row('SELECT doc, updated FROM widgets WHERE k = 1');
+    if (!w) return { doc: emptyDoc(), updated: 0 };
+    // merging with nothing only drops tombstones that ran out since the last PUT
+    return { doc: mergeWidgets(JSON.parse(w.doc), null, now), updated: w.updated };
+  }
+
+  /**
+   * PUT /api/widgets with a document already validated by parseWidgetsPut: merge it into the
+   * stored one. Returns { ok: true, doc, updated } or { ok: false, error: 'rate', retryAfter } /
+   * { ok: false, error: 'too_large' } (the merge would pass the limits; nothing is stored).
+   */
+  widgetsPut(deviceId, doc, now = Date.now()) {
+    const last = this.row('SELECT at FROM widget_puts WHERE device = ?', deviceId);
+    const rate = rateCheck(last?.at ?? null, now, WIDGETS_PUT_GAP_MS);
+    if (!rate.ok) return { ok: false, error: 'rate', retryAfter: rate.retryAfter };
+    const w = this.row('SELECT doc, updated FROM widgets WHERE k = 1');
+    const merged = mergeWidgets(w ? JSON.parse(w.doc) : null, doc, now);
+    if (!withinLimits(merged)) return { ok: false, error: 'too_large' };
+    const text = JSON.stringify(merged);
+    let updated = w?.updated ?? 0;
+    if (text !== (w?.doc ?? JSON.stringify(emptyDoc()))) {
+      updated = Math.max(now, updated + 1);
+      this.run(
+        'INSERT INTO widgets (k, doc, updated) VALUES (1, ?, ?) ON CONFLICT (k) DO UPDATE SET doc = excluded.doc, updated = excluded.updated',
+        text,
+        updated,
+      );
+    }
+    this.run('INSERT INTO widget_puts (device, at) VALUES (?, ?) ON CONFLICT (device) DO UPDATE SET at = excluded.at', deviceId, now);
+    return { ok: true, doc: merged, updated };
   }
 
   deviceRows() {
@@ -302,7 +346,7 @@ export class AccountStore {
   deleteAll() {
     const acc = this.acc;
     const apple = acc ? JSON.parse(acc.apple) : [];
-    for (const t of ['account', 'sessions', 'codes', 'devices']) this.run(`DELETE FROM ${t}`);
+    for (const t of ['account', 'sessions', 'codes', 'devices', 'widgets', 'widget_puts']) this.run(`DELETE FROM ${t}`);
     return { apple };
   }
 
@@ -323,6 +367,7 @@ export class AccountStore {
     this.run('DELETE FROM sessions WHERE used < ?', now - SESSION_TTL_MS);
     this.run('DELETE FROM devices WHERE active < ? AND (updated * 1000) < ?', now - DEVICE_TTL_MS, now - DEVICE_TTL_MS);
     this.run('DELETE FROM codes WHERE created < ?', now - CODE_TTL_MS);
+    this.run('DELETE FROM widget_puts WHERE at < ?', now - DEVICE_TTL_MS);
     const acc = this.acc;
     const sessions = this.rows('SELECT used FROM sessions');
     if (!acc || (sessions.length === 0 && now - acc.seen >= ACCOUNT_IDLE_MS)) {

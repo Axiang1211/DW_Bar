@@ -2,12 +2,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
+mod cards;
 mod cloud;
 mod i18n;
 mod platform;
 mod report;
 mod state;
 mod updates;
+mod widgets;
 
 use dwbar_core::{config::Config, log};
 use state::{AppState, Snapshot};
@@ -15,7 +17,7 @@ use std::{sync::mpsc, time::Duration};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_autostart::MacosLauncher;
 #[cfg(not(any(windows, feature = "lint-win")))]
@@ -526,6 +528,8 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
         for agent in dwbar_core::config::AGENTS {
             config.agent_mut(agent).connected = s.config.agent(agent).connected;
         }
+        // Desktop cards are owned by the cards' own commands (moves, locks) for the same reason.
+        config.cards = s.config.cards.clone();
         let changed = dwbar_core::config::AGENTS.iter().any(|a| s.config.agent(a) != config.agent(a))
             || s.config.refresh_minutes != config.refresh_minutes;
         let autostart = (s.config.autostart != config.autostart).then_some(config.autostart);
@@ -604,6 +608,7 @@ async fn account_refresh(app: AppHandle) {
     if cloud::signed_in() {
         cloud::fetch_account(&app).await;
         cloud::fetch_state(&app).await;
+        widgets::pull(&app).await;
     }
 }
 
@@ -680,12 +685,15 @@ async fn tip_resize(app: AppHandle, width: f64, height: f64) {
 }
 
 /// A ring was clicked: open the panel (focused on `agent`), or close it if it is open.
+/// `widget` (2.2): a widget block was clicked: the panel shows that widget instead (the big
+/// QR code / barcode, or the countdown / clock / progress details).
 static PANEL_HIDDEN_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-/// The AI the panel was last opened for.
+/// What the panel was last opened for: an AI id, "w:<widget id>", or none.
 static PANEL_AGENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 #[tauri::command]
-async fn open_panel(app: AppHandle, agent: Option<String>) {
+async fn open_panel(app: AppHandle, agent: Option<String>, widget: Option<String>) {
+    let key = widget.as_ref().map(|w| format!("w:{w}")).or_else(|| agent.clone());
     // Clicking the ring while the panel is open closes it. The click first blurs the
     // panel (which hides it), so a hide in the last moment also counts as "was open".
     let just_hidden = PANEL_HIDDEN_AT
@@ -695,8 +703,8 @@ async fn open_panel(app: AppHandle, agent: Option<String>) {
     let visible = app.get_webview_window(PANEL).is_some_and(|w| w.is_visible().unwrap_or(false));
     let same_agent = {
         let mut shown = PANEL_AGENT.lock().unwrap();
-        let same = *shown == agent;
-        *shown = agent.clone();
+        let same = *shown == key;
+        *shown = key.clone();
         same
     };
     if (visible || just_hidden) && same_agent {
@@ -718,6 +726,10 @@ async fn open_panel(app: AppHandle, agent: Option<String>) {
             }
         }
     });
+    if let Some(id) = widget {
+        let _ = app.emit_to(PANEL, "panel-widget", id);
+        return;
+    }
     let _ = app.emit_to(PANEL, "panel-open", agent);
     cloud::panel_opened(&app);
 }
@@ -903,14 +915,28 @@ fn main() {
             panel_resize,
             hide_panel,
             clear_accounts,
+            widgets::widgets_get,
+            widgets::widgets_save,
+            widgets::pomodoro_action,
+            cards::card_set,
+            cards::card_update,
             quit
         ])
+        .on_window_event(|window, event| {
+            // A desktop card was dragged: remember where (saved once the drag settles).
+            if let WindowEvent::Moved(pos) = event {
+                if window.label().starts_with(cards::PREFIX) {
+                    cards::moved(window, *pos);
+                }
+            }
+        })
         .setup(|app| {
             // macOS: a menu bar utility — no Dock icon, no app switcher entry.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle().clone();
             report::init(&handle);
+            widgets::init(&handle);
             cloud::init(&handle);
             if let Err(e) = build_tray(&handle) {
                 log::write("app", &format!("tray icon failed: {e}"));
@@ -918,6 +944,7 @@ fn main() {
             create_capsule(&handle);
             create_tip(&handle);
             create_panel(&handle);
+            cards::sync(&handle);
             start_watcher(&handle);
             dwbar_core::quota::rules::load_cached(env!("CARGO_PKG_VERSION"));
             start_quota_thread(&handle);

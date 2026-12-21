@@ -2,6 +2,7 @@
 // settings page's preview (preview.html) without clicks or hover cards.
 import { invoke, ringSVG, level, tooltip, t, gauge, logoOnly, batterySVG, imageHTML } from "./common.js";
 import { layoutItems, groups, deviceData, deviceCenter, deviceRingSVG, wantsNumber, aiNumber, letterOf, letterSVG, itemName } from "./bar.js";
+import { BAR_KINDS, blockParts } from "./widgets.js";
 
 /** The AI that most needs attention: least usable quota (0 when its weekly limit is spent). */
 function mostUrgent(list) {
@@ -19,8 +20,9 @@ export function drawBar(root, state, opts = {}) {
   const reading = (id) => state.quotas.find((q) => q.agent === id && q.installed);
   // Blocks that have something to show: AIs that are detected, devices that can be read
   // (this computer without a battery shows nothing, as before), logos always.
+  const widget = (id) => (state.widgets?.items || []).find((w) => w.id === id && BAR_KINDS.includes(w.kind));
   const items = layoutItems(state).filter((i) =>
-    i.kind === "ai" ? !!reading(i.id) : i.kind === "device" ? i.id !== "this" || !!state.battery : true,
+    i.kind === "ai" ? !!reading(i.id) : i.kind === "device" ? i.id !== "this" || !!state.battery : i.kind === "widget" ? !!widget(i.id) : true,
   );
   const ais = items.filter((i) => i.kind === "ai");
   const collapsed = !!opts.corner && !opts.expanded && ais.length > 1;
@@ -50,9 +52,11 @@ export function drawBar(root, state, opts = {}) {
         let el;
         if (it.kind === "ai") el = aiItem(ctx, it, reading(it.id));
         else if (it.kind === "device") el = deviceItem(ctx, it);
+        else if (it.kind === "widget") el = widgetItem(ctx, it, widget(it.id));
+        else if (it.kind === "divider") el = dividerItem();
         else el = logoItem(ctx, it);
-        // A hairline sets the device blocks off from what follows them.
-        if (it.kind === "device" && group[i + 1] && group[i + 1].kind !== "device") el.classList.add("pc");
+        // A hairline sets the device blocks off from what follows them (unless a divider does).
+        if (it.kind === "device" && group[i + 1] && !["device", "divider"].includes(group[i + 1].kind)) el.classList.add("pc");
         if (opts.corner) el.style.animationDelay = `${n++ * 40}ms`;
         cap.append(el);
       });
@@ -195,5 +199,49 @@ function logoItem(ctx, it) {
   if (it.icon !== "none") b.append(ring);
   addLabel(ctx, b, it);
   if (ctx.live) b.addEventListener("click", () => invoke("open_panel", { agent: null }).catch(() => {}));
+  return b;
+}
+
+/** 分隔線 ｜: a thin line inside the capsule (2.2). */
+function dividerItem() {
+  const d = document.createElement("span");
+  d.className = "item divider";
+  d.setAttribute("aria-hidden", "true");
+  return d;
+}
+
+/**
+ * A 小工具 block (2.2): countdown (calendar + "名稱 23 天"), clock (first zone), progress
+ * (ring + %), pomodoro (tomato + mm:ss) or code (QR glyph + name).
+ * Clicks: code / countdown / clock / progress open the panel's popover; pomodoro starts / pauses.
+ */
+function widgetItem(ctx, it, w) {
+  const parts = blockParts(w, ctx.state);
+  const b = document.createElement("button");
+  b.className = `item wdg wdg-${w.kind}`;
+  b.setAttribute("aria-label", parts.title.split("\n").join("，"));
+  b.title = parts.title;
+  if (parts.done) b.classList.add("flash");
+  const g = document.createElement("span");
+  g.className = parts.ring ? "wicon ring-w" : "wicon";
+  g.innerHTML = parts.ring || parts.glyph;
+  b.append(g);
+  const label = it.label || parts.text;
+  if (label && !ctx.vertical) {
+    const s = text("wtext", label);
+    if (parts.time && !it.label) {
+      // The capsule page ticks this every second (capsule.js).
+      s.classList.add("wtime");
+      s.dataset.end = String(parts.time);
+    }
+    b.append(s);
+  }
+  if (ctx.live) {
+    b.addEventListener("click", () => {
+      invoke("hide_tip").catch(() => {});
+      if (w.kind === "pomodoro") invoke("pomodoro_action", { id: w.id, action: "toggle" }).catch(() => {});
+      else invoke("open_panel", { agent: null, widget: w.id }).catch(() => {});
+    });
+  }
   return b;
 }

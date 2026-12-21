@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The layout for regular width (iPad, iPhone Duo open): a sidebar with 總覽 / 裝置 / 設定 and
+/// The layout for regular width (iPad, iPhone Duo open): a sidebar with 總覽 / 裝置 / 小工具 / 設定 and
 /// every AI, and the selected section beside it. Built from the system split view, so on
 /// iPhone Duo the system fits the columns to the fold and moves the bars to the side.
 struct WideMainView: View {
@@ -8,7 +8,7 @@ struct WideMainView: View {
     @State private var selection: Item? = .overview
 
     enum Item: Hashable {
-        case overview, devices, settings
+        case overview, devices, widgets, settings
         case ai(String)
     }
 
@@ -21,6 +21,8 @@ struct WideMainView: View {
                             .tag(Item.overview)
                         Label("裝置", systemImage: "laptopcomputer.and.iphone")
                             .tag(Item.devices)
+                        Label("小工具", systemImage: "square.grid.2x2")
+                            .tag(Item.widgets)
                         Label("設定", systemImage: "gearshape")
                             .tag(Item.settings)
                     }
@@ -54,6 +56,7 @@ struct WideMainView: View {
         .onChange(of: selection) { _, item in
             switch item {
             case .devices: model.tab = .devices
+            case .widgets: model.tab = .widgets
             case .settings: model.tab = .settings
             case .overview: model.tab = .overview
             case .ai, .none: break
@@ -65,6 +68,7 @@ struct WideMainView: View {
         switch tab {
         case .overview: return .overview
         case .devices: return .devices
+        case .widgets: return .widgets
         case .settings: return .settings
         }
     }
@@ -74,6 +78,8 @@ struct WideMainView: View {
         switch selection {
         case .devices:
             DevicesView()
+        case .widgets:
+            ToolsView()
         case .settings:
             SettingsView()
         case .ai(let id):

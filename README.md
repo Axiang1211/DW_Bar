@@ -55,9 +55,13 @@
 | 桌面 App 偵測 | 掃描程式資料夾、Microsoft Store 套件與開始功能表捷徑（也包含從 Chrome／Edge 安裝的網頁 App）。 |
 | 圖示 | 圈圈中間顯示各家官方圖示（執行時從官網載入，不隨 DW Bar 散布），風格：極簡線條、賽博霓虹、毛玻璃、像素風、原色。 |
 | 用量面板 | 點圈圈開啟：每個 AI 一張卡片，大圈＋剩餘百分比、每週、重置時間、餘額；可立即更新、連結帳號。 |
-| 設定視窗 | 用量、位置、外觀、工作列內容、AI 帳號、iPhone（同步到 iPhone 小組件）、一般（開機啟動、更新頻率）、診斷（紀錄與狀態）。Windows 與 Mac 相同。 |
+| 設定視窗 | 用量、位置、外觀、工作列內容、小工具、AI 帳號、iPhone（同步到 iPhone 小組件）、一般（開機啟動、更新頻率）、診斷（紀錄與狀態）。Windows 與 Mac 相同。 |
+| 小工具（2.2） | 六種：倒數日、電量｜AI、QR／條碼方案、世界時鐘、番茄鐘、年度進度。可分類、拖曳排序；登入 DW Bar 帳號後 Windows、Mac、iPhone 共用同一份清單（存在 `widgets.json`），「只存在這台電腦」的項目不會上傳。 |
+| QR／條碼方案 | 網址、文字、Wi-Fi、聯絡人 QR Code，以及 Code 128、EAN-13 條碼，DW Bar 自己產生（不用外部服務）；可複製圖片，點工作列上的區塊就跳出大圖。 |
+| 工作列小工具區塊 | 「工作列內容」可加入小工具（倒數日、QR／條碼、時鐘、番茄鐘、年度進度）和膠囊內的分隔線 ｜。點番茄鐘開始／暫停，其他的跳出詳細內容。 |
+| 桌面浮動小卡 | 小工具頁按「放到桌面」：一張放在桌面最底層的小卡，可拖曳、鎖定位置、調大小和透明度。 |
 
-沒有桌面 App、命令列工具，也沒有連結帳號的 AI 不會出現在工作列。設定存在 `%LOCALAPPDATA%\DWBar\config.json`，紀錄在 `%LOCALAPPDATA%\DWBar\logs\`。
+沒有桌面 App、命令列工具，也沒有連結帳號的 AI 不會出現在工作列。設定存在 `%LOCALAPPDATA%\DWBar\config.json`（小工具在同一個資料夾的 `widgets.json`），紀錄在 `%LOCALAPPDATA%\DWBar\logs\`。
 
 ## 自己編譯（選用）
 
@@ -79,11 +83,13 @@ npm run tauri build
 crates/dwbar-core/     不依賴 WebView 的核心（可在任何系統跑單元測試）
   src/layout.rs        膠囊位置計算（純函式）
   src/quota/           額度讀取（命令列、帳號用量解析）
+  src/widgets.rs       小工具清單：驗證、合併同步、倒數日與進度計算
   src/apps.rs          桌面 App 與內建引擎偵測
   src/win/             Win32：找工作列、嵌入、全螢幕偵測、監看執行緒
 src-tauri/             Tauri v2 外殼：視窗、系統匣圖示、指令、帳號登入（accounts.rs）
 index.html             工作列膠囊
 settings.html          設定視窗
+card.html              桌面浮動小卡（每張小卡一個視窗）
 site/                  官方網站 dwbar.app.dreamsworld.top（Cloudflare Pages）
 .github/workflows/     GitHub Actions：Windows x64／ARM64、macOS 打包與發布 Release
 ```

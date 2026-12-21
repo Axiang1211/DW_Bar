@@ -43,6 +43,12 @@ struct DWBarWidgets: WidgetBundle {
         DWBarUsageWidget()
         DWBarRingWidget()
         DWBarBluetoothWidget()
+        DWBarCountdownWidget()
+        DWBarMixWidget()
+        DWBarCodeWidget()
+        DWBarClockWidget()
+        DWBarPomodoroWidget()
+        DWBarProgressWidget()
     }
 }
 

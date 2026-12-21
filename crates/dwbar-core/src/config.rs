@@ -203,7 +203,36 @@ pub struct Config {
     pub auto_report: bool,
     /// 自訂工作列: which blocks the capsule shows, in what order, and how each looks.
     pub bar: BarLayout,
+    /// 桌面浮動小卡 (2.2): widgets placed on this computer's desktop, one window each.
+    pub cards: Vec<CardConfig>,
 }
+
+/// One desktop card (`card-<id>` window) — local to this computer, never synced.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CardConfig {
+    /// The widget's id.
+    pub id: String,
+    /// Top-left corner, logical px (screen coordinates).
+    pub x: i32,
+    pub y: i32,
+    /// Size, logical px.
+    pub w: u32,
+    pub h: u32,
+    /// Locked: can't be dragged.
+    pub locked: bool,
+    /// 30..=100 %.
+    pub opacity: u8,
+}
+
+impl Default for CardConfig {
+    fn default() -> Self {
+        Self { id: String::new(), x: 0, y: 0, w: 300, h: 180, locked: false, opacity: 100 }
+    }
+}
+
+/// Most desktop cards kept.
+pub const CARDS_MAX: usize = 40;
 
 /// The capsule's own layout. While `custom` is off the built-in one is used (this
 /// computer's battery, then every detected AI), so nothing changes until the user edits it.
@@ -218,10 +247,13 @@ pub struct BarLayout {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BarItem {
-    /// "device" (a battery), "ai" (an AI's usage), "logo" (a picture only) or
-    /// "split" (end this capsule and start another one next to it).
+    /// "device" (a battery), "ai" (an AI's usage), "logo" (a picture only),
+    /// "split" (end this capsule and start another one next to it),
+    /// "widget" (a saved 小工具: countdown, code, clock, pomodoro or progress — 2.2) or
+    /// "divider" (a thin vertical line inside the capsule — 2.2).
     pub kind: String,
-    /// device: "this" (this computer) or a [`crate::devices::Device`] id; ai: the agent id.
+    /// device: "this" (this computer) or a [`crate::devices::Device`] id; ai: the agent id;
+    /// widget: the widget id (see [`crate::widgets`]).
     pub id: String,
     /// The picture in the middle: "auto" (the device glyph / official icon / DW Bar logo),
     /// "letter", "custom" (`image`), "none", or a glyph ("monitor", "laptop", "phone",
@@ -303,6 +335,7 @@ impl Default for Config {
             antigravity: AgentConfig::default(),
             auto_report: true,
             bar: BarLayout::default(),
+            cards: Vec::new(),
         }
     }
 }
@@ -360,23 +393,8 @@ impl Config {
     }
 
     pub fn save_to(&self, path: &Path) -> std::io::Result<()> {
-        let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
         let body = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
-        // Write-then-rename so a crash never leaves half a file; a unique temp name so
-        // two writers (or two DW Bar processes) never clobber each other's temp file.
-        let n = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("config.json");
-        let tmp = path.with_file_name(format!("{name}.{}.{n}.tmp", std::process::id()));
-        if let Err(e) = fs::write(&tmp, body) {
-            let _ = fs::remove_file(&tmp);
-            return Err(e);
-        }
-        fs::rename(&tmp, path).inspect_err(|_| {
-            let _ = fs::remove_file(&tmp);
-        })
+        write_atomic(path, &body)
     }
 
     pub fn agent(&self, id: &str) -> &AgentConfig {
@@ -411,7 +429,7 @@ impl Config {
         self.material.tint = self.material.tint.min(80);
         self.bar.items.truncate(BAR_MAX_ITEMS);
         for item in &mut self.bar.items {
-            if !matches!(item.kind.as_str(), "device" | "ai" | "logo" | "split") {
+            if !matches!(item.kind.as_str(), "device" | "ai" | "logo" | "split" | "widget" | "divider") {
                 item.kind = "logo".into();
             }
             if item.image.len() > BAR_MAX_IMAGE || !item.image.starts_with("data:image/") {
@@ -424,7 +442,37 @@ impl Config {
                 item.name = item.name.chars().take(64).collect();
             }
         }
+        let mut seen = std::collections::HashSet::new();
+        self.cards.retain(|c| crate::widgets::valid_id(&c.id) && seen.insert(c.id.clone()));
+        self.cards.truncate(CARDS_MAX);
+        for c in &mut self.cards {
+            c.opacity = c.opacity.clamp(30, 100);
+            c.w = c.w.clamp(140, 900);
+            c.h = c.h.clamp(90, 900);
+            c.x = c.x.clamp(-20_000, 20_000);
+            c.y = c.y.clamp(-20_000, 20_000);
+        }
     }
+}
+
+/// Write `body` to `path` all at once (also used for `widgets.json`).
+pub fn write_atomic(path: &Path, body: &[u8]) -> std::io::Result<()> {
+    let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    // Write-then-rename so a crash never leaves half a file; a unique temp name so
+    // two writers (or two DW Bar processes) never clobber each other's temp file.
+    let n = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("config.json");
+    let tmp = path.with_file_name(format!("{name}.{}.{n}.tmp", std::process::id()));
+    if let Err(e) = fs::write(&tmp, body) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    fs::rename(&tmp, path).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })
 }
 
 /// The object at `path` inside `root` (created as needed).
@@ -581,6 +629,23 @@ mod tests {
         assert_eq!(c.bar.items[1].kind, "logo");
         assert!(c.bar.items[1].image.is_empty());
         assert_eq!(c.bar.items[1].label.chars().count(), 24);
+    }
+
+    #[test]
+    fn cards_and_new_block_kinds() {
+        let old: Config = serde_json::from_str(r#"{"slot":"left"}"#).unwrap();
+        assert!(old.cards.is_empty());
+        let mut c: Config = serde_json::from_str(
+            r#"{"bar":{"custom":true,"items":[{"kind":"widget","id":"w_1"},{"kind":"divider"}]},
+               "cards":[{"id":"w_1","x":10,"y":20,"opacity":5},{"id":"w_1"},{"id":"bad id"},{"id":"w_2","w":5000}]}"#,
+        )
+        .unwrap();
+        c.clamp();
+        assert_eq!(c.bar.items[0].kind, "widget");
+        assert_eq!(c.bar.items[1].kind, "divider");
+        assert_eq!(c.cards.len(), 2);
+        assert_eq!((c.cards[0].x, c.cards[0].y, c.cards[0].opacity, c.cards[0].w), (10, 20, 30, 300));
+        assert_eq!(c.cards[1].w, 900);
     }
 
     #[test]

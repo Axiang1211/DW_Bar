@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DW Bar</title>
+    <link rel="stylesheet" href="/src/card.css" />
+    <link rel="stylesheet" href="/src/widget.css" />
+  </head>
+  <body>
+    <div class="card" id="card">
+      <div class="wcard" id="body"></div>
+      <div class="tools" id="tools" role="toolbar" aria-label="小卡選項">
+        <button class="tool" id="tCopy" title="複製圖片" aria-label="複製圖片" hidden><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg></button>
+        <button class="tool" id="tLock" title="鎖定位置" aria-label="鎖定位置"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" /><path id="tLockArc" d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></button>
+        <button class="tool" id="tOpacity" title="透明度" aria-label="透明度"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" /></svg></button>
+        <button class="tool" id="tSize" title="大小" aria-label="大小"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></svg></button>
+        <button class="tool" id="tRemove" title="從桌面移除" aria-label="從桌面移除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+      </div>
+      <div class="note" id="note" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/card.js"></script>
+  </body>
+</html>

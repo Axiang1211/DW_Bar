@@ -6,13 +6,18 @@ import {
 import { LANGS } from "./i18n.js";
 import { KINDS, GRADIENTS, METALS, applyMaterial, osBlurs, prefersDark } from "./material.js";
 import { blank, defaultItems, GLYPHS } from "./bar.js";
+import { initWidgets, renderWidgets, editWidget, barWidgetOptions } from "./widgets-settings.js";
 
 let state = null;
 let config = null;
 
 // ───────── navigation ─────────
 function goto(page) {
+  // "widgets/<id>": the 小工具 page with that widget's editor open.
+  const [base, sub] = String(page || "").split("/");
+  page = base;
   if (!document.getElementById("page-" + page)) page = "usage";
+  if (page === "widgets" && sub && state) editWidget(sub);
   $$(".page").forEach((p) => p.classList.toggle("on", p.id === "page-" + page));
   $("main").scrollTop = 0;
   $$(".side a").forEach((a) =>
@@ -643,6 +648,7 @@ function renderAll() {
     localizePage();
     $("#agentRows").dataset.built = "";
     buildMaterialUI();
+    renderWidgets(state, { relabel: true });
   }
   // Hide options that only exist on Windows (taskbar rules, the weather widget, …).
   $$("[data-os=windows]").forEach((el) => {
@@ -671,10 +677,12 @@ function renderAll() {
   renderAccount();
   renderDiag();
   renderBar();
+  renderWidgets(state);
 }
 
 $("#legendRing").innerHTML = ringSVG("dw", { windows: [{ period: "five_hour", used_percent: 32 }, { period: "week", used_percent: 55 }] });
 bindControls();
+initWidgets({ toast: (s) => toast(s) });
 listen("state", (e) => {
   // Don't clobber an edit that is about to be saved (or being saved) with an older snapshot.
   if (saveTimer || saving) return;
@@ -703,7 +711,7 @@ const NUMBERS = {
   device: [["follow", "跟著「顯示百分比」"], ["on", "顯示"], ["off", "不顯示"]],
   ai: [["follow", "跟著「顯示百分比」"], ["on", "顯示（5 小時）"], ["weekly", "顯示每週"], ["off", "不顯示"]],
 };
-const KIND_NAME = { device: "裝置", ai: "AI", logo: "Logo", split: "新膠囊" };
+const KIND_NAME = { device: "裝置", ai: "AI", logo: "Logo", split: "新膠囊", widget: "小工具", divider: "分隔線" };
 
 const barItems = () => (config.bar?.custom ? config.bar.items.map((i) => ({ ...blank(i.kind), ...i })) : defaultItems({ ...state, config }));
 function saveBar(items, custom = true) {
@@ -728,6 +736,13 @@ function idSelect(it) {
   return `<select data-f="id" aria-label="${escapeHtml(t("裝置"))}">${list.map(([v, n]) => `<option value="${escapeHtml(v)}"${v === it.id ? " selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select>`;
 }
 
+/** Which saved 小工具 a widget block shows (one that is gone stays listed). */
+function widgetSelect(it) {
+  const list = barWidgetOptions(state);
+  if (!list.some(([v]) => v === it.id)) list.push([it.id, t("（已刪除的小工具）")]);
+  return `<select data-f="id" aria-label="${escapeHtml(t("小工具"))}">${list.map(([v, n]) => `<option value="${escapeHtml(v)}"${v === it.id ? " selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select>`;
+}
+
 function blockRow(it, i, n) {
   const k = it.kind;
   const head = k === "device" || k === "ai" ? idSelect(it) : `<b>${escapeHtml(t(KIND_NAME[k]))}</b>`;
@@ -737,6 +752,14 @@ function blockRow(it, i, n) {
       <button class="ico" data-del aria-label="${escapeHtml(t("刪除"))}" title="${escapeHtml(t("刪除"))}">✕</button></span>`;
   if (k === "split") {
     return `<div class="row blk split" data-i="${i}"><span class="blk-kind">${escapeHtml(t("新膠囊"))}</span><div class="blk-main"><div class="blk-top"><span class="split-line">${escapeHtml(t("從這裡開始另一顆膠囊"))}</span>${acts}</div></div></div>`;
+  }
+  if (k === "divider") {
+    return `<div class="row blk" data-i="${i}"><span class="blk-kind">${escapeHtml(t("分隔線"))}</span><div class="blk-main"><div class="blk-top"><span class="split-line">${escapeHtml(t("膠囊裡的一條細線 ｜"))}</span>${acts}</div></div></div>`;
+  }
+  if (k === "widget") {
+    const label = `<label>${escapeHtml(t("文字"))}<input type="text" data-f="label" maxlength="24" value="${escapeHtml(it.label)}" placeholder="${escapeHtml(t("（自動）"))}"></label>`;
+    return `<div class="row blk" data-i="${i}"><span class="blk-kind">${escapeHtml(t("小工具"))}</span>
+      <div class="blk-main"><div class="blk-top">${widgetSelect(it)}${acts}</div><div class="blk-opts">${label}</div></div></div>`;
   }
   const opts = [
     `<label>${escapeHtml(t("圖示"))}<select data-f="icon">${opt(ICONS[k], it.icon)}</select></label>`,
@@ -807,6 +830,16 @@ function bindBar() {
     b.addEventListener("click", () => {
       const kind = b.dataset.add;
       const items = barItems();
+      if (kind === "widget" && !barWidgetOptions(state).length) {
+        toast(t("先到「小工具」頁新增一個倒數日、QR／條碼、時鐘、番茄鐘或年度進度"));
+        return;
+      }
+      if (kind === "widget") {
+        const opts = barWidgetOptions(state);
+        const free = opts.find(([id]) => !items.some((i) => i.kind === "widget" && i.id === id)) || opts[0];
+        items.push(blank("widget", free[0]));
+        return saveBar(items);
+      }
       const id = kind === "device" ? (state.devices?.[0]?.id ?? "this") : kind === "ai" ? (state.quotas.find((q) => q.installed && !items.some((i) => i.kind === "ai" && i.id === q.agent))?.agent ?? "claude") : "";
       items.push(blank(kind, id));
       saveBar(items);

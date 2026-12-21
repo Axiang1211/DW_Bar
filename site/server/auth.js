@@ -9,6 +9,7 @@
 //   POST /api/auth/signout    (Bearer) → 204
 //   GET  /api/auth/config     which sign-in methods are set up (extra, optional for clients)
 //   GET / DELETE /api/account, DELETE / PUT /api/devices/<id>, GET /api/state   (Bearer)
+//   GET / PUT /api/widgets    (Bearer) 小工具 document, merged on PUT (contract: docs/widgets-2.2.md)
 //
 // Secrets (Cloudflare dashboard): SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
 // APPLE_SERVICES_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY. Missing → 503 not_configured.
@@ -47,6 +48,7 @@ import {
   verifyGoogleIdToken,
 } from './oidc.js';
 import { authPage } from './pages.js';
+import { WIDGETS_MAX_BYTES, parseWidgetsPut } from './widgets-core.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -290,6 +292,22 @@ async function signedInApi(request, env, path) {
     return state ? json(state) : signedOut();
   }
 
+  if (path === '/api/widgets') {
+    if (request.method === 'GET') {
+      const w = await db.widgets(claims);
+      return w ? json(w) : signedOut();
+    }
+    if (request.method !== 'PUT') return json({ error: 'method' }, 405);
+    const text = await readLimited(request, WIDGETS_MAX_BYTES);
+    const parsed = text == null ? { ok: false, error: 'too_large' } : parseWidgetsPut(text);
+    if (!parsed.ok) return json({ error: parsed.error }, parsed.error === 'too_large' ? 413 : 400);
+    const r = await db.putWidgets(claims, parsed.doc);
+    if (r.ok) return json({ doc: r.doc, updated: r.updated });
+    if (r.error === 'rate') return json({ error: 'rate', retry_after: r.retryAfter }, 429, { 'Retry-After': String(r.retryAfter) });
+    if (r.error === 'too_large') return json({ error: 'too_large' }, 413);
+    return signedOut();
+  }
+
   const m = /^\/api\/devices\/([^/]+)$/.exec(path);
   if (!m) return json({ error: 'not_found' }, 404);
   const id = m[1]; // device ids never need percent-decoding (DEVICE_ID)
@@ -313,10 +331,10 @@ async function signedInApi(request, env, path) {
   return json({ error: 'method' }, 405);
 }
 
-/** /api/auth/*, /api/account, /api/devices/*, /api/state — or null when the path is not ours. */
+/** /api/auth/*, /api/account, /api/devices/*, /api/state, /api/widgets — or null when the path is not ours. */
 export function accountApi(request, env, path) {
   if (path.startsWith('/api/auth/')) return authApi(request, env, path.slice('/api/auth/'.length));
-  if (path === '/api/account' || path === '/api/state' || path.startsWith('/api/devices/')) return signedInApi(request, env, path);
+  if (path === '/api/account' || path === '/api/state' || path === '/api/widgets' || path.startsWith('/api/devices/')) return signedInApi(request, env, path);
   return null;
 }
 

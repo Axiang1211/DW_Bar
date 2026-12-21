@@ -124,4 +124,15 @@ export class AccountBox extends DurableObject {
   state(claims) {
     return this.store.check(claims) ? this.store.state() : null;
   }
+
+  /** GET /api/widgets → { doc, updated }, or null when signed out. */
+  widgets(claims) {
+    return this.store.check(claims) ? this.store.widgetsGet() : null;
+  }
+
+  /** PUT /api/widgets (doc validated by parseWidgetsPut) → { ok, doc, updated } or { ok: false, error }. */
+  putWidgets(claims, doc) {
+    if (!this.store.check(claims)) return { ok: false, error: 'signed_out' };
+    return this.store.widgetsPut(claims.d, doc);
+  }
 }

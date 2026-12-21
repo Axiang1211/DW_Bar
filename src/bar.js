@@ -15,7 +15,7 @@ export const GLYPHS = {
 /** What a Bluetooth device's kind looks like. */
 const KIND_GLYPH = { headphones: "headphones", mouse: "mouse", trackpad: "mouse", keyboard: "keyboard", gamepad: "gamepad", phone: "phone" };
 
-export const KINDS = ["device", "ai", "logo", "split"];
+export const KINDS = ["device", "ai", "logo", "split", "widget", "divider"];
 
 /** A new block with every option at its default. */
 export function blank(kind, id = "") {
@@ -51,6 +51,11 @@ export function deviceData(item, state) {
 /** The name a block goes by in the editor and in its tooltip. */
 export function itemName(item, state) {
   if (item.kind === "split") return t("新膠囊");
+  if (item.kind === "divider") return t("分隔線");
+  if (item.kind === "widget") {
+    const w = (state.widgets?.items || []).find((x) => x.id === item.id);
+    return w ? w.name || t("小工具") : t("（已刪除的小工具）");
+  }
   if (item.kind === "logo") return item.label || t("Logo");
   if (item.kind === "ai") return AGENTS[item.id]?.name || item.id;
   if (item.id === "this") return t("這台電腦");
@@ -114,7 +119,7 @@ export function aiNumber(item, reading) {
   return g.main == null ? null : { value: g.main, level: g.level };
 }
 
-/** Split the blocks into capsules at every "split". Empty capsules are dropped. */
+/** Split the blocks into capsules at every "split" ("divider" stays inside one). Empty capsules are dropped. */
 export function groups(items) {
   const out = [[]];
   for (const i of items) {

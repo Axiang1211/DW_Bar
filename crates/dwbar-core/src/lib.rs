@@ -7,6 +7,7 @@
 //! * [`log`]     – tiny rotating diagnostics log
 //! * [`cloud`]   – DW Bar account: sign-in, upload, other devices
 //! * [`report`]  – error reports
+//! * [`widgets`] – 小工具 (2.2): the synced widget list, merge, countdown / progress math
 
 pub mod apps;
 pub mod battery;
@@ -19,6 +20,7 @@ pub mod log;
 pub mod quota;
 pub mod report;
 pub mod startup;
+pub mod widgets;
 
 #[cfg(any(windows, feature = "lint-win"))]
 pub mod win;
