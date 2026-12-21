@@ -9,16 +9,37 @@
   "assets": {
     "directory": "site",
     "binding": "ASSETS",
-    "run_worker_first": ["/download", "/download/*", "/api/*"]
+    "run_worker_first": ["/download", "/download/*", "/api/*", "/auth/*", "/admin", "/admin/*"]
   },
+  // SQLite-backed Durable Objects (work on the free plan). SYNC: old 2.0.0 relay, one per pairing.
+  // ACCOUNTS: one AccountBox per DW Bar account (idFromName(accountId)). REPORTS: error reports,
+  // one instance for the whole site.
   "durable_objects": {
-    "bindings": [{ "name": "SYNC", "class_name": "SyncBox" }]
+    "bindings": [
+      { "name": "SYNC", "class_name": "SyncBox" },
+      { "name": "ACCOUNTS", "class_name": "AccountBox" },
+      { "name": "REPORTS", "class_name": "Reports" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncBox"] }],
-  // Each Preview gets its own SyncBox namespace, so previews never touch the live relay's data.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SyncBox"] },
+    { "tag": "v2", "new_sqlite_classes": ["AccountBox", "Reports"] }
+  ],
+  // Secrets (GOOGLE_*, SESSION_SECRET, APPLE_*, REPORT_TO, ACCESS_TEAM, ACCESS_AUD) are set in the
+  // Cloudflare dashboard and kept on deploy; they are never in this repository.
+  "keep_vars": true,
+  // Error-report mail (Email Routing): only to verified destination addresses; recipient = secret REPORT_TO.
+  "send_email": [{ "name": "MAIL" }],
+  // Each Preview gets its own Durable Object namespaces (relay, accounts, reports), so previews never
+  // touch live data. Previews have none of the dashboard secrets, so sign-in answers not_configured there.
   "previews": {
     "durable_objects": {
-      "bindings": [{ "name": "SYNC", "class_name": "SyncBox" }]
-    }
+      "bindings": [
+        { "name": "SYNC", "class_name": "SyncBox" },
+        { "name": "ACCOUNTS", "class_name": "AccountBox" },
+        { "name": "REPORTS", "class_name": "Reports" }
+      ]
+    },
+    "send_email": [{ "name": "MAIL" }]
   }
 }

@@ -16,17 +16,18 @@
   <main class="legal"><div class="wrap">
     <p class="updated" style="margin:0 0 6px"><a href="/privacy">繁體中文</a> · <a href="/zh-cn/privacy">简体中文</a> · <a href="/en/privacy">English</a></p>
     <h1>隱私權政策</h1>
-    <p class="updated">最後更新：2026 年 12 月 19 日</p>
-    <p>本政策說明 Dreamsworld 夢翔之地（以下稱「我們」）提供的 Windows / macOS 程式 DW Bar、iPhone / iPad App「DW Bar」，以及本網站 dwbar.app.dreamsworld.top，如何處理你的資料。簡單來說：<b>DW Bar 的資料都留在你的電腦裡。只有在你選擇開啟 iPhone / iPad 同步時，用量才會先在電腦上加密，再經我們的轉送伺服器傳到你的裝置；伺服器只保存看不懂的密文，無法讀取內容。</b></p>
+    <p class="updated">最後更新：2026 年 12 月 21 日</p>
+    <p>本政策說明 Dreamsworld 夢翔之地（以下稱「我們」）提供的 Windows / macOS 程式 DW Bar、iPhone / iPad App「DW Bar」，以及本網站 dwbar.app.dreamsworld.top，如何處理你的資料。簡單來說：<b>沒有登入 DW Bar 帳號時，資料都留在你的裝置上。你選擇用 Google 或 Apple 登入後，各裝置的 AI 用量、電量與藍牙裝置電量會上傳到我們的伺服器，讓你登入的其他裝置看得到；這些資料不再像舊版配對那樣端對端加密，伺服器在技術上可以讀取。DW Bar 從不上傳 AI 服務的密碼、權杖、Cookie、提示詞或對話。</b></p>
 
     <h2>1. DW Bar 在你電腦上保存的資料</h2>
     <ul>
       <li><b>設定</b>：位置、外觀、更新頻率、連結了哪些 AI 等，存放在 <code>%LOCALAPPDATA%\DWBar\config.json</code>（macOS：<code>~/Library/Application Support/DWBar</code>）。</li>
       <li><b>紀錄檔</b>：程式事件與各 AI 的額度百分比，用來排除問題，存放在 <code>%LOCALAPPDATA%\DWBar\logs\</code>，超過 1 MB 會自動輪替。紀錄檔不包含密碼、登入憑證或對話內容。</li>
       <li><b>登入狀態</b>：你在 DW Bar 內登入 AI 服務時，該網站的登入 Cookie 與網站資料會由 Microsoft Edge WebView2 存放在 DW Bar 專用的瀏覽器資料夾中，和你平常使用的瀏覽器分開。</li>
+      <li><b>DW Bar 帳號</b>：如果你登入 DW Bar 帳號（第 4 節），這台裝置會保存登入用的權杖，登出時刪除。</li>
       <li>Microsoft Store 版會把同樣的資料存放在 App 自己的儲存空間，解除安裝時由 Windows 一併刪除。</li>
     </ul>
-    <p>以上資料不會被傳送給我們。</p>
+    <p>以上資料不會被傳送給我們；唯一的例外是你同意送出的錯誤回報會附上紀錄檔（第 5 節）。</p>
 
     <h2>2. DW Bar 讀取的資料</h2>
     <p>DW Bar 只讀取各 AI 服務顯示給你本人的<b>用量資訊</b>：剩餘百分比、重置時間、方案名稱、餘額，以及用來辨識帳號的電子郵件。DW Bar 不讀取你的對話、檔案或專案內容，也看不到你的密碼——登入是在 AI 服務的官方網站上完成的。</p>
@@ -38,39 +39,55 @@
       <li><b>圖示</b>：圓圈中的 AI 圖示從各服務的官方網站載入；載入失敗時可能改由 Google 的網站圖示服務（www.google.com/s2/favicons）提供。這些網站會收到一般的網路請求資訊（例如 IP 位址）。</li>
       <li><b>命令列工具</b>：如果你的電腦裝有 Claude Code 或 Codex 的命令列工具，DW Bar 可能在背景執行它們來讀取額度，這些工具依其各自的政策連線。</li>
     </ul>
-    <p>DW Bar <b>沒有</b>分析、追蹤、廣告或遙測功能，也不會把可讀的資料傳給我們或任何第三方。唯一的例外是你自己開啟的 iPhone / iPad 同步，它傳送的只有加密後的密文（見第 4 節）。</p>
+    <p>DW Bar <b>沒有</b>分析、追蹤、廣告或遙測功能。只有在你登入 DW Bar 帳號（第 4 節）或同意送出錯誤回報（第 5 節）時，才會把資料傳給我們；我們不會出售這些資料，也不會交給第三方做行銷。</p>
 
-    <h2>4. iPhone / iPad 同步（選用）</h2>
-    <p>在 DW Bar 設定 →「iPhone」開啟「同步到 iPhone」並用 iPhone 或 iPad 掃描 QR Code 配對後，DW Bar 會把用量顯示在 App 與主畫面小組件上。這個功能預設關閉。</p>
+    <h2>4. DW Bar 帳號（選用）</h2>
+    <p>在 DW Bar 的電腦版或 iPhone / iPad App 用 Google 或 Apple 登入後，同一個帳號登入的所有裝置可以互相看到彼此的 AI 用量、電量與藍牙裝置電量。不登入也可以照常使用 DW Bar 在本機的功能。</p>
     <ul>
-      <li><b>傳送的內容</b>：電腦名稱與作業系統、電量百分比與是否充電中，以及各 AI 的名稱、方案名稱、狀態訊息、各額度的已用百分比與重置時間。不包含帳號電子郵件、密碼、登入資料或對話內容。</li>
-      <li><b>端對端加密</b>：這些資料在你的電腦上以 AES-256-GCM 加密後才上傳。金鑰只放在配對用的 QR Code（配對連結）裡，只存在你的電腦和你配對的裝置上，從不傳給我們的伺服器。</li>
-      <li><b>轉送伺服器</b>：加密後的資料上傳到 dwbar.app.dreamsworld.top 的轉送服務。伺服器只保存最新一份密文、上傳時間，以及用來確認只有同一台電腦能覆寫的寫入密碼雜湊值，無法解讀用量。電腦開著時，資料有變化才上傳，另外每 30 分鐘上傳一次讓裝置知道電腦仍在線上。</li>
-      <li><b>保存期限</b>：連續 30 天沒有新的上傳，伺服器上的資料會自動刪除。在電腦上取消配對或重新產生配對時，舊的資料會立即刪除。</li>
-      <li><b>Cloudflare</b>：轉送服務與本網站一樣由 Cloudflare 代管，Cloudflare 會看到電腦與裝置連線時的 IP 位址等一般連線資訊。</li>
-      <li><b>iPhone / iPad App</b>：App 從轉送伺服器下載密文，在裝置上解密，並把最後一份用量保存在 App 與小組件共用的儲存空間裡。各 AI 的圖示由 App 直接從該服務的官方網站下載（載入失敗時可能改由 Google 的網站圖示服務提供），這些網站會收到一般的網路請求資訊（例如 IP 位址）。App 沒有分析、追蹤或廣告功能。</li>
+      <li><b>登入</b>：登入在 Google 或 Apple 的官方網頁（或 iPhone / iPad 系統內建的「使用 Apple 登入」）完成，我們看不到你的 Google / Apple 密碼。我們只向 Google 要求電子郵件地址（openid、email），向 Apple 要求電子郵件地址；Apple 的「隱藏我的電子郵件」轉寄地址會被視為另一個帳號。帳號以經過驗證的電子郵件辨識，所以用同一個電子郵件的 Google 與 Apple 會進到同一個帳號。</li>
+      <li><b>伺服器保存的帳號資料</b>：電子郵件地址、使用過的登入方式（Google / Apple）、建立時間；每台裝置的登入工作階段（只存長效權杖的雜湊值，不存權杖本身）；用 Apple 登入時，Apple 發給我們、只用來在你刪除帳號時撤銷授權的 Apple 權杖。</li>
+      <li><b>每台裝置上傳的資料</b>：裝置名稱、作業系統、裝置類型（電腦 / 手機）、DW Bar 版本、上傳時間；電量百分比與是否充電中；各 AI 的名稱、方案名稱、狀態訊息、各額度的已用百分比、分組名稱與重置時間；藍牙裝置的名稱、類型、電量與是否充電中；以及 AI 帳號電子郵件的<b>加鹽雜湊值</b>（以你的 DW Bar 帳號 ID 加上 AI 帳號電子郵件計算 SHA-256，只取前 16 個字元），用來在不同裝置間合併同一個 AI 帳號，AI 帳號的電子郵件本身不會上傳。</li>
+      <li><b>不會上傳的資料</b>：AI 服務的密碼、登入憑證、權杖、Cookie、你輸入的提示詞與對話內容。伺服器只接受上述欄位，其他內容一律丟棄。</li>
+      <li><b>誰看得到</b>：只有登入同一個帳號的裝置。資料在傳輸時使用 HTTPS 加密，但<b>在伺服器上不是端對端加密</b>，管理伺服器的我們在技術上可以讀取；我們只用它在你的裝置上顯示用量，以及在排除問題時必要的檢查。</li>
+      <li><b>更新頻率</b>：電腦開著時，資料有變化才上傳，另外每 30 分鐘上傳一次讓其他裝置知道它還在線上。同一台裝置每 20 秒最多上傳一次。</li>
+      <li><b>保存期限</b>：一台裝置連續 30 天沒有更新，它的資料會自動刪除；帳號連續 180 天沒有任何裝置登入使用，整個帳號會自動刪除。登出某台裝置會立即刪除那台裝置的資料；在 App 裡移除其他裝置，也會立即刪除那台裝置的資料並結束它的登入。</li>
+      <li><b>刪除帳號</b>：在 DW Bar 的帳號設定按「刪除帳號」，帳號、所有裝置與所有上傳的資料會立即刪除；用 Apple 登入過的話，我們也會向 Apple 撤銷授權。Cloudflare 的儲存系統可能在內部保留最多 30 天的復原備份，之後會被覆寫。</li>
+      <li><b>Cloudflare</b>：帳號服務與本網站一樣由 Cloudflare 代管（Workers 與 Durable Objects），Cloudflare 會看到連線時的 IP 位址等一般連線資訊。我們不保存你的 IP 位址。</li>
     </ul>
 
-    <h2>5. 本網站</h2>
+    <h2>5. 錯誤回報（選用）</h2>
+    <p>DW Bar 出錯時會詢問你要不要回報，你也可以自己按「回報問題」。只有在你同意送出時才會上傳。</p>
+    <ul>
+      <li><b>內容</b>：平台、DW Bar 版本、作業系統版本、一個隨機的裝置編號、錯誤類型、錯誤代碼與錯誤訊息、DW Bar 的紀錄檔（程式事件與各 AI 的額度百分比，不含密碼、權杖、Cookie 或對話內容），以及你選填的問題簡述與電子郵件（讓我們可以回覆你）。</li>
+      <li><b>處理方式</b>：每則回報會存在我們的伺服器，並透過 Cloudflare Email Routing 寄一封通知信給開發者。只會保存來源 IP 位址的雜湊值，用來限制回報頻率。</li>
+      <li><b>公開的部分</b>：開發者看過之後，可以把問題的標題、平台、版本、回報次數與處理狀態公開在 <a href="/issues/">問題列表</a>；紀錄檔、簡述、電子郵件與裝置編號不會公開。</li>
+      <li><b>保存期限</b>：回報內容保存 90 天後自動刪除。想提早刪除，請來信告訴我們。</li>
+    </ul>
+
+    <h2>6. 舊版 iPhone / iPad 配對（2.0.0）</h2>
+    <p>DW Bar 2.0.0 用 QR Code 配對 iPhone / iPad，用量在電腦上以 AES-256-GCM 加密後才經我們的轉送伺服器傳送，伺服器只保存看不懂的密文；連續 30 天沒有新的上傳就自動刪除，取消配對會立即刪除。2.0.1 起改用上面的帳號同步，不再使用配對；轉送伺服器會暫時保留給還沒更新的 2.0.0 使用。</p>
+
+    <h2>7. 本網站</h2>
     <p>本網站透過 Cloudflare 提供服務。Cloudflare 可能為了安全與效能處理一般的連線資訊（例如 IP 位址、瀏覽器類型）。下載安裝檔時，檔案由本網站從我們在 GitHub 發布的版本轉送給你。本網站不使用追蹤 Cookie 或第三方分析工具。</p>
 
-    <h2>6. 刪除你的資料</h2>
+    <h2>8. 刪除你的資料</h2>
     <ul>
-      <li>在 DW Bar 設定 →「AI 帳號」按「清除登入資料」，即可登出所有帳號並刪除保存的登入狀態。</li>
-      <li>解除安裝 DW Bar 後，可以再刪除 <code>%LOCALAPPDATA%\DWBar</code> 與 <code>%LOCALAPPDATA%\app.dwbar.desktop</code> 資料夾，移除所有本機資料。Microsoft Store 版解除安裝時會被完全刪除。</li>
-      <li>在電腦的 DW Bar 設定 →「iPhone」取消配對，轉送伺服器上的密文會立即刪除；在 iPhone / iPad App 取消配對或刪除 App，會移除裝置上的金鑰與用量資料。</li>
+      <li>在 DW Bar 設定 →「AI 帳號」按「清除登入資料」，即可登出所有 AI 帳號並刪除保存的登入狀態。</li>
+      <li>在 DW Bar 的帳號設定按「登出」，會刪除這台裝置上傳到伺服器的資料；按「刪除帳號」，會立即刪除整個 DW Bar 帳號與所有裝置的資料（第 4 節）。</li>
+      <li>解除安裝 DW Bar 後，可以再刪除 <code>%LOCALAPPDATA%\DWBar</code> 與 <code>%LOCALAPPDATA%\app.dwbar.desktop</code> 資料夾，移除所有本機資料。Microsoft Store 版解除安裝時會被完全刪除。刪除 iPhone / iPad App 會移除裝置上的資料。</li>
+      <li>錯誤回報或其他資料想提早刪除，請來信告訴我們。</li>
     </ul>
 
-    <h2>7. 兒童</h2>
-    <p>DW Bar 是一般的效率工具，不會有意蒐集任何人（包括兒童）的資料。</p>
+    <h2>9. 兒童</h2>
+    <p>DW Bar 是一般的效率工具，不是為兒童設計，不會有意蒐集兒童的資料。</p>
 
-    <h2>8. 政策變更</h2>
+    <h2>10. 政策變更</h2>
     <p>如果本政策有重大變更，我們會更新本頁面上方的日期。</p>
 
-    <h2>9. 聯絡我們</h2>
+    <h2>11. 聯絡我們</h2>
     <p>對本政策有任何問題，請寄信到 <a href="mailto:axianggaming1211@gmail.com">axianggaming1211@gmail.com</a> 與我們聯絡。</p>
   </div></main>
   <footer><div class="wrap"><span>© 2026 Dreamsworld 夢翔之地 · DW Bar</span>
-    <nav aria-label="頁尾"><a href="/privacy">隱私權政策</a><a href="/terms">服務條款</a><a href="/">回首頁</a></nav></div></footer>
+    <nav aria-label="頁尾"><a href="/privacy">隱私權政策</a><a href="/terms">服務條款</a><a href="/issues/">問題列表</a><a href="/">回首頁</a></nav></div></footer>
 </body>
 </html>
