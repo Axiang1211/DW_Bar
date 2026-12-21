@@ -6,6 +6,7 @@ mod cards;
 mod cloud;
 mod i18n;
 mod platform;
+mod pods;
 mod report;
 mod state;
 mod updates;
@@ -920,6 +921,10 @@ fn main() {
             widgets::pomodoro_action,
             cards::card_set,
             cards::card_update,
+            pods::pods_get,
+            pods::pods_show,
+            pods::pods_hide,
+            pods::pods_preview,
             quit
         ])
         .on_window_event(|window, event| {
@@ -949,6 +954,7 @@ fn main() {
             dwbar_core::quota::rules::load_cached(env!("CARGO_PKG_VERSION"));
             start_quota_thread(&handle);
             start_battery_thread(&handle);
+            pods::start(&handle);
             updates::start(&handle);
             let autostart = handle.state::<AppState>().inner.lock().unwrap().config.autostart;
             sync_autostart(&handle, autostart);

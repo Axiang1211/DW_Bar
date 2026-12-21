@@ -8,6 +8,7 @@
 //! * [`cloud`]   – DW Bar account: sign-in, upload, other devices
 //! * [`report`]  – error reports
 //! * [`widgets`] – 小工具 (2.0.3): the synced widget list, merge, countdown / progress math
+//! * [`pods`]    – AirPods / Beats: left / right / case batteries from their Bluetooth broadcast (2.0.4)
 
 pub mod apps;
 pub mod battery;
@@ -17,6 +18,7 @@ pub mod devices;
 pub mod layout;
 pub mod locate;
 pub mod log;
+pub mod pods;
 pub mod quota;
 pub mod report;
 pub mod startup;

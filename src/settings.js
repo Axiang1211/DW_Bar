@@ -37,6 +37,20 @@ listen("account-linked", (e) => {
 });
 
 // ───────── saving ─────────
+/** AirPods models for the pop-up preview (keys of src/podsart.js). */
+const PODS_MODELS = [
+  ["airpods1", "AirPods"],
+  ["airpods2", "AirPods (2)"],
+  ["airpods3", "AirPods (3)"],
+  ["airpods4", "AirPods 4"],
+  ["airpods4_anc", "AirPods 4 ANC"],
+  ["airpods5", "AirPods 5"],
+  ["pro1", "AirPods Pro"],
+  ["pro2", "AirPods Pro 2"],
+  ["pro3", "AirPods Pro 3"],
+  ["max", "AirPods Max"],
+];
+
 let saveTimer = 0;
 let saving = false;
 // Changes not sent yet. A save can still be on its way when the next change comes in;
@@ -94,6 +108,11 @@ function bindControls() {
     }),
   );
   $("#refreshMin").addEventListener("change", (e) => save({ refresh_minutes: parseInt(e.target.value, 10) }));
+  // AirPods 連線動畫 (2.0.4, Windows): preview any model's pop-up with sample levels.
+  $("#podsModel").innerHTML = PODS_MODELS.map(([v, name]) => `<option value="${v}">${name}</option>`).join("");
+  $("#podsModel").value = "pro2";
+  $("#podsPreview").addEventListener("click", () => invoke("pods_preview", { model: $("#podsModel").value }));
+
   $("#language").innerHTML = LANGS.map(([v, name]) => `<option value="${v}">${name}</option>`).join("");
   $("#language").addEventListener("change", (e) => save({ language: e.target.value }));
   bindMaterial();

@@ -186,6 +186,9 @@ pub struct Config {
     pub language: String,
     /// Hide while a fullscreen app, game or presentation is in front.
     pub hide_fullscreen: bool,
+    /// Windows (2.0.4): when AirPods or Beats connect, show the left / right / case batteries
+    /// in a pop-up at the bottom of the screen, like a phone does.
+    pub pods_popup: bool,
     /// Minutes between quota refreshes (clamped 2..=60).
     pub refresh_minutes: u32,
     pub autostart: bool,
@@ -323,6 +326,7 @@ impl Default for Config {
             material: Material::default(),
             language: "auto".into(),
             hide_fullscreen: true,
+            pods_popup: true,
             refresh_minutes: 5,
             autostart: false,
             auto_update: true,
@@ -590,6 +594,7 @@ mod tests {
         assert!(c.codex.enabled);
         assert_eq!(c.refresh_minutes, 5);
         assert!(c.hide_fullscreen);
+        assert!(c.pods_popup);
     }
 
     #[test]

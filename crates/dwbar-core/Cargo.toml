@@ -42,7 +42,14 @@ windows-sys = { version = "0.61", features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 
-# WinRT StartupTask: start-at-login for the Microsoft Store (MSIX) package.
-# Windows only: its async bindings don't build elsewhere (lint-win skips that module).
+# WinRT StartupTask: start-at-login for the Microsoft Store (MSIX) package; the Bluetooth
+# advertisement watcher for the AirPods pop-up (2.0.4).
+# Windows only: its async bindings don't build elsewhere (lint-win skips that code).
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["ApplicationModel", "Foundation"] }
+windows = { version = "0.62", features = [
+  "ApplicationModel",
+  "Devices_Bluetooth_Advertisement",
+  "Foundation",
+  "Foundation_Collections",
+  "Storage_Streams",
+] }

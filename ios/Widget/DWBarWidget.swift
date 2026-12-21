@@ -888,6 +888,14 @@ struct BluetoothCell: View {
                     .minimumScaleFactor(0.6)
             }
             .frame(width: compact ? 30 : 36, height: compact ? 30 : 36)
+            .overlay(alignment: .bottomTrailing) {
+                if item.device.charging == true {
+                    ChargingBolt(size: compact ? 9 : 10)
+                        .padding(2)
+                        .background(Circle().fill(Palette.widgetBg))
+                        .offset(x: 3, y: 3)
+                }
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: item.device.name)
                     .font(.system(size: compact ? 11 : 12, weight: .semibold))

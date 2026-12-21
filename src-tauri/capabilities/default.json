@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capsule, settings and report windows",
-  "windows": ["capsule", "settings", "tip", "panel", "report"],
+  "description": "Capsule, settings, report and AirPods pop-up windows",
+  "windows": ["capsule", "settings", "tip", "panel", "report", "pods"],
   "permissions": ["core:default"]
 }

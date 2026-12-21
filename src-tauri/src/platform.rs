@@ -244,6 +244,47 @@ pub fn hide_tip(app: &AppHandle) {
     let _ = win.hide();
 }
 
+/// The AirPods pop-up (2.0.4): `w` × `h` logical px, centred at the bottom of the work area
+/// of the screen it is on (just above the taskbar), on top, without taking the focus.
+/// Runs on the UI thread.
+pub fn show_pods(app: &AppHandle, w_logical: f64, h_logical: f64) {
+    use dwbar_core::layout::Rect;
+    let Some(win) = app.get_webview_window(crate::pods::LABEL) else { return };
+    let (screen, work, scale) = monitor_areas(&win).unwrap_or((
+        Rect::new(0, 0, 1920, 1080),
+        Rect::new(0, 0, 1920, 1040),
+        1.0,
+    ));
+    let _ = screen;
+    let (w, h) = ((w_logical * scale).round() as i32, (h_logical * scale).round() as i32);
+    let left = work.left + (work.width() - w) / 2;
+    let top = work.bottom - h;
+    let rect = Rect::new(left, top, left + w, top + h);
+    #[cfg(any(windows, feature = "lint-win"))]
+    {
+        use dwbar_core::win::embed;
+        let Some(hwnd) = hwnd_of(&win) else { return };
+        embed::place(hwnd, rect, None);
+        embed::set_visible(hwnd, true);
+    }
+    #[cfg(not(any(windows, feature = "lint-win")))]
+    {
+        let _ = win.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+        let _ = win.set_position(tauri::PhysicalPosition::new(rect.left, rect.top));
+        let _ = win.show();
+    }
+}
+
+pub fn hide_pods(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(crate::pods::LABEL) else { return };
+    #[cfg(any(windows, feature = "lint-win"))]
+    if let Some(hwnd) = hwnd_of(&win) {
+        dwbar_core::win::embed::set_visible(hwnd, false);
+    }
+    #[cfg(not(any(windows, feature = "lint-win")))]
+    let _ = win.hide();
+}
+
 /// Show the usage panel (`w` × `h` logical px) next to the capsule, focused so it
 /// closes itself when the user clicks elsewhere. Runs on the UI thread.
 pub fn show_panel(app: &AppHandle, w_logical: f64, h_logical: f64) {
