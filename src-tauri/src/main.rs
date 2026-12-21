@@ -685,7 +685,7 @@ async fn tip_resize(app: AppHandle, width: f64, height: f64) {
 }
 
 /// A ring was clicked: open the panel (focused on `agent`), or close it if it is open.
-/// `widget` (2.1): a widget block was clicked: the panel shows that widget instead (the big
+/// `widget` (2.0.3): a widget block was clicked: the panel shows that widget instead (the big
 /// QR code / barcode, or the countdown / clock / progress details).
 static PANEL_HIDDEN_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 /// What the panel was last opened for: an AI id, "w:<widget id>", or none.

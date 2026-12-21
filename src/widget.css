@@ -1,4 +1,4 @@
-/* 小工具 card body (2.1): the desktop cards (card.css sets the night palette), the usage panel's
+/* 小工具 card body (2.0.3): the desktop cards (card.css sets the night palette), the usage panel's
    popover and the settings preview. Colours come from the page's own variables. */
 .wcard { display: grid; gap: 10px; align-content: start; min-width: 0; color: var(--fg); }
 .wc-head { display: flex; align-items: center; gap: 9px; min-width: 0; }

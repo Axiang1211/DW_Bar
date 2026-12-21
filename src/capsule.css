@@ -156,7 +156,7 @@ body.vertical { align-items: flex-start; justify-content: center; }
 .pct.lv-wk { color: var(--weekly); }
 .item.logo-item:hover .ring { transform: scale(1.08); }
 
-/* ── 小工具 blocks (2.1) ── */
+/* ── 小工具 blocks (2.0.3) ── */
 .item.divider { width: 1px; height: 48%; padding: 0; margin: 0 3px; background: var(--track); flex: none; }
 .vertical .item.divider { width: 48%; height: 1px; margin: 3px auto; }
 .item.wdg { gap: 5px; padding: 0 3px; }

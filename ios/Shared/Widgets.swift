@@ -1,7 +1,7 @@
 import Foundation
 
-// 小工具 (DW Bar 2.1): one list per account, shared by Windows, Mac and iPhone.
-// The contract is docs/widgets-2.1.md. Every item keeps the JSON it was read from, so fields
+// 小工具 (DW Bar 2.0.3): one list per account, shared by Windows, Mac and iPhone.
+// The contract is docs/widgets-2.0.3.md. Every item keeps the JSON it was read from, so fields
 // and kinds this version doesn't know are written back untouched.
 
 // MARK: - Any JSON value
@@ -494,7 +494,7 @@ enum ToolIds {
     static func nowMs(_ date: Date = Date()) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded()) }
 }
 
-// MARK: - Merge (docs/widgets-2.1.md)
+// MARK: - Merge (docs/widgets-2.0.3.md)
 
 enum ToolsMerge {
     static let tombstoneLifetimeMs: Int64 = 30 * 24 * 3600 * 1000

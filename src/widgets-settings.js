@@ -1,4 +1,4 @@
-// 設定 → 小工具 (2.1): categories, the list (drag to reorder), the editor for each of the six
+// 設定 → 小工具 (2.0.3): categories, the list (drag to reorder), the editor for each of the six
 // kinds with a live preview, 放到桌面 (desktop cards). The document is saved through
 // `widgets_save`, which merges it over the app's copy and uploads it when signed in.
 import { $, $$, invoke, t, AGENTS } from "./common.js";

@@ -461,7 +461,7 @@ body.report { display: block; padding: 22px 24px; overflow: auto; }
 .baradd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
 .baradd .grow { flex: 1; }
 
-/* ── 小工具 (2.1) ── */
+/* ── 小工具 (2.0.3) ── */
 .wkinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 10px 0 14px; }
 .wkind { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); cursor: pointer; font: inherit; color: inherit; }
 .wkind:hover { border-color: var(--accent); }

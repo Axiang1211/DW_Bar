@@ -7,7 +7,7 @@
 //! * [`log`]     – tiny rotating diagnostics log
 //! * [`cloud`]   – DW Bar account: sign-in, upload, other devices
 //! * [`report`]  – error reports
-//! * [`widgets`] – 小工具 (2.1): the synced widget list, merge, countdown / progress math
+//! * [`widgets`] – 小工具 (2.0.3): the synced widget list, merge, countdown / progress math
 
 pub mod apps;
 pub mod battery;

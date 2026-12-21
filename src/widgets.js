@@ -1,6 +1,6 @@
-// 小工具 (2.1): shared by the capsule blocks, the usage panel's popover, the desktop cards and
+// 小工具 (2.0.3): shared by the capsule blocks, the usage panel's popover, the desktop cards and
 // the settings page. Date math mirrors `dwbar_core::widgets` (tested there); the document
-// format is docs/widgets-2.1.md.
+// format is docs/widgets-2.0.3.md.
 import { t, locale, AGENTS, gauge, level, logoOnly } from "./common.js";
 import { encode, svg as codeSVG, canvas as codeCanvas } from "./codes.js";
 

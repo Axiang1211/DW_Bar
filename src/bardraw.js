@@ -202,7 +202,7 @@ function logoItem(ctx, it) {
   return b;
 }
 
-/** 分隔線 ｜: a thin line inside the capsule (2.1). */
+/** 分隔線 ｜: a thin line inside the capsule (2.0.3). */
 function dividerItem() {
   const d = document.createElement("span");
   d.className = "item divider";
@@ -211,7 +211,7 @@ function dividerItem() {
 }
 
 /**
- * A 小工具 block (2.1): countdown (calendar + "名稱 23 天"), clock (first zone), progress
+ * A 小工具 block (2.0.3): countdown (calendar + "名稱 23 天"), clock (first zone), progress
  * (ring + %), pomodoro (tomato + mm:ss) or code (QR glyph + name).
  * Clicks: code / countdown / clock / progress open the panel's popover; pomodoro starts / pauses.
  */
