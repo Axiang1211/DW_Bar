@@ -1,0 +1,17 @@
+/* Public issue list (/issues/, /en/issues/, /zh-cn/issues/) — 夜紫琥珀 accents (night purple #120D26, amber #F8A628). */
+.issues-page { --night: #120D26; --amber: #F8A628; --night-card: #ffffff; --issue-line: rgba(36, 26, 82, 0.12); }
+@media (prefers-color-scheme: dark) { .issues-page { --night-card: #1c1538; --issue-line: rgba(248, 166, 40, 0.18); } }
+.issues-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 14px; }
+.issues-filter button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--issue-line); background: transparent; color: var(--ink-2); cursor: pointer; }
+.issues-filter button.on { background: var(--night); color: var(--amber); border-color: var(--night); }
+@media (prefers-color-scheme: dark) { .issues-filter button.on { background: var(--amber); color: var(--night); border-color: var(--amber); } }
+.issues { display: grid; gap: 10px; }
+.issue { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: start; padding: 14px 16px; border-radius: 16px; background: var(--night-card); border: 1px solid var(--issue-line); }
+.issue-status { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.issue-status.seen { color: #b4600a; background: rgba(248, 166, 40, 0.16); }
+.issue-status.fixed { color: #1f8f55; background: rgba(47, 184, 110, 0.14); }
+@media (prefers-color-scheme: dark) { .issue-status.seen { color: var(--amber); } .issue-status.fixed { color: #4fd68c; } }
+.issue-title { font-size: 16px; margin: 0; color: var(--ink); }
+.issue-meta { margin: 2px 0 0; font-size: 13px; color: var(--ink-3) !important; }
+.issues-empty { color: var(--ink-3) !important; text-align: center; padding: 28px 0; }
+.issues-more { margin-top: 22px; font-size: 14px; }

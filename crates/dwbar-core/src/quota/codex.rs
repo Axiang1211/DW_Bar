@@ -113,6 +113,7 @@ pub fn parse_limits(result: &Value) -> Reading {
             label,
             used_percent: used.clamp(0.0, 100.0),
             resets_at: w["resetsAt"].as_i64(),
+            group: None,
         });
     }
     reading.plan = bucket["planType"].as_str().map(str::to_owned);

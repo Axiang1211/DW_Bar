@@ -405,6 +405,7 @@ pub fn parse_standard(agent: &str, data: &Value, now: i64) -> Reading {
             label: w["label"].as_str().filter(|s| !s.is_empty()).unwrap_or(default_label).into(),
             used_percent: used.clamp(0.0, 100.0),
             resets_at,
+            group: None,
         });
     }
     r.ok = !r.windows.is_empty() || r.balance.is_some();
@@ -437,6 +438,7 @@ pub fn parse_gemini(data: &Value) -> Reading {
             label: label.into(),
             used_percent: (frac * 100.0).min(100.0),
             resets_at: iso(&pool["gxu"]["windowRefreshesAt"]),
+            group: None,
         });
     }
     r.plan = match data["usage"]["subscriptionTier"].as_str() {
@@ -476,6 +478,7 @@ pub fn parse_cursor(data: &Value) -> Reading {
             label: "本期方案額度".into(),
             used_percent: u.clamp(0.0, 100.0),
             resets_at: iso(&s["billingCycleEnd"]),
+            group: None,
         });
     }
     let od = &s["individualUsage"]["onDemand"];
@@ -508,6 +511,7 @@ pub fn parse_windsurf(data: &Value) -> Reading {
             label: label.into(),
             used_percent: (100.0 - left).clamp(0.0, 100.0),
             resets_at,
+            group: None,
         });
     }
     r.plan = data["plan"].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
@@ -630,7 +634,7 @@ pub fn parse_chatgpt(data: &Value, now: i64) -> Reading {
         let resets_at = w["reset_at"]
             .as_i64()
             .or_else(|| w["reset_after_seconds"].as_i64().map(|s| now + s));
-        r.windows.push(Window { period, label, used_percent: used.clamp(0.0, 100.0), resets_at });
+        r.windows.push(Window { period, label, used_percent: used.clamp(0.0, 100.0), resets_at, group: None });
     }
     r.plan = usage["plan_type"].as_str().or_else(|| data["plan"].as_str()).map(str::to_owned);
     r.account = data["email"].as_str().or_else(|| usage["email"].as_str()).map(str::to_owned);

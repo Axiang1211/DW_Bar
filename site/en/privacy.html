@@ -15,17 +15,18 @@
   <main class="legal"><div class="wrap">
     <p class="updated" style="margin:0 0 6px"><a href="/privacy">繁體中文</a> · <a href="/zh-cn/privacy">简体中文</a> · <a href="/en/privacy">English</a></p>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: December 19, 2026</p>
-    <p>This policy explains how DW Bar, the desktop app for Windows and macOS made by Dreamsworld (“we”), the DW Bar app for iPhone and iPad, and this website, dwbar.app.dreamsworld.top, handle your data. In short: <b>DW Bar keeps its data on your computer. Only if you turn on iPhone / iPad sync is your usage encrypted on the computer and passed to your device through our relay server, which stores ciphertext it cannot read.</b></p>
+    <p class="updated">Last updated: December 21, 2026</p>
+    <p>This policy explains how DW Bar, the desktop app for Windows and macOS made by Dreamsworld (“we”), the DW Bar app for iPhone and iPad, and this website, dwbar.app.dreamsworld.top, handle your data. In short: <b>without a DW Bar account, your data stays on your devices. If you sign in with Google or Apple, each device uploads its AI usage, battery level and Bluetooth device batteries to our server so your other signed-in devices can show them. Unlike the old pairing, this data is not end-to-end encrypted: the server can technically read it. DW Bar never uploads AI service passwords, tokens, cookies, prompts or conversations.</b></p>
 
     <h2>1. Data DW Bar keeps on your computer</h2>
     <ul>
       <li><b>Settings</b>: position, appearance, language, refresh interval, which AI services are linked and similar, stored in <code>%LOCALAPPDATA%\DWBar\config.json</code> (macOS: <code>~/Library/Application Support/DWBar</code>).</li>
       <li><b>Log</b>: app events and the usage percentages of each AI service, used for troubleshooting, stored next to the settings in <code>logs</code> and rotated automatically after 1 MB. The log never contains passwords, sign-in credentials or conversations.</li>
       <li><b>Sign-in data</b>: when you sign in to an AI service inside DW Bar, that website's cookies and site data are kept by the system web view (Microsoft Edge WebView2 / WebKit) in a browser folder used only by DW Bar, separate from your everyday browser.</li>
+      <li><b>DW Bar account</b>: if you sign in to a DW Bar account (section 4), this device keeps the sign-in tokens until you sign out.</li>
       <li>The Microsoft Store version keeps the same data in its own app storage, which Windows removes when you uninstall the app.</li>
     </ul>
-    <p>None of this is sent to us.</p>
+    <p>None of this is sent to us, except the log attached to an error report you choose to send (section 5).</p>
 
     <h2>2. Data DW Bar reads</h2>
     <p>DW Bar only reads the <b>usage information</b> each AI service shows to you: remaining percentage, reset time, plan name, balance and the email address that identifies the account. DW Bar does not read your conversations, files or projects, and it never sees your password: you sign in on the service's own website.</p>
@@ -37,39 +38,55 @@
       <li><b>Icons</b>: the service icons in the rings are loaded from each service's official website, or from Google's favicon service (www.google.com/s2/favicons) if that fails. These sites receive ordinary request information such as your IP address.</li>
       <li><b>Command-line tools</b>: if Claude Code or Codex is installed, DW Bar may run it in the background to read your limits; those tools connect according to their own policies.</li>
     </ul>
-    <p>DW Bar has <b>no</b> analytics, tracking, advertising or telemetry, and it does not send readable data to us or any third party. The one exception is iPhone / iPad sync, if you turn it on, which sends only encrypted data (see section 4).</p>
+    <p>DW Bar has <b>no</b> analytics, tracking, advertising or telemetry. Data reaches us only if you sign in to a DW Bar account (section 4) or choose to send an error report (section 5). We do not sell it or give it to anyone for marketing.</p>
 
-    <h2>4. iPhone / iPad sync (optional)</h2>
-    <p>When you turn on “Sync to iPhone” in DW Bar → Settings → iPhone and pair an iPhone or iPad by scanning the QR code, DW Bar shows your usage in the app and its home screen widgets. This feature is off by default.</p>
+    <h2>4. DW Bar account (optional)</h2>
+    <p>When you sign in with Google or Apple in the DW Bar desktop app or the iPhone / iPad app, every device signed in to the same account can see the others’ AI usage, battery and Bluetooth device batteries. Everything DW Bar does on your own device keeps working without an account.</p>
     <ul>
-      <li><b>What is sent</b>: the computer's name and operating system, its battery level and whether it is charging, and for each AI service its name, plan name, status message, the percentage used of each limit and when each limit resets. It never includes account email addresses, passwords, sign-in data or conversations.</li>
-      <li><b>End-to-end encryption</b>: this data is encrypted on your computer with AES-256-GCM before it is uploaded. The key is only in the pairing QR code (pairing link) and exists only on your computer and the devices you pair. It is never sent to our server.</li>
-      <li><b>Relay server</b>: the encrypted data is uploaded to the relay at dwbar.app.dreamsworld.top. The server keeps only the latest ciphertext, the upload time and a hash of a write secret that makes sure only the same computer can replace it. It cannot read your usage. While the computer is on, it uploads when something changes, plus once every 30 minutes so your device can tell the computer is still online.</li>
-      <li><b>Retention</b>: if nothing new is uploaded for 30 days, the data on the server deletes itself. Unpairing or creating a new pairing on the computer deletes the old data right away.</li>
-      <li><b>Cloudflare</b>: like this website, the relay is hosted by Cloudflare, which sees ordinary connection information such as the IP addresses of your computer and device.</li>
-      <li><b>The iPhone / iPad app</b>: the app downloads the ciphertext from the relay, decrypts it on the device and keeps the latest usage in storage shared by the app and its widgets. The AI service icons are downloaded by the app straight from each service's official website (or from Google's favicon service if that fails); those sites receive ordinary request information such as your IP address. The app has no analytics, tracking or advertising.</li>
+      <li><b>Sign-in</b>: you sign in on Google’s or Apple’s own page (or with the built-in Sign in with Apple on iPhone / iPad); we never see your Google or Apple password. We ask Google only for your email address (openid, email) and Apple only for your email address. An Apple “Hide My Email” relay address counts as a separate account. Accounts are identified by the verified email address, so Google and Apple with the same email address share one account.</li>
+      <li><b>Account data on the server</b>: your email address, the sign-in methods you used (Google / Apple) and when the account was created; one sign-in session per device (only a hash of its long-lived token, never the token itself); and, if you used Apple, the token Apple gives us, kept only to revoke Apple’s authorization when you delete the account.</li>
+      <li><b>What each device uploads</b>: device name, operating system, device type (computer / phone), DW Bar version and upload time; battery percentage and whether it is charging; for each AI service its name, plan name, status message, the percentage used of each limit, the limit group and reset time; for Bluetooth devices their name, type, battery level and whether they are charging; and a <b>salted hash</b> of the AI account’s email address (SHA-256 of your DW Bar account ID plus that email, first 16 characters), used to merge the same AI account across devices. The AI account’s email address itself is never uploaded.</li>
+      <li><b>Never uploaded</b>: AI service passwords, sign-in credentials, tokens, cookies, your prompts and conversations. The server accepts only the fields above and drops anything else.</li>
+      <li><b>Who can see it</b>: only devices signed in to the same account. It travels over HTTPS, but <b>it is not end-to-end encrypted on the server</b>: we run the server and can technically read it. We use it only to show your usage on your devices and, when needed, to troubleshoot.</li>
+      <li><b>How often</b>: while a computer is on, it uploads when something changes, plus once every 30 minutes so your other devices can tell it is online. A device can upload at most once every 20 seconds.</li>
+      <li><b>Retention</b>: a device that sends no update for 30 days is deleted automatically, and an account that no device has used for 180 days is deleted automatically. Signing out of a device deletes that device’s data right away; removing another device in the app deletes its data and ends its sign-in right away.</li>
+      <li><b>Deleting your account</b>: “Delete account” in DW Bar’s account settings deletes the account, all devices and all uploaded data at once; if you used Apple, we also revoke Apple’s authorization. Cloudflare’s storage may keep internal recovery copies for up to 30 days before they are overwritten.</li>
+      <li><b>Cloudflare</b>: like this website, the account service is hosted by Cloudflare (Workers and Durable Objects), which sees ordinary connection information such as IP addresses. We do not store your IP address.</li>
     </ul>
 
-    <h2>5. This website</h2>
+    <h2>5. Error reports (optional)</h2>
+    <p>When DW Bar runs into an error it asks whether you want to report it, and you can also use “Report a problem” yourself. Nothing is sent unless you agree.</p>
+    <ul>
+      <li><b>Contents</b>: platform, DW Bar version, operating system version, a random device ID, the error type, code and message, DW Bar’s log (app events and AI usage percentages; no passwords, tokens, cookies or conversations), and, if you choose, a short description and your email address so we can reply.</li>
+      <li><b>Handling</b>: each report is stored on our server and a notification email is sent to the developer through Cloudflare Email Routing. Only a hash of the sender’s IP address is kept, to limit how often reports can be sent.</li>
+      <li><b>What becomes public</b>: after reviewing a problem, the developer can publish its title, platform, version, number of reports and status on the <a href="/en/issues/">known issues</a> page. Logs, descriptions, email addresses and device IDs are never published.</li>
+      <li><b>Retention</b>: reports are deleted automatically after 90 days. Email us if you want yours deleted sooner.</li>
+    </ul>
+
+    <h2>6. Old iPhone / iPad pairing (2.0.0)</h2>
+    <p>DW Bar 2.0.0 paired an iPhone or iPad with a QR code. Usage was encrypted on the computer with AES-256-GCM before it went through our relay, which stored only ciphertext it could not read; it was deleted after 30 days without an upload, or at once when you unpaired. From 2.0.1 on, account sync (section 4) replaces pairing; the relay stays up for a while for 2.0.0 users who have not updated yet.</p>
+
+    <h2>7. This website</h2>
     <p>This website is served by Cloudflare, which may process ordinary connection information (such as IP address and browser type) for security and performance. Installers are passed through from our releases on GitHub. The website uses no tracking cookies or third-party analytics.</p>
 
-    <h2>6. Deleting your data</h2>
+    <h2>8. Deleting your data</h2>
     <ul>
-      <li>In DW Bar, open Settings → AI accounts → <b>Clear sign-in data</b> to sign out of every account and delete the saved sign-in data.</li>
-      <li>After uninstalling, you can delete the <code>%LOCALAPPDATA%\DWBar</code> and <code>%LOCALAPPDATA%\app.dwbar.desktop</code> folders to remove everything. The Microsoft Store version is removed completely when you uninstall it.</li>
-      <li>Unpairing in DW Bar → Settings → iPhone on the computer deletes the ciphertext from the relay right away. Unpairing in the iPhone / iPad app, or deleting the app, removes the key and the usage data from the device.</li>
+      <li>In DW Bar, open Settings → AI accounts → <b>Clear sign-in data</b> to sign out of every AI account and delete the saved sign-in data.</li>
+      <li>Signing out of your DW Bar account deletes the data this device uploaded; “Delete account” deletes the whole DW Bar account and every device’s data at once (section 4).</li>
+      <li>After uninstalling, you can delete the <code>%LOCALAPPDATA%\DWBar</code> and <code>%LOCALAPPDATA%\app.dwbar.desktop</code> folders to remove everything. The Microsoft Store version is removed completely when you uninstall it. Deleting the iPhone / iPad app removes its data from the device.</li>
+      <li>To have error reports or other data deleted sooner, email us.</li>
     </ul>
 
-    <h2>7. Children</h2>
-    <p>DW Bar is a general productivity tool and does not knowingly collect any data from anyone, including children.</p>
+    <h2>9. Children</h2>
+    <p>DW Bar is a general productivity tool, not designed for children, and does not knowingly collect children’s data.</p>
 
-    <h2>8. Changes</h2>
+    <h2>10. Changes</h2>
     <p>If this policy changes in a meaningful way, we will update the date at the top of this page.</p>
 
-    <h2>9. Contact</h2>
+    <h2>11. Contact</h2>
     <p>Questions about this policy: <a href="mailto:axianggaming1211@gmail.com">axianggaming1211@gmail.com</a>.</p>
   </div></main>
   <footer><div class="wrap"><span>© 2026 Dreamsworld · DW Bar</span>
-    <nav aria-label="footer"><a href="/en/privacy">Privacy Policy</a><a href="/en/terms">Terms of Use</a><a href="/">Home</a></nav></div></footer>
+    <nav aria-label="footer"><a href="/en/privacy">Privacy Policy</a><a href="/en/terms">Terms of Use</a><a href="/en/issues/">Known issues</a><a href="/">Home</a></nav></div></footer>
 </body>
 </html>

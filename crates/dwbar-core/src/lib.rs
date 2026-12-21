@@ -5,16 +5,19 @@
 //! * [`quota`]   – Claude Code / Codex plan usage, read through their own CLIs
 //! * [`win`]     – Win32: taskbar lookup, embedding, fullscreen detection, watcher thread
 //! * [`log`]     – tiny rotating diagnostics log
+//! * [`cloud`]   – DW Bar account: sign-in, upload, other devices
+//! * [`report`]  – error reports
 
 pub mod apps;
 pub mod battery;
+pub mod cloud;
 pub mod config;
 pub mod devices;
 pub mod layout;
 pub mod locate;
 pub mod log;
-pub mod phone;
 pub mod quota;
+pub mod report;
 pub mod startup;
 
 #[cfg(any(windows, feature = "lint-win"))]

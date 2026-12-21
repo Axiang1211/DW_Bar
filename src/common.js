@@ -21,6 +21,29 @@ export const AGENTS = {
   dw: { name: "DW Bar", mono: "DW" },
 };
 
+/**
+ * Antigravity's model groups, as its own app names them, in each language. A group DW Bar
+ * doesn't know is shown as Antigravity spells it.
+ */
+const GROUPS = { "claude and gpt models": "Claude / GPT 模型", "gemini models": "Gemini 模型" };
+export function groupName(group) {
+  const key = GROUPS[String(group ?? "").trim().toLowerCase()];
+  return key ? t(key) : String(group ?? "");
+}
+
+/**
+ * A window's label with its model group spelled out: "Claude / GPT 模型 · 5 小時".
+ * Labels of AIs without groups are just translated.
+ */
+export function windowLabel(w) {
+  if (!w) return "";
+  const label = String(w.label ?? "");
+  if (!w.group) return tb(label);
+  const prefix = `${w.group} · `;
+  const rest = label.startsWith(prefix) ? label.slice(prefix.length) : label === w.group ? "" : label;
+  return rest ? `${groupName(w.group)} · ${tb(rest)}` : groupName(w.group);
+}
+
 /** True once a window's reset time has passed (the reading is older than the reset). */
 export const resetPassed = (w) => !!w?.resets_at && w.resets_at <= Date.now() / 1000;
 
@@ -56,6 +79,16 @@ export function resetText(unix) {
   if (days === 1) return t("明天 {time}", { time: hm });
   if (days >= 2 && days <= 6) return `${d.toLocaleDateString(locale(), { weekday: "short" })} ${hm}`;
   return `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+}
+
+/** "剛剛" / "12 分鐘前" / "3 小時前" / "2 天前". */
+export function agoText(unix) {
+  if (!unix) return "";
+  const s = Math.max(0, Date.now() / 1000 - unix);
+  if (s < 90) return t("剛剛");
+  if (s < 3600) return t("{n} 分鐘前", { n: Math.round(s / 60) });
+  if (s < 86400) return t("{n} 小時前", { n: Math.floor(s / 3600) });
+  return t("{n} 天前", { n: Math.floor(s / 86400) });
 }
 
 /** "還有 2 小時 14 分" */
@@ -293,7 +326,7 @@ export function tooltip(reading) {
   for (const w of reading.windows) {
     const r = left(w);
     const reset = resetPassed(w) ? t("（已重置）") : w.resets_at ? t("（{time} 重置）", { time: resetText(w.resets_at) }) : "";
-    lines.push(`${tb(w.label)}　${t("剩 {n}%", { n: Math.round(r) })}${reset}`);
+    lines.push(`${windowLabel(w)}　${t("剩 {n}%", { n: Math.round(r) })}${reset}`);
   }
   if (reading.plan) lines.push(`${t("方案")}　${reading.plan}`);
   if (reading.balance) lines.push(`${t("餘額")}　${tb(reading.balance)}`);
@@ -315,7 +348,7 @@ export function quotaBars(q) {
   const row = (w, thick, lv) => {
     const r = left(w);
     const val = thick ? "" : `<span class="qval">${escHtml(t("剩 {n}%", { n: Math.round(r) }))}</span>`;
-    return `<div class="qrow${thick ? " main" : ""}"><span class="qlbl">${escHtml(tb(w.label))}</span><span class="qbar${thick ? "" : " thin"}"><i class="lv-${lv}" style="width:${r}%"></i></span>${val}</div>`;
+    return `<div class="qrow${thick ? " main" : ""}"><span class="qlbl">${escHtml(windowLabel(w))}</span><span class="qbar${thick ? "" : " thin"}"><i class="lv-${lv}" style="width:${r}%"></i></span>${val}</div>`;
   };
   const out = [row(main, true, windowLevel(q, main))];
   if (s && l && main === s) out.push(row(l, false, "wk"));
@@ -328,7 +361,7 @@ export function bigNumber(q) {
   if (!q?.ok || !q.windows?.length) return null;
   const g = gauge(q);
   const main = shortWin(q) || longWin(q) || q.windows[0];
-  return { value: Math.round(left(main)), blocked: g.blocked, label: tb(main.label) };
+  return { value: Math.round(left(main)), blocked: g.blocked, label: windowLabel(main) };
 }
 
 /** The AI's own icon on a small rounded tile (cards, account rows). */

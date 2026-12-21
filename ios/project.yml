@@ -11,7 +11,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "2.0.0"
+    MARKETING_VERSION: "2.0.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
@@ -41,7 +41,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleURLTypes:
-          - CFBundleURLName: app.dwbar.pair
+          # dwbar://auth: where Google sign-in returns (ASWebAuthenticationSession).
+          - CFBundleURLName: app.dwbar.auth
             CFBundleURLSchemes: [dwbar]
         UILaunchScreen: {}
         # Every orientation: iPhone Duo opens into a large display that people hold either way
@@ -56,10 +57,13 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
+    # The App Group is shared with the widget, and is also the Keychain access group that
+    # holds the sign-in tokens (an App Group can be used as a Keychain access group on iOS).
     entitlements:
       path: App/DWBar.entitlements
       properties:
         com.apple.security.application-groups: [group.app.dwbar]
+        com.apple.developer.applesignin: [Default]
     dependencies:
       - target: DWBarWidget
     scheme: {}
@@ -78,6 +82,7 @@ targets:
       properties:
         CFBundleDisplayName: DW Bar
         CFBundleDevelopmentRegion: zh-Hant
+        CFBundleLocalizations: [zh-Hant, zh-Hans, en]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
