@@ -12,6 +12,7 @@ struct DWBarApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(model)
+                .environmentObject(model.widgets)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             // Back in the foreground: upload this phone's battery and show the latest.
@@ -25,7 +26,7 @@ struct DWBarApp: App {
 @MainActor
 final class AppModel: ObservableObject {
     enum Phase: Equatable { case signedOut, demo, signedIn }
-    enum Tab: Hashable { case overview, devices, settings }
+    enum Tab: Hashable { case overview, devices, widgets, settings }
 
     @Published private(set) var phase: Phase = .signedOut
     @Published var tab: Tab = .overview
@@ -43,11 +44,15 @@ final class AppModel: ObservableObject {
     /// This phone's own battery.
     @Published private(set) var localBattery: Battery? = nil
 
+    /// 小工具 (countdowns, codes, clocks…): this iPhone's list, synced with the account.
+    let widgets: WidgetsStore
+
     private let store = CloudStore.shared
     private var lastUpload: Date?
     private var batteryObservers: [NSObjectProtocol] = []
 
     init() {
+        widgets = WidgetsStore()
         // Turn battery monitoring on first: until it is on, iOS reports no level (or an old one).
         UIDevice.current.isBatteryMonitoringEnabled = true
         let s = Auth.shared.currentSession()
@@ -229,6 +234,7 @@ final class AppModel: ObservableObject {
         case .demo:
             state = .demo()
             lastFetch = Date()
+            await widgets.pull()
         case .signedIn:
             await uploadThisDevice()
             await refresh()
@@ -261,6 +267,8 @@ final class AppModel: ObservableObject {
         case .signedIn: break
         }
         guard !loading else { return }
+        // The 小工具 list syncs alongside (its own request).
+        Task { await self.widgets.pull() }
         loading = true
         defer { loading = false }
         do {
@@ -343,6 +351,7 @@ final class AppModel: ObservableObject {
         defer { busy = false }
         do {
             try await API.deleteAccount()
+            widgets.clearAccountCopy()
             Auth.shared.signOutLocally()
             AppLog.write("[auth] account deleted")
             resetToSignIn()

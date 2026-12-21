@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Sign-in, or the app. The app picks its layout by the available width, not by the device
 /// (Apple's guidance for iPhone Duo):
-/// * compact width (iPhone, iPhone Duo closed, a narrow window): tabs 總覽 / 裝置 / 設定;
+/// * compact width (iPhone, iPhone Duo closed, a narrow window): tabs 總覽 / 裝置 / 小工具 / 設定;
 /// * regular width (iPad, iPhone Duo open): a sidebar with the same sections.
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
@@ -28,7 +28,7 @@ struct ContentView: View {
     }
 }
 
-/// The three tabs on iPhone.
+/// The tabs on iPhone: 總覽 / 裝置 / 小工具 / 設定.
 struct MainTabView: View {
     @EnvironmentObject private var model: AppModel
 
@@ -40,6 +40,9 @@ struct MainTabView: View {
             NavigationStack { DevicesView() }
                 .tabItem { Label("裝置", systemImage: "laptopcomputer.and.iphone") }
                 .tag(AppModel.Tab.devices)
+            NavigationStack { ToolsView() }
+                .tabItem { Label("小工具", systemImage: "square.grid.2x2") }
+                .tag(AppModel.Tab.widgets)
             NavigationStack { SettingsView() }
                 .tabItem { Label("設定", systemImage: "gearshape") }
                 .tag(AppModel.Tab.settings)
