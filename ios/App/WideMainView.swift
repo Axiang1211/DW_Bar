@@ -40,7 +40,7 @@ struct WideMainView: View {
             .scrollContentBackground(.hidden)
             .background(Palette.sidebar.ignoresSafeArea())
             .navigationTitle(Text(verbatim: "DW Bar"))
-            .refreshable { await model.refresh() }
+            .refreshable { await Task { await model.refresh() }.value }
         } detail: {
             NavigationStack {
                 detail

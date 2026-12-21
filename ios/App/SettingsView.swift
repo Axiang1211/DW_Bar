@@ -69,7 +69,7 @@ struct SettingsView: View {
             if model.busy { ProgressView().controlSize(.large) }
         }
         .task { await model.loadAccount() }
-        .refreshable { await model.loadAccount() }
+        .refreshable { await Task { await model.loadAccount() }.value }
         .sheet(isPresented: $showReport) {
             ReportView()
                 .environmentObject(model)

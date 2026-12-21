@@ -45,8 +45,11 @@ final class AppModel: ObservableObject {
 
     private let store = CloudStore.shared
     private var lastUpload: Date?
+    private var batteryObservers: [NSObjectProtocol] = []
 
     init() {
+        // Turn battery monitoring on first: until it is on, iOS reports no level (or an old one).
+        UIDevice.current.isBatteryMonitoringEnabled = true
         let s = Auth.shared.currentSession()
         session = s
         if s != nil {
@@ -59,6 +62,13 @@ final class AppModel: ObservableObject {
             lastFetch = Date()
         }
         localBattery = Self.readBattery()
+        // Follow the battery while the app is open, so 這支 iPhone (and what the computers see) stays current.
+        for name in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification] {
+            let token = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.batteryChanged() }
+            }
+            batteryObservers.append(token)
+        }
         AppLog.write("[app] DW Bar \(AppConfig.version) (\(AppConfig.build)) on \(DeviceFacts.osLine), \(Self.phaseName(phase))")
     }
 
@@ -254,7 +264,14 @@ final class AppModel: ObservableObject {
         loading = true
         defer { loading = false }
         do {
-            let s = try await API.state()
+            let s: CloudState
+            do {
+                s = try await API.state()
+            } catch APIError.network where !Task.isCancelled {
+                // One quick retry: a single slow answer shouldn't show "連不上伺服器".
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+                s = try await API.state()
+            }
             state = s
             lastFetch = Date()
             error = nil
@@ -268,6 +285,7 @@ final class AppModel: ObservableObject {
         } catch APIError.signedOut {
             handleSignedOut()
         } catch {
+            if Self.isCancel(error) { return }
             self.error = error.localizedDescription
         }
     }
@@ -376,9 +394,17 @@ final class AppModel: ObservableObject {
 
     // MARK: This device
 
+    /// iOS says the battery level or charging state changed.
+    private func batteryChanged() {
+        let b = Self.readBattery()
+        guard b != localBattery else { return }
+        localBattery = b
+        if phase == .signedIn { Task { await uploadThisDevice() } }
+    }
+
     static func readBattery() -> Battery? {
         let d = UIDevice.current
-        d.isBatteryMonitoringEnabled = true
+        if !d.isBatteryMonitoringEnabled { d.isBatteryMonitoringEnabled = true }
         let level = d.batteryLevel
         guard level >= 0 else { return nil }
         return Battery(percent: Int((level * 100).rounded()), charging: d.batteryState == .charging || d.batteryState == .full)

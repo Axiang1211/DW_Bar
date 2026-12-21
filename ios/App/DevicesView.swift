@@ -36,7 +36,7 @@ struct DevicesView: View {
         .background(Palette.page.ignoresSafeArea())
         .navigationTitle(Text("裝置"))
         .navigationBarTitleDisplayMode(.large)
-        .refreshable { await model.refresh() }
+        .refreshable { await Task { await model.refresh() }.value }
     }
 }
 
