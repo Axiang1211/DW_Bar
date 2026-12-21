@@ -18,7 +18,7 @@ actor LogoStore {
     ]
 
     nonisolated static var folder: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SyncStore.appGroup)?
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppConfig.appGroup)?
             .appendingPathComponent("logos", isDirectory: true)
     }
 
@@ -45,7 +45,7 @@ actor LogoStore {
     func prefetch(_ agents: [String], refreshOld: Bool = true, timeout: TimeInterval = 15) async -> Bool {
         guard let folder = Self.folder else { return false }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let defaults = SyncStore.shared.defaults
+        let defaults = CloudStore.shared.defaults
         // The app and the widget remember failures separately: a 5-second miss in the widget
         // shouldn't stop the app from trying with its longer timeout.
         let failuresKey = refreshOld ? "logoFailures.app" : "logoFailures.widget"
