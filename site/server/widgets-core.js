@@ -1,7 +1,7 @@
-// DW Bar 2.2 小工具 (widgets) — pure helpers, no Cloudflare imports (unit-tested by
+// DW Bar 2.1 小工具 (widgets) — pure helpers, no Cloudflare imports (unit-tested by
 // site/test/widgets.test.js): PUT /api/widgets body validation and the merge.
 //
-// Contract: docs/widgets-2.2.md (shared with the desktop and iOS apps; the merge must stay
+// Contract: docs/widgets-2.1.md (shared with the desktop and iOS apps; the merge must stay
 // identical on all three).
 
 import { DAY_MS, clip } from './account-core.js';
@@ -187,7 +187,7 @@ function unionTombs(list) {
 }
 
 /**
- * Merge two documents (docs/widgets-2.2.md, "Merge"). `server` is the copy that wins ties: the
+ * Merge two documents (docs/widgets-2.1.md, "Merge"). `server` is the copy that wins ties: the
  * server's stored document on the server, the remote copy on a client. Items with `local: true`
  * are dropped unless keepLocal (clients keep their own).
  */

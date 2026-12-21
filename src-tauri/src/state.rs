@@ -47,7 +47,7 @@ pub struct Inner {
     pub cloud: crate::cloud::Status,
     /// The last `/api/state` and when it was read (local Unix seconds).
     pub remote: Option<(dwbar_core::cloud::api::StateResponse, i64)>,
-    /// 小工具 (2.2): the widget list, as saved in `widgets.json`.
+    /// 小工具 (2.1): the widget list, as saved in `widgets.json`.
     pub widgets: dwbar_core::widgets::Doc,
     /// 番茄鐘 timers on this computer, by widget id.
     pub pomodoro: std::collections::HashMap<String, crate::widgets::PomoRun>,
@@ -116,7 +116,7 @@ pub struct Snapshot {
     /// The account's devices and the AIs only other devices report.
     pub remote: dwbar_core::cloud::merge::RemoteView,
     pub device_name: String,
-    /// 小工具 (2.2), and the 番茄鐘 timers running on this computer.
+    /// 小工具 (2.1), and the 番茄鐘 timers running on this computer.
     pub widgets: dwbar_core::widgets::Doc,
     pub pomodoro: std::collections::HashMap<String, crate::widgets::PomoRun>,
     /// Unix ms when this snapshot was made (the pages count timers from it).

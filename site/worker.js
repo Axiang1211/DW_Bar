@@ -4,7 +4,7 @@
 //   /api/sync/<id>                           old 2.0.0 relay (SyncBox), kept for 2.0.0 clients
 //   /auth/*, /api/auth/*, /api/account,
 //   /api/devices/*, /api/state,
-//   /api/widgets                             2.0.1 accounts + 2.2 小工具 (server/auth.js, AccountBox)
+//   /api/widgets                             2.0.1 accounts + 2.1 小工具 (server/auth.js, AccountBox)
 //   /api/report, /api/issues, /admin/*       error reports (server/reports-http.js, Reports)
 import { serve } from "./functions/download.js";
 import { onRequestGet as latest } from "./functions/api/latest.js";

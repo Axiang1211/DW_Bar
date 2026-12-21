@@ -1,4 +1,4 @@
-//! 小工具 (2.2): the widget list (`widgets.json`), synced with the DW Bar account through
+//! 小工具 (2.1): the widget list (`widgets.json`), synced with the DW Bar account through
 //! `GET` / `PUT /api/widgets`, and the 番茄鐘 timers (per computer, never synced).
 //! The document logic (validation, merge, date math) is `dwbar_core::widgets`.
 use crate::state::AppState;

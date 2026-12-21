@@ -465,7 +465,7 @@ const D = {
   "Windows 不允許其他程式更改這個設定，已幫你打開「工作列設定」，請把「小工具」關掉。": ["Windows doesn't let other apps change this, so Taskbar settings is open for you: turn off “Widgets” there.", "Windows 不允许其他程序更改这个设置，已帮你打开“任务栏设置”，请把“小组件”关掉。"],
   "只支援 Windows": ["Windows only", "只支持 Windows"],
   "Windows 不允許其他程式更改這個設定，已幫你打開「工作列設定」，請把「小工具」打開。": ["Windows doesn't let other apps change this, so Taskbar settings is open for you: turn on “Widgets” there.", "Windows 不允许其他程序更改这个设置，已帮你打开“任务栏设置”，请把“小组件”打开。"],
-  // ── 小工具 (2.2) ──
+  // ── 小工具 (2.1) ──
   "小工具": ["Widgets", "小工具"],
   "倒數日": ["Countdown", "倒数日"],
   "電量｜AI": ["Battery | AI", "电量｜AI"],

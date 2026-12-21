@@ -1,4 +1,4 @@
-# DW Bar 2.2 — 小工具（widgets）: shared contract
+# DW Bar 2.1 — 小工具（widgets）: shared contract
 
 One list of "小工具" per DW Bar account, shared by Windows, Mac and iPhone. This file is the
 contract between the Worker (`site/`), the desktop app (`crates/`, `src-tauri/`, `src/`) and iOS (`ios/`).

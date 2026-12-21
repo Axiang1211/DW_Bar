@@ -1,4 +1,4 @@
-//! 桌面浮動小卡 (2.2): a widget placed on the desktop. One borderless, transparent window per
+//! 桌面浮動小卡 (2.1): a widget placed on the desktop. One borderless, transparent window per
 //! card (`card-<id>`, page `card.html?id=<id>`), kept below normal windows, not in the taskbar.
 //! Where it sits, its size, lock and opacity are `config.cards` (this computer only).
 use crate::state::AppState;
