@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DW Bar</title>
+    <link rel="stylesheet" href="/src/pods.css" />
+  </head>
+  <body>
+    <div class="wrap" id="wrap">
+      <article class="card" id="card" aria-live="polite">
+        <i class="topline" id="topline"></i>
+        <header>
+          <div>
+            <b id="name"></b>
+            <small><i class="dot"></i><span id="sub">已連線</span></small>
+          </div>
+          <button class="close" id="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
+        </header>
+        <svg class="stage" id="stage" viewBox="0 0 420 306" aria-hidden="true"></svg>
+        <div class="timer"><i id="timer"></i></div>
+      </article>
+    </div>
+    <script type="module" src="/src/pods.js"></script>
+  </body>
+</html>

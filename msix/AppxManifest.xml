@@ -59,5 +59,7 @@
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
+    <!-- 2.0.4: hear the AirPods' Bluetooth broadcast for their left / right / case batteries. -->
+    <DeviceCapability Name="bluetooth" />
   </Capabilities>
 </Package>
