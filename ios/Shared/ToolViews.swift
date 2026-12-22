@@ -35,6 +35,8 @@ struct MixCell: Identifiable {
     /// AI only.
     var agent: Agent?
     var level: Level = .none
+    /// The device (or the computer that reads this Bluetooth device) is offline: no number.
+    var offline = false
 
     var color: Color {
         switch kind {
@@ -43,7 +45,10 @@ struct MixCell: Identifiable {
         }
     }
 
-    var percentText: String { percent.map { "\(Int($0.rounded()))%" } ?? "–" }
+    var percentText: String {
+        if offline { return String(localized: "斷線") }
+        return percent.map { "\(Int($0.rounded()))%" } ?? "–"
+    }
 }
 
 enum MixResolver {
@@ -75,17 +80,25 @@ enum MixResolver {
                                        charging: b?.charging ?? false, symbol: "iphone"))
                 } else {
                     let d = state?.devices.first(where: { $0.id == e.device })
-                    let b = d?.snapshot?.battery
+                    // Offline: its battery is old, so the cell says 斷線 instead of a number.
+                    let offline = d.map { !$0.isOnline(at: now) } ?? false
+                    let b = offline ? nil : d?.snapshot?.battery
                     out.append(MixCell(id: n, kind: .battery, name: d?.name ?? String(localized: "已移除的裝置"),
                                        percent: b.map { Double($0.percent) }, charging: b?.charging ?? false,
-                                       symbol: d.map(Names.deviceSymbol) ?? "laptopcomputer"))
+                                       symbol: d.map(Names.deviceSymbol) ?? "laptopcomputer", offline: offline))
                 }
             case "bt":
-                let fromDevice = state?.devices.first(where: { $0.id == e.device })?.snapshot?.bluetooth.first(where: { $0.id == e.btId })
-                let any = fromDevice ?? state?.bluetooth().first(where: { $0.device.id == e.btId })?.device
+                let source = state?.devices.first(where: { $0.id == e.device })
+                let fromDevice = source?.snapshot?.bluetooth.first(where: { $0.id == e.btId })
+                let fallback = state?.bluetooth().first(where: { $0.device.id == e.btId })
+                let any = fromDevice ?? fallback?.device
+                // The computer that reads it is offline: the number is old, so the cell says 斷線.
+                let reader = fromDevice != nil ? source : state?.devices.first(where: { $0.id == fallback?.sourceId })
+                let offline = reader.map { !$0.isOnline(at: now) } ?? false
                 out.append(MixCell(id: n, kind: .battery, name: any?.name ?? String(localized: "藍牙裝置"),
-                                   percent: any?.percent.map(Double.init), charging: any?.charging ?? false,
-                                   symbol: bluetoothSymbol(any?.kind)))
+                                   percent: offline ? nil : any?.percent.map(Double.init),
+                                   charging: offline ? false : (any?.charging ?? false),
+                                   symbol: bluetoothSymbol(any?.kind), offline: offline))
             case "ai":
                 let accountAIs = state?.entries(onlyDevice: e.device.isEmpty ? nil : e.device) ?? []
                 if let entry = accountAIs.first(where: { $0.agent.agent == e.agent }) {

@@ -826,7 +826,10 @@ struct BluetoothWidgetView: View {
 
     @ViewBuilder
     private func content(_ state: CloudState) -> some View {
-        let items = state.bluetooth(onlyDevice: entry.options.deviceId)
+        // Devices read by an offline computer go last and say 斷線 (their numbers are old).
+        let offlineIds = Set(state.devices.filter { !$0.isOnline(at: entry.date) }.map(\.id))
+        let all = state.bluetooth(onlyDevice: entry.options.deviceId)
+        let items = all.filter { !offlineIds.contains($0.sourceId) } + all.filter { offlineIds.contains($0.sourceId) }
         let cap = capacity
         let shown = Array(items.prefix(cap.columns * cap.rows))
         VStack(alignment: .leading, spacing: 10) {
@@ -857,7 +860,9 @@ struct BluetoothWidgetView: View {
                 VStack(alignment: .leading, spacing: family == .systemLarge ? 12 : 10) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                         HStack(spacing: 10) {
-                            ForEach(row) { item in BluetoothCell(item: item, compact: family == .systemSmall) }
+                            ForEach(row) { item in
+                                BluetoothCell(item: item, compact: family == .systemSmall, offline: offlineIds.contains(item.sourceId))
+                            }
                             if row.count < cap.columns {
                                 Color.clear.frame(maxWidth: .infinity)
                             }
@@ -875,13 +880,14 @@ struct BluetoothWidgetView: View {
 struct BluetoothCell: View {
     var item: BluetoothItem
     var compact: Bool
+    var offline = false
 
     var body: some View {
-        let p = item.device.percent
+        let p = offline ? nil : item.device.percent
         let color = Palette.color(Level(remaining: p.map(Double.init)))
         HStack(spacing: 8) {
             PercentRing(value: p.map(Double.init), color: color, thickness: 0.13) {
-                Text(verbatim: p.map { "\($0)" } ?? "–")
+                Text(verbatim: offline ? String(localized: "斷線") : (p.map { "\($0)" } ?? "–"))
                     .font(.system(size: compact ? 10 : 11, weight: .heavy, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Palette.text)
@@ -889,7 +895,7 @@ struct BluetoothCell: View {
             }
             .frame(width: compact ? 30 : 36, height: compact ? 30 : 36)
             .overlay(alignment: .bottomTrailing) {
-                if item.device.charging == true {
+                if !offline, item.device.charging == true {
                     ChargingBolt(size: compact ? 9 : 10)
                         .padding(2)
                         .background(Circle().fill(Palette.widgetBg))
