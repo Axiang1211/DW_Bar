@@ -13,8 +13,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// The six kinds this version knows (others pass through).
-pub const KINDS: [&str; 6] = ["countdown", "mix", "code", "clock", "pomodoro", "progress"];
+/// The kinds this version knows (others pass through). `board` (組合看板) since 2.0.6.
+pub const KINDS: [&str; 7] = ["countdown", "mix", "code", "clock", "pomodoro", "progress", "board"];
+/// 組合看板: at most this many cells.
+pub const BOARD_CELLS_MAX: usize = 16;
 pub const MAX_ITEMS: usize = 200;
 pub const MAX_GROUPS: usize = 30;
 /// Largest document, serialized (the server refuses more).
@@ -250,6 +252,24 @@ impl Widget {
                 one_of(e, "period", &["year", "month", "week", "day", "custom"], "year");
                 trim_field(e, "start", 10);
                 trim_field(e, "end", 10);
+            }
+            "board" => {
+                clamp_num(e, "cols", 2, 6, 4);
+                if let Some(Value::Array(list)) = e.get_mut("cells") {
+                    list.retain(Value::is_object);
+                    list.truncate(BOARD_CELLS_MAX);
+                    for c in list.iter_mut() {
+                        let Value::Object(cell) = c else { continue };
+                        for (k, n) in [("key", 40), ("type", 16), ("ref", 40), ("agent", 32), ("device", 64), ("id", 80), ("style", 16), ("color", 16), ("label", 30)] {
+                            trim_field(cell, k, n);
+                        }
+                        clamp_num(cell, "x", -1, 63, -1);
+                        clamp_num(cell, "y", -1, 63, -1);
+                        clamp_num(cell, "w", 1, 6, 1);
+                        clamp_num(cell, "h", 1, 4, 1);
+                        clamp_num(cell, "zone", 0, 3, 0);
+                    }
+                }
             }
             _ => {}
         }
@@ -614,6 +634,73 @@ pub fn widget_countdown(w: &Widget, now: NaiveDateTime) -> Option<Countdown> {
     Some(countdown(date, parse_time(w.str("time")), repeat, w.str("mode"), parse_date(w.str("start")), now))
 }
 
+// ───────────────────────── 組合看板 layout ─────────────────────────
+
+/// Where one cell of a 組合看板 sits: column, row, width, height (grid squares).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CellPlace {
+    pub x: usize,
+    pub y: usize,
+    pub w: usize,
+    pub h: usize,
+}
+
+/// Place the cells of a board (contract: "組合看板 layout"): cells with a position first, then
+/// the rest in the first free spot, rows from the top, columns from the left. Same rules as
+/// `boardLayout` in src/widgets.js and `BoardLayout` on iOS.
+pub fn board_layout(board: &Widget) -> (Vec<CellPlace>, usize) {
+    let cols = board.extra.get("cols").and_then(Value::as_f64).map_or(4, |c| (c.round() as i64).clamp(2, 6) as usize);
+    let cells: Vec<&Value> = board.extra.get("cells").and_then(Value::as_array).map_or(Vec::new(), |l| l.iter().filter(|c| c.is_object()).take(BOARD_CELLS_MAX).collect());
+    let get = |c: &Value, k: &str, d: i64| c.get(k).and_then(Value::as_f64).map_or(d, |f| f.round() as i64);
+    let size = |c: &Value| ((get(c, "w", 1).clamp(1, cols as i64)) as usize, (get(c, "h", 1).clamp(1, 4)) as usize);
+    let mut taken: Vec<Vec<bool>> = Vec::new();
+    let free = |taken: &Vec<Vec<bool>>, x: usize, y: usize, w: usize, h: usize| {
+        (y..y + h).all(|r| (x..x + w).all(|col| taken.get(r).is_none_or(|row| !row[col])))
+    };
+    let mark = |taken: &mut Vec<Vec<bool>>, p: CellPlace| {
+        while taken.len() < p.y + p.h {
+            taken.push(vec![false; cols]);
+        }
+        for row in taken.iter_mut().skip(p.y).take(p.h) {
+            for sq in row.iter_mut().skip(p.x).take(p.w) {
+                *sq = true;
+            }
+        }
+    };
+    let mut out: Vec<Option<CellPlace>> = vec![None; cells.len()];
+    for (i, c) in cells.iter().enumerate() {
+        let (x, y) = (get(c, "x", -1), get(c, "y", -1));
+        if x < 0 || y < 0 {
+            continue;
+        }
+        let (w, h) = size(c);
+        let p = CellPlace { x: (x as usize).min(cols - w), y: (y as usize).min(63), w, h };
+        if free(&taken, p.x, p.y, w, h) {
+            mark(&mut taken, p);
+            out[i] = Some(p);
+        }
+    }
+    for (i, c) in cells.iter().enumerate() {
+        if out[i].is_some() {
+            continue;
+        }
+        let (w, h) = size(c);
+        'find: for y in 0.. {
+            for x in 0..=cols - w {
+                if free(&taken, x, y, w, h) {
+                    let p = CellPlace { x, y, w, h };
+                    mark(&mut taken, p);
+                    out[i] = Some(p);
+                    break 'find;
+                }
+            }
+        }
+    }
+    let places: Vec<CellPlace> = out.into_iter().flatten().collect();
+    let rows = places.iter().map(|p| p.y + p.h).max().unwrap_or(0);
+    (places, rows)
+}
+
 // ───────────────────────── progress (年度進度) ─────────────────────────
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -732,6 +819,40 @@ mod tests {
         assert_eq!(q.str("content").len(), CONTENT_MAX);
         assert_eq!(q.extra["fields"], json!({}));
         assert_eq!(q.str("format"), "qr");
+    }
+
+    #[test]
+    fn board_clamps_and_lays_out() {
+        let mut b = Widget { id: "w_b".into(), kind: "board".into(), ..Default::default() };
+        b.extra = json!({"cols": 9, "cells": [
+            {"key":"c1","type":"countdown","w":2,"h":1},
+            {"key":"c2","type":"clock","w":2,"h":1},
+            {"key":"c3","type":"ai","w":9,"h":0,"label":"x".repeat(40)},
+            {"key":"c4","type":"code","x":3,"y":2,"w":2,"h":2},
+            {"key":"c5","type":"bt"},
+            5
+        ]}).as_object().unwrap().clone();
+        b.clamp();
+        assert_eq!(b.extra["cols"], 6);
+        let cells = b.extra["cells"].as_array().unwrap();
+        assert_eq!(cells.len(), 5);
+        assert_eq!(cells[2]["w"], 6);
+        assert_eq!(cells[2]["h"], 1);
+        assert_eq!(cells[2]["label"].as_str().unwrap().chars().count(), 30);
+        b.extra.insert("cols".into(), json!(4));
+        let (p, rows) = board_layout(&b);
+        // c4 asks for x 3 with width 2: moved to x 2, placed first at row 2.
+        assert_eq!(p[3], CellPlace { x: 2, y: 2, w: 2, h: 2 });
+        assert_eq!(p[0], CellPlace { x: 0, y: 0, w: 2, h: 1 });
+        assert_eq!(p[1], CellPlace { x: 2, y: 0, w: 2, h: 1 });
+        assert_eq!(p[2], CellPlace { x: 0, y: 1, w: 4, h: 1 });
+        assert_eq!(p[4], CellPlace { x: 0, y: 2, w: 1, h: 1 });
+        assert_eq!(rows, 4);
+        // An overlapping fixed cell falls back to the first free spot.
+        b.extra["cells"] = json!([{"x":0,"y":0,"w":2,"h":2},{"x":1,"y":1,"w":1,"h":1}]);
+        let (p, rows) = board_layout(&b);
+        assert_eq!(p[1], CellPlace { x: 2, y: 0, w: 1, h: 1 });
+        assert_eq!(rows, 2);
     }
 
     #[test]

@@ -526,6 +526,14 @@ body.report { display: block; padding: 22px 24px; overflow: auto; }
   --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --line: #2f2758; --track: #3a3070; --tile: #2a2252;
   background: rgba(31, 24, 64, 0.97); border-radius: 22px; padding: 18px 20px; color: var(--fg); box-shadow: 0 14px 34px -18px rgba(18, 13, 38, 0.7);
 }
+/* 組合看板: the preview goes above the form, as wide as the page. */
+.wed.board { grid-template-columns: 1fr; }
+.wed.board .wed-side { order: -1; position: static; }
+.wed.board .wprev-card { max-width: 560px; }
+.wentry.on { border-color: var(--accent); }
+#wCells .wentry { cursor: pointer; }
+.wcellform { display: grid; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card-2); }
+.wcolor.auto { background: var(--field); color: var(--fg-2); font-size: 11px; font-weight: 800; }
 @media (max-width: 760px) {
   .wed { grid-template-columns: 1fr; }
   .wed-side { position: static; }

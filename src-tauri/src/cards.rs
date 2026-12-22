@@ -25,6 +25,14 @@ fn label(id: &str) -> String {
     format!("{PREFIX}{id}")
 }
 
+/// A 組合看板 card: 80 px squares, 8 px apart, around the grid 20 px sides and a 64 px header +
+/// padding (same as `baseSize` in src/card.js).
+pub fn board_size(w: &dwbar_core::widgets::Widget) -> (u32, u32) {
+    let cols = w.extra.get("cols").and_then(|c| c.as_f64()).map_or(4, |c| (c.round() as i64).clamp(2, 6) as u32);
+    let rows = (dwbar_core::widgets::board_layout(w).1 as u32).clamp(1, 8);
+    (40 + cols * 80 + (cols - 1) * 8, 64 + rows * 80 + (rows - 1) * 8)
+}
+
 /// A new card's size for this kind of widget (logical px).
 fn default_size(kind: &str, zones: usize) -> (u32, u32) {
     match kind {
@@ -138,7 +146,8 @@ pub async fn card_set(app: AppHandle, id: String, on: bool) -> Result<(), String
             (true, None) => return Err("no_widget".into()),
             (true, Some(w)) if !s.config.cards.iter().any(|c| c.id == id) => {
                 let zones = w.extra.get("zones").and_then(|z| z.as_array()).map_or(1, Vec::len);
-                Some((default_size(&w.kind, zones), s.config.cards.len()))
+                let size = if w.kind == "board" { board_size(&w) } else { default_size(&w.kind, zones) };
+                Some((size, s.config.cards.len()))
             }
             _ => None,
         }

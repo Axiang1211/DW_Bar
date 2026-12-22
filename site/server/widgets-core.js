@@ -1,4 +1,4 @@
-// DW Bar 2.0.3 小工具 (widgets) — pure helpers, no Cloudflare imports (unit-tested by
+// DW Bar 2.0.3 小工具 (widgets; 組合看板 since 2.0.6) — pure helpers, no Cloudflare imports (unit-tested by
 // site/test/widgets.test.js): PUT /api/widgets body validation and the merge.
 //
 // Contract: docs/widgets-2.0.3.md (shared with the desktop and iOS apps; the merge must stay
@@ -96,6 +96,22 @@ const PER_KIND = {
   },
   progress(w) {
     strings(w, { period: 16, start: 10, end: 10 });
+  },
+  // 組合看板 (2.0.6): a grid of cells.
+  board(w) {
+    numbers(w, { cols: [2, 6] });
+    if (!('cells' in w)) return;
+    if (!Array.isArray(w.cells)) return void delete w.cells;
+    w.cells = w.cells
+      .filter(isObj)
+      .slice(0, 16)
+      .map((c) => {
+        const out = { ...c };
+        strings(out, { key: 40, type: 16, ref: 40, agent: 32, device: 64, id: 80, style: 16, color: 16, label: 30 });
+        numbers(out, { x: [-1, 63], y: [-1, 63], w: [1, 6], h: [1, 4], zone: [0, 3] });
+        for (const k of ['show_label', 'show_value', 'show_icon']) bool(out, k);
+        return out;
+      });
   },
 };
 
