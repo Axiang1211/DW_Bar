@@ -7,12 +7,14 @@ struct BoardFields: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var tools: WidgetsStore
     @Binding var item: ToolItem
-    @State private var editing: CellKey?
+    /// The cell open in the cell editor. Owned by ToolEditor, which pushes the editor from the
+    /// Form itself: a sheet presented from inside the Form's lazy rows closed every sheet.
+    @Binding var editing: CellKey?
     @State private var medium = false
     @State private var drag: CellDrag?
     @State private var editMode: EditMode = .inactive
 
-    struct CellKey: Identifiable { var id: String }
+    struct CellKey: Identifiable, Hashable { var id: String }
 
     struct CellDrag: Equatable {
         var key: String
@@ -74,18 +76,6 @@ struct BoardFields: View {
             Text("版面")
         } footer: {
             Text("自動排列會照清單的順序，從左上角開始放進空位。中尺寸顯示前 2 列，大尺寸顯示前 4 列。")
-        }
-        .sheet(item: $editing) { key in
-            NavigationStack {
-                CellEditor(cell: binding(key.id), cols: item.cols, context: context(Date())) {
-                    item.cells = item.cells.filter { $0.key != key.id }
-                    editing = nil
-                } done: {
-                    editing = nil
-                }
-            }
-            .environmentObject(model)
-            .environmentObject(tools)
         }
     }
 
@@ -167,14 +157,15 @@ struct BoardFields: View {
         item.cells = cells
     }
 
-    private func binding(_ key: String) -> Binding<BoardCell> {
+    /// One cell of the board being edited, read and written in place.
+    static func cellBinding(_ item: Binding<ToolItem>, key: String) -> Binding<BoardCell> {
         Binding(get: {
-            item.cells.first { $0.key == key } ?? BoardCell(type: .countdown)
+            item.wrappedValue.cells.first { $0.key == key } ?? BoardCell(type: .countdown)
         }, set: { new in
-            var cells = item.cells
+            var cells = item.wrappedValue.cells
             if let i = cells.firstIndex(where: { $0.key == key }) {
                 cells[i] = new
-                item.cells = cells
+                item.wrappedValue.cells = cells
             }
         })
     }
