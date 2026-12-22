@@ -4,7 +4,7 @@
 
 外圈上半弧是 **5 小時額度**，內圈是 **每週額度**，綠／黃／紅代表剩多少。滑鼠移到圖示上會跳出用量小卡（5 小時、每週、餘額），點一下開設定。
 
-> 目前版本 **v2.0.4**：Windows 上 AirPods 連線時，工作列上方會跳出左右耳和充電盒的電量動畫，每款 AirPods 有自己的圖和特效（設定 → 一般可關閉或預覽）；iPhone 版各處電量加上充電圖示。v2.0.3 新增「小工具」（倒數日、電量｜AI、QR／條碼、世界時鐘、番茄鐘、年度進度），三端同步，可放上工作列、電腦桌面和 iPhone 小組件。v2.0 起全新「夜紫琥珀」設計，Windows、Mac、iPhone 三端用同一套顏色、元件和新 logo；用量面板、小卡和小組件改成粗圓頭額度條；電腦端設定正式加入「iPhone」同步頁；Mac 選單列改用單色圖示。已上架 **[Microsoft Store](https://apps.microsoft.com/detail/9PK1N7M4P647)**，支援繁體中文、簡體中文、英文；支援 Claude、Codex（ChatGPT）、Gemini、Antigravity、Cursor、Windsurf、DeepSeek（DSH）。自動偵測已安裝的 App，在 DW Bar 內連結帳號即可顯示用量。
+> 目前版本 **v2.0.5**：電腦或手機斷線時，裝置頁、總覽和小工具顯示「斷線」，不再顯示舊的電量和藍牙電量。v2.0.4 Windows 上 AirPods 連線時，工作列上方會跳出左右耳和充電盒的電量動畫，每款 AirPods 有自己的圖和特效（設定 → 一般可關閉或預覽）；iPhone 版各處電量加上充電圖示。v2.0.3 新增「小工具」（倒數日、電量｜AI、QR／條碼、世界時鐘、番茄鐘、年度進度），三端同步，可放上工作列、電腦桌面和 iPhone 小組件。v2.0 起全新「夜紫琥珀」設計，Windows、Mac、iPhone 三端用同一套顏色、元件和新 logo；用量面板、小卡和小組件改成粗圓頭額度條；電腦端設定正式加入「iPhone」同步頁；Mac 選單列改用單色圖示。已上架 **[Microsoft Store](https://apps.microsoft.com/detail/9PK1N7M4P647)**，支援繁體中文、簡體中文、英文；支援 Claude、Codex（ChatGPT）、Gemini、Antigravity、Cursor、Windsurf、DeepSeek（DSH）。自動偵測已安裝的 App，在 DW Bar 內連結帳號即可顯示用量。
 
 ## 下載安裝（不用裝任何開發工具）
 
