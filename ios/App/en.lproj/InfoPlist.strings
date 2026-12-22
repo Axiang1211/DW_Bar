@@ -1,0 +1,2 @@
+/* Permission texts (2.0.7) */
+"NSBluetoothAlwaysUsageDescription" = "DW Bar uses Bluetooth to read the battery of the mice, keyboards, bands, headphones and other devices connected to this device, and syncs it to your other signed-in devices.";

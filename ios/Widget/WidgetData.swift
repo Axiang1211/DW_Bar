@@ -30,6 +30,7 @@ enum WidgetLoader {
             return store.isDemo ? .ready(.demo(), fetched: Date(), error: nil, demo: true) : .signedOut
         }
         if network {
+            await uploadThisDevice()
             do {
                 let s = try await API.state(timeout: 12)
                 store.save(state: s)
@@ -50,6 +51,17 @@ enum WidgetLoader {
         return .waiting(nil)
     }
 
+    /// iOS runs the widget about every 15 to 60 minutes while it is on the screen, so it also
+    /// uploads this device's battery then: the other devices stay current with the app closed.
+    /// Several widgets reload together; one upload in 10 minutes is enough.
+    private static func uploadThisDevice() async {
+        do {
+            if try await DeviceUploader.upload(gap: 10 * 60, timeout: 8) { AppLog.write("[widget] battery uploaded") }
+        } catch {
+            AppLog.write("[widget] battery upload failed: \(error)")
+        }
+    }
+
     /// The gallery and placeholders: sample numbers.
     static var sample: WidgetFeed { .ready(.demo(), fetched: Date(), error: nil, demo: true) }
 
@@ -66,7 +78,10 @@ enum WidgetLoader {
                     dates.append(r.addingTimeInterval(-24 * 3600))
                 }
             }
-            if let u = d.updatedDate { dates.append(u.addingTimeInterval(50 * 60 + 1)) }
+            if let u = d.updatedDate {
+                dates.append(u.addingTimeInterval(50 * 60 + 1))
+                if !d.isComputer { dates.append(u.addingTimeInterval(DeviceInfo.phoneBatteryAge + 1)) }
+            }
         }
         var out: [Date] = []
         for d in dates.filter({ $0 >= now && $0 <= horizon }).sorted() {

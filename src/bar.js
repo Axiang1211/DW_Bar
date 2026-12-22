@@ -7,6 +7,7 @@ export const GLYPHS = {
   monitor: `<rect x="31" y="35" width="38" height="25" rx="3"/><path d="M44 66h12M50 60v6"/>`,
   laptop: `<rect x="33" y="37" width="34" height="22" rx="3"/><path d="M27 64h46"/>`,
   phone: `<rect x="39" y="30" width="22" height="40" rx="5"/><path d="M47 64h6"/>`,
+  tablet: `<rect x="33" y="29" width="34" height="42" rx="4"/><path d="M46 65h8"/>`,
   headphones: `<path d="M33 60v-8a17 17 0 0 1 34 0v8"/><rect x="29" y="56" width="9" height="14" rx="3"/><rect x="62" y="56" width="9" height="14" rx="3"/>`,
   mouse: `<rect x="38" y="31" width="24" height="38" rx="12"/><path d="M50 37v8"/>`,
   keyboard: `<rect x="27" y="38" width="46" height="25" rx="4"/><path d="M35 46h2M43 46h2M51 46h2M59 46h2M65 46h1M37 55h26"/>`,

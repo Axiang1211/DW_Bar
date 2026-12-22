@@ -229,3 +229,19 @@ test('retention deadlines', () => {
   assert.equal(nextDue({ devices: [], sessions: [{ used: NOW }], seen: NOW }), NOW + SESSION_TTL_MS);
   assert.equal(nextDue({ devices: [], sessions: [], seen: NOW }), NOW + ACCOUNT_IDLE_MS);
 });
+
+test('PUT body from an iPhone: Bluetooth devices, one without a battery level', () => {
+  const r = parsePut({
+    name: 'iPad', os: 'ios', kind: 'phone', app_version: '2.0.7',
+    snapshot: {
+      v: 2, at: 1_797_000_000, battery: { percent: 64, charging: true }, agents: [],
+      bluetooth: [
+        { id: 'bt:6f1c2a34-9b0e-4c55-8a1d-0f3e5d7c9b21', name: 'MX Master 3S', kind: 'mouse', percent: 70, charging: false },
+        { id: 'bt:ac800a010203', name: 'AirPods Pro', kind: 'headphones', percent: null, charging: false },
+      ],
+    },
+  });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.put.snapshot.battery, { percent: 64, charging: true });
+  assert.deepEqual(r.put.snapshot.bluetooth.map((b) => [b.name, b.percent]), [['MX Master 3S', 70], ['AirPods Pro', null]]);
+});

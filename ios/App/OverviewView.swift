@@ -283,7 +283,7 @@ struct EmptyUsageCard: View {
     }
 }
 
-/// 裝置電量: each computer's battery and each Bluetooth device, as chips.
+/// 裝置電量: every device's battery (computers, iPhones, iPads) and each Bluetooth device, as chips.
 struct BatteryStrip: View {
     @EnvironmentObject private var model: AppModel
 
@@ -335,20 +335,20 @@ struct BatteryStrip: View {
         var out: [Chip] = []
         let now = Date()
         let devices = model.state?.sortedDevices ?? []
-        for d in devices where d.isComputer {
-            if !d.isOnline(at: now) {
+        for d in devices where d.id != model.deviceId {
+            if !d.hasFreshBattery(at: now) {
                 // Offline: its battery is old, so say 斷線 instead of a number.
-                if d.snapshot != nil {
+                if d.isComputer ? d.snapshot != nil : d.snapshot?.battery != nil {
                     out.append(Chip(id: d.id, name: d.name, value: String(localized: "斷線"), color: Palette.muted))
                 }
             } else if let b = d.snapshot?.battery {
                 out.append(Chip(id: d.id, name: d.name, value: "\(b.percent)%", color: color(b.percent), charging: b.charging))
-            } else if d.snapshot != nil {
+            } else if d.isComputer, d.snapshot != nil {
                 out.append(Chip(id: d.id, name: d.name, value: String(localized: "接電源"), color: Palette.ok))
             }
         }
         let online = Set(devices.filter { $0.isOnline(at: now) }.map(\.id))
-        // Only Bluetooth devices read by a computer that is online now.
+        // Only Bluetooth devices read by a device that is online now.
         for item in model.state?.bluetooth() ?? [] where online.contains(item.sourceId) {
             if let p = item.device.percent {
                 out.append(Chip(id: item.id, name: item.device.name, value: "\(p)%", color: color(p), charging: item.device.charging == true))

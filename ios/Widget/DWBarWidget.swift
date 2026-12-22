@@ -32,7 +32,7 @@ struct DWBarBluetoothWidget: Widget {
             BluetoothWidgetView(entry: entry)
         }
         .configurationDisplayName("藍牙裝置")
-        .description("各台電腦讀到的藍牙裝置電量。")
+        .description("電腦、iPhone 和 iPad 連接的藍牙裝置電量。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

@@ -146,8 +146,9 @@ pub struct BluetoothV2 {
     pub name: String,
     #[serde(default)]
     pub kind: String,
+    /// `None`: connected, but its battery can't be read (an iPhone's headphones, 2.0.7).
     #[serde(default)]
-    pub percent: u8,
+    pub percent: Option<u8>,
     #[serde(default)]
     pub charging: bool,
 }
@@ -264,7 +265,8 @@ mod tests {
                "agents":[{"agent":"claude","name":"Claude","ok":true,"updated":90,"account":"0123456789abcdef",
                  "windows":[{"period":"five_hour","label":"5 小時","group":null,"used":12.5,"resets_at":200}]},
                  {"broken":true}],
-               "bluetooth":[{"id":"bt:1","name":"AirPods","kind":"headphones","percent":70,"charging":false}]}},
+               "bluetooth":[{"id":"bt:1","name":"AirPods","kind":"headphones","percent":70,"charging":false},
+                 {"id":"bt:2","name":"WH-1000XM5","kind":"headphones","percent":null,"charging":false}]}},
             {"id":"b","name":"iPhone","os":"ios","kind":"phone","updated":10,"online":false,"snapshot":"garbage"},
             {"no_id":1}]}"#;
         let s = StateResponse::parse(body).unwrap();
@@ -272,7 +274,8 @@ mod tests {
         let snap = s.devices[0].snapshot.as_ref().unwrap();
         assert_eq!(snap.agents.len(), 1);
         assert_eq!(snap.agents[0].windows[0].used, 12.5);
-        assert_eq!(snap.bluetooth[0].percent, 70);
+        assert_eq!(snap.bluetooth[0].percent, Some(70));
+        assert_eq!(snap.bluetooth[1].percent, None, "connected, battery unknown");
         assert!(s.devices[1].snapshot.is_none());
         assert!(StateResponse::parse("not json").is_none());
         let a = AccountInfo::parse(r#"{"id":"x","email":"a@b.c","providers":["google","apple"],"created":5,"devices":[]}"#).unwrap();
