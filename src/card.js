@@ -1,8 +1,8 @@
-// 桌面浮動小卡 (2.0.3): one widget on the desktop. The window is `card-<id>`, the page `card.html?id=<id>`.
+// 桌面浮動小卡 (2.0.3; 組合看板 2.0.6): one widget on the desktop. The window is `card-<id>`, the page `card.html?id=<id>`.
 // Drag to move (unless locked); hover for 鎖定 / 透明度 / 大小 / 移除 (right-click keeps them shown).
 import { $, invoke, listen, setLang, localizePage, t } from "./common.js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { cardHTML, findWidget, codeOf, copyCodeImage, widgetName } from "./widgets.js";
+import { cardHTML, findWidget, codeOf, copyCodeImage, widgetName, boardLayout } from "./widgets.js";
 
 const id = new URLSearchParams(location.search).get("id") || location.hash.slice(1);
 let state = null;
@@ -10,6 +10,12 @@ const card = $("#card");
 
 /** A new card's size per kind (same as src-tauri/src/cards.rs), for the 大小 steps. */
 function baseSize(w) {
+  if (w?.kind === "board") {
+    // Same as board_size in src-tauri/src/cards.rs: 80 px squares, 8 px apart.
+    const { cols, rows } = boardLayout(w);
+    const r = Math.min(8, Math.max(1, rows));
+    return [40 + cols * 80 + (cols - 1) * 8, 64 + r * 80 + (r - 1) * 8];
+  }
   const zones = Math.min(4, Math.max(1, (w?.zones || []).length));
   return {
     countdown: [300, 168], mix: [300, 250], code: [280, 330], clock: [300, 64 + 46 * zones], pomodoro: [260, 200], progress: [260, 190],
@@ -66,6 +72,9 @@ card.addEventListener("click", async (e) => {
   const p = e.target.closest("[data-pomo]");
   if (p) return invoke("pomodoro_action", { id, action: p.dataset.pomo });
   if (e.target.closest(".wc-code")) return invoke("open_panel", { agent: null, widget: id });
+  // 組合看板: a code cell opens that code large.
+  const o = e.target.closest("[data-open]");
+  if (o) return invoke("open_panel", { agent: null, widget: o.dataset.open });
 });
 $("#tLock").addEventListener("click", () => invoke("card_update", { id, locked: !cfg().locked }));
 $("#tOpacity").addEventListener("click", () => {

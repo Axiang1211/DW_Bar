@@ -183,3 +183,19 @@ test('store: a merge past the limits is refused and nothing changes', async () =
   assert.deepEqual(db.widgetsPut('iphone-0001', put(doc(second)).doc, NOW), { ok: false, error: 'too_large' });
   assert.equal(db.widgetsGet(NOW).doc.items.length, 150);
 });
+
+test('parse: board cells are clamped and trimmed, unknown fields kept', () => {
+  const cells = Array.from({ length: 20 }, (_, i) => ({ key: `c_${i}`, type: 'ai', agent: 'claude', w: 9, h: 0, x: -5, y: 99, zone: 7, label: 'x'.repeat(50), show_label: 'yes', beam: 1 }));
+  const r = put(doc([w('w_b', { kind: 'board', cols: 12, cells: [...cells, 5] })]));
+  assert.equal(r.ok, true);
+  const b = r.doc.items[0];
+  assert.equal(b.cols, 6);
+  assert.equal(b.cells.length, 16);
+  const c = b.cells[0];
+  assert.deepEqual([c.w, c.h, c.x, c.y, c.zone], [6, 1, -1, 63, 3]);
+  assert.equal(c.label.length, 30);
+  assert.equal('show_label' in c, false, 'a non-boolean flag is removed');
+  assert.equal(c.beam, 1, 'unknown cell fields are kept');
+  const bad = put(doc([w('w_c', { kind: 'board', cells: 'nope' })]));
+  assert.equal('cells' in bad.doc.items[0], false);
+});

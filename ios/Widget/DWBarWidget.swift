@@ -43,12 +43,20 @@ struct DWBarWidgets: WidgetBundle {
         DWBarUsageWidget()
         DWBarRingWidget()
         DWBarBluetoothWidget()
+        // A bundle's builder takes at most 10 widgets, so the 小工具 come as a bundle of their own.
+        DWBarToolWidgets().body
+    }
+}
+
+struct DWBarToolWidgets: WidgetBundle {
+    var body: some Widget {
         DWBarCountdownWidget()
         DWBarMixWidget()
         DWBarCodeWidget()
         DWBarClockWidget()
         DWBarPomodoroWidget()
         DWBarProgressWidget()
+        DWBarBoardWidget()
     }
 }
 

@@ -4,7 +4,7 @@
 import { t, locale, AGENTS, gauge, level, logoOnly } from "./common.js";
 import { encode, svg as codeSVG, canvas as codeCanvas } from "./codes.js";
 
-export const WKINDS = ["countdown", "mix", "code", "clock", "pomodoro", "progress"];
+export const WKINDS = ["countdown", "mix", "code", "clock", "pomodoro", "progress", "board"];
 /** Kinds that can be a capsule block (mix is what the capsule already shows). */
 export const BAR_KINDS = ["countdown", "code", "clock", "pomodoro", "progress"];
 export const KIND_NAME = {
@@ -14,6 +14,7 @@ export const KIND_NAME = {
   clock: "世界時鐘",
   pomodoro: "番茄鐘",
   progress: "年度進度",
+  board: "組合看板",
 };
 export const KIND_DESC = {
   countdown: "距離某一天還有幾天，或已經過了幾天",
@@ -22,6 +23,7 @@ export const KIND_DESC = {
   clock: "最多 4 個時區的時間",
   pomodoro: "專注與休息的計時器",
   progress: "今年、這個月、這週或今天過了多少",
+  board: "倒數、AI、藍牙、條碼、時鐘和年度進度放在同一張大卡，自由排列",
 };
 export const COLORS = { amber: "#f8a628", purple: "#8c7cf0", green: "#2fb86e", red: "#ee5a47", blue: "#4f9dff" };
 
@@ -49,6 +51,7 @@ export function defaults(kind) {
     case "clock": return { zones: [], h24: true };
     case "pomodoro": return { work: 25, short: 5, long: 15, rounds: 4 };
     case "progress": return { period: "year", start: "", end: "" };
+    case "board": return { cols: 4, cells: [] };
     default: return {};
   }
 }
@@ -323,6 +326,8 @@ const G = {
   pomodoro: `<circle cx="50" cy="56" r="27"/><path d="M50 29v-9M38 28l12 7 12-7"/>`,
   mix: `<rect x="16" y="34" width="56" height="32" rx="8"/><path d="M80 44v12M30 44v12M42 44v12"/>`,
   progress: `<circle cx="50" cy="50" r="30"/><path d="M50 20a30 30 0 0 1 30 30"/>`,
+  board: `<rect x="18" y="18" width="28" height="28" rx="6"/><rect x="54" y="18" width="28" height="28" rx="6"/><rect x="18" y="54" width="64" height="28" rx="6"/>`,
+  sparkles: `<path d="M50 18l7 18 18 7-18 7-7 18-7-18-18-7 18-7z"/><path d="M78 66l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>`,
   monitor: `<rect x="22" y="26" width="56" height="38" rx="5"/><path d="M40 76h20M50 64v12"/>`,
   laptop: `<rect x="26" y="30" width="48" height="32" rx="4"/><path d="M18 70h64"/>`,
   phone: `<rect x="36" y="20" width="28" height="60" rx="7"/><path d="M46 72h8"/>`,
@@ -466,6 +471,8 @@ export function cardHTML(w0, state, opts = {}) {
         <div class="wr">${ringSVG(p?.fraction ?? 0, COLORS.amber, "wring big")}
         <span class="wr-t"><b>${esc(t("{what}已過 {n}%", { what, n: Math.floor((p?.fraction ?? 0) * 100) }))}</b><small>${esc(p ? (w.period === "day" ? t("還剩 {h} 小時", { h: Math.max(0, Math.ceil((p.end - now) / 3600000)) }) : t("還剩 {n} 天", { n: left })) : t("請設定開始和結束日期"))}</small></span></div>`;
     }
+    case "board":
+      return `${head(glyph("board"))}${boardHTML(w, state, now)}`;
     default:
       return `${head(glyph("countdown"))}<p class="wc-cap">${esc(t("這個小工具需要較新版本的 DW Bar"))}</p>`;
   }
@@ -509,4 +516,268 @@ export function blockParts(w0, state, nowMs = Date.now()) {
     default:
       return { glyph: glyph("countdown"), text: widgetName(w), title: widgetName(w) };
   }
+}
+
+// ───────── 組合看板 (2.0.6) ─────────
+// One large card: cells on a grid, each showing a countdown, an AI, a Bluetooth device, a battery,
+// a code, a clock or a progress in its own style. Layout rules: docs/widgets-2.0.3.md
+// ("組合看板 layout"), the same as `dwbar_core::widgets::board_layout` and iOS `BoardLayout`.
+
+export const CELL_TYPES = ["countdown", "ai", "bt", "battery", "code", "clock", "progress"];
+export const CELL_NAME = { countdown: "倒數日", ai: "AI 用量", bt: "藍牙裝置", battery: "裝置電量", code: "QR／條碼", clock: "時鐘", progress: "年度進度" };
+/** Styles per cell type; the first is the default. */
+export const VALUE_STYLES = [["ring", "圓環"], ["bar", "進度條"], ["number", "大數字"], ["text", "一行文字"], ["dots", "點點"]];
+export const CELL_STYLES = {
+  countdown: ["number", "ring", "bar", "text", "dots"],
+  ai: ["ring", "bar", "number", "text", "dots"],
+  bt: ["ring", "bar", "number", "text", "dots"],
+  battery: ["ring", "bar", "number", "text", "dots"],
+  progress: ["ring", "bar", "number", "text", "dots"],
+  clock: ["digital", "analog", "list"],
+  code: ["code", "label"],
+};
+export const STYLE_NAME = { ring: "圓環", bar: "進度條", number: "大數字", text: "一行文字", dots: "點點", digital: "數字時鐘", analog: "指針時鐘", list: "所有時區", code: "條碼／QR", label: "名稱" };
+export const BOARD_MAX_CELLS = 16;
+
+const cnum = (v, d) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : d);
+const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+export const boardCols = (w) => clampN(cnum(w?.cols, 4), 2, 6);
+
+/** A new cell (contract defaults). */
+export function newCell(type, extra = {}) {
+  const big = type === "code" ? 2 : 1;
+  return { key: newId("c_"), type, ref: "", x: -1, y: -1, w: type === "countdown" || type === "clock" || type === "progress" ? 2 : big, h: big, style: (CELL_STYLES[type] || ["ring"])[0], color: "auto", label: "", show_label: true, show_value: true, show_icon: true, ...extra };
+}
+
+/** Where each cell sits: { places: [{x,y,w,h}|null per cell], rows, cols }. */
+export function boardLayout(w) {
+  const cols = boardCols(w);
+  const cells = (Array.isArray(w?.cells) ? w.cells : []).slice(0, BOARD_MAX_CELLS);
+  const taken = [];
+  const free = (x, y, cw, ch) => {
+    for (let r = y; r < y + ch; r++) for (let c = x; c < x + cw; c++) if (taken[r]?.[c]) return false;
+    return true;
+  };
+  const mark = (p) => {
+    for (let r = p.y; r < p.y + p.h; r++) {
+      taken[r] ||= new Array(cols).fill(false);
+      for (let c = p.x; c < p.x + p.w; c++) taken[r][c] = true;
+    }
+  };
+  const size = (c) => [clampN(cnum(c?.w, 1), 1, cols), clampN(cnum(c?.h, 1), 1, 4)];
+  const places = cells.map(() => null);
+  cells.forEach((c, i) => {
+    if (!c || typeof c !== "object") return;
+    const x = cnum(c.x, -1);
+    const y = cnum(c.y, -1);
+    if (x < 0 || y < 0) return;
+    const [cw, ch] = size(c);
+    const p = { x: Math.min(x, cols - cw), y: Math.min(y, 63), w: cw, h: ch };
+    if (free(p.x, p.y, cw, ch)) {
+      mark(p);
+      places[i] = p;
+    }
+  });
+  cells.forEach((c, i) => {
+    if (places[i] || !c || typeof c !== "object") return;
+    const [cw, ch] = size(c);
+    for (let y = 0; y < 200; y++) {
+      for (let x = 0; x <= cols - cw; x++) {
+        if (free(x, y, cw, ch)) {
+          places[i] = { x, y, w: cw, h: ch };
+          mark(places[i]);
+          return;
+        }
+      }
+    }
+  });
+  const rows = places.reduce((m, p) => (p ? Math.max(m, p.y + p.h) : m), 0);
+  return { places, rows, cols };
+}
+
+/** The saved 小工具 a cell shows ("" ref = the first of its kind). */
+function cellRef(cell, state, kind) {
+  const items = sorted(state?.widgets?.items || []).filter((x) => x.kind === kind);
+  return items.find((x) => x.id === cell.ref) || (cell.ref ? null : items[0]) || null;
+}
+
+const LV_VAR = { ok: "var(--ok)", warn: "var(--warn)", crit: "var(--crit)", off: "var(--fg-3)", none: "var(--fg-3)" };
+
+/**
+ * What a cell shows now: { name, fraction (0..1 | null), text, unit, color, icon, offline, item, missing }.
+ * `missing`: the thing it points to isn't there (deleted, not connected).
+ */
+export function cellData(cell, state, now = new Date()) {
+  const own = COLORS[cell.color];
+  const out = { name: "", fraction: null, text: "—", unit: "", color: own || COLORS.amber, icon: glyph("countdown"), offline: false, item: null, missing: false };
+  switch (cell.type) {
+    case "countdown": {
+      const it = cellRef(cell, state, "countdown");
+      if (!it) return { ...out, name: t("倒數日"), missing: true };
+      const v = withDefaults(it);
+      const c = countdownOf(v, now);
+      const words = countdownWords(c);
+      const color = own || COLORS[v.color] || COLORS.amber;
+      const fraction = c ? (c.progress != null ? c.progress : c.up ? 1 : 1 - Math.min(c.days, 100) / 100) : null;
+      return { ...out, item: v, name: widgetName(v), fraction, text: c?.up && !c.today ? `${t("已經")} ${words.num}` : words.num, unit: words.unit, color, icon: glyph("countdown", color) };
+    }
+    case "progress": {
+      const it = cellRef(cell, state, "progress") || (cell.ref ? null : { kind: "progress", period: "year" });
+      if (!it) return { ...out, name: t("年度進度"), missing: true };
+      const v = withDefaults(it);
+      const p = progressOf(v, now);
+      const n = Math.floor((p?.fraction ?? 0) * 100);
+      const name = v.name || (v.period === "year" ? t("{y} 年", { y: now.getFullYear() }) : t(PERIOD_NAME[v.period] || "今年"));
+      return { ...out, item: v, name, fraction: p?.fraction ?? null, text: String(n), unit: "%", icon: glyph("progress", out.color) };
+    }
+    case "ai":
+    case "bt":
+    case "battery": {
+      const [row] = mixRows({ entries: [cell.type === "ai" ? { type: "ai", agent: cell.agent || "", device: cell.device || "" } : cell.type === "bt" ? { type: "bt", device: cell.device || "", id: cell.id || "" } : { type: "battery", device: cell.device || "this" }] }, state);
+      const lv = row.type === "ai" ? row.level : level(row.percent);
+      const color = own || LV_VAR[lv] || LV_VAR.none;
+      const icon = row.type === "ai" ? `<span class="wb-ai">${logoOnly(row.agent || "x")}</span>` : glyph(row.glyph || "headphones");
+      const pct = row.percent;
+      const text = row.offline ? t("斷線") : pct == null ? "—" : row.charging && pct >= 100 ? t("插電") : String(Math.round(pct));
+      const unit = row.offline || pct == null || (row.charging && pct >= 100) ? "" : "%";
+      return { ...out, name: row.name || t(CELL_NAME[cell.type]), fraction: pct == null ? null : pct / 100, text, unit, color, icon, offline: !!row.offline, charging: !!row.charging, missing: cell.type === "ai" && pct == null && !row.level };
+    }
+    case "clock": {
+      const it = cellRef(cell, state, "clock");
+      const v = withDefaults(it || { kind: "clock" });
+      const zones = (v.zones || []).length ? v.zones : [{ tz: Intl.DateTimeFormat().resolvedOptions().timeZone, label: "" }];
+      const z = zones[clampN(cnum(cell.zone, 0), 0, zones.length - 1)];
+      return { ...out, item: v, zones, zone: z, name: z.label || tzCity(z.tz), text: zoneTime(z.tz, v.h24 !== false, now), color: own || "var(--fg)", icon: glyph("clock", own || "") };
+    }
+    case "code": {
+      const it = cellRef(cell, state, "code");
+      if (!it) return { ...out, name: t("QR／條碼"), missing: true, icon: glyph("code") };
+      const v = withDefaults(it);
+      return { ...out, item: v, name: widgetName(v), icon: kindGlyph(v, own || COLORS.amber), code: codeOf(v) };
+    }
+    default:
+      return { ...out, name: t("這個格子需要較新版本的 DW Bar"), missing: true };
+  }
+}
+
+/** The hours and minutes of `tz` now, for the analog face. */
+function zoneHM(tz, now) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).formatToParts(now);
+    const get = (k) => +(parts.find((p) => p.type === k)?.value || 0);
+    return [get("hour"), get("minute")];
+  } catch {
+    return [now.getHours(), now.getMinutes()];
+  }
+}
+
+export function analogSVG(tz, now = new Date(), color = "currentColor") {
+  const [h, m] = zoneHM(tz, now);
+  const ha = ((h % 12) + m / 60) * 30;
+  const ma = m * 6;
+  const ticks = Array.from({ length: 12 }, (_, i) => {
+    const a = (i * 30 * Math.PI) / 180;
+    const r1 = i % 3 ? 40 : 36;
+    return `<line x1="${50 + Math.sin(a) * r1}" y1="${50 - Math.cos(a) * r1}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}"/>`;
+  }).join("");
+  return `<svg class="wb-analog" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="var(--tile, #2a2252)" stroke="none"/>
+    <g stroke="var(--fg-3)" stroke-width="3" stroke-linecap="round">${ticks}</g>
+    <line x1="50" y1="50" x2="50" y2="25" stroke="${color}" stroke-width="7" stroke-linecap="round" transform="rotate(${ha} 50 50)"/>
+    <line x1="50" y1="50" x2="50" y2="12" stroke="${color}" stroke-width="4" stroke-linecap="round" transform="rotate(${ma} 50 50)"/>
+    <circle cx="50" cy="50" r="5" fill="var(--accent, #f8a628)"/></svg>`;
+}
+
+function dotsHTML(fraction, color) {
+  const n = 20;
+  const on = Math.round(clampN(fraction ?? 0, 0, 1) * n);
+  return `<span class="wb-dots">${Array.from({ length: n }, (_, i) => `<i${i < on ? ` style="background:${color}"` : ""}></i>`).join("")}</span>`;
+}
+
+/** One cell's HTML at its place. `opts.edit`: the settings preview (cells can be picked and dragged). */
+export function cellHTML(cell, place, d, opts = {}) {
+  const show = (k) => cell[k] !== false;
+  const name = String(cell.label || "").trim() || d.name;
+  const style = (CELL_STYLES[cell.type] || ["ring"]).includes(cell.style) ? cell.style : (CELL_STYLES[cell.type] || ["ring"])[0];
+  const pos = `grid-column:${place.x + 1} / span ${place.w};grid-row:${place.y + 1} / span ${place.h}`;
+  const big = place.w >= 2 && place.h >= 2 ? " big" : place.w >= 2 ? " wide" : place.h >= 2 ? " tall" : "";
+  const open = cell.type === "code" && d.item?.id && !opts.edit ? ` data-open="${esc(d.item.id)}"` : "";
+  const attrs = `class="wb-cell s-${style}${big}${d.missing ? " missing" : ""}${opts.selected ? " sel" : ""}" style="${pos}" data-cell="${esc(cell.key)}"${open}${opts.edit ? ` draggable="true"` : ""}`;
+  const label = show("show_label") ? `<span class="wb-name">${esc(name)}</span>` : "";
+  const icon = show("show_icon") ? `<span class="wb-icon">${d.icon}</span>` : "";
+  const value = show("show_value") ? `<b class="wb-val"${d.offline ? "" : ` style="color:${d.color}"`}>${esc(d.text)}${d.unit ? `<small>${esc(d.unit)}</small>` : ""}</b>` : "";
+  let body;
+  switch (style) {
+    case "ring": {
+      const v = clampN(d.fraction ?? 0, 0, 1) * 100;
+      body = `<span class="wb-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--track)" stroke-width="10"/>
+        <circle cx="50" cy="50" r="42" fill="none" stroke="${d.color}" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="${v} 100" transform="rotate(-90 50 50)"/></svg>${icon}</span>${value}${label}`;
+      break;
+    }
+    case "bar":
+      body = `<span class="wb-row">${icon}${label}<span class="grow"></span>${value}</span><span class="wbar wb-bar"><i style="width:${clampN(d.fraction ?? 0, 0, 1) * 100}%;background:${d.color}"></i></span>`;
+      break;
+    case "dots":
+      body = `<span class="wb-row">${icon}${label}<span class="grow"></span>${value}</span>${dotsHTML(d.fraction, d.color)}`;
+      break;
+    case "text":
+      body = `<span class="wb-row">${icon}${label}<span class="grow"></span>${value}</span>`;
+      break;
+    case "number":
+      body = `<span class="wb-row">${icon}${label}</span>${value}`;
+      break;
+    case "digital": {
+      const day = d.zone ? zoneDay(d.zone.tz) : "";
+      body = `<span class="wb-row">${icon}${label}</span>${show("show_value") ? `<b class="wb-val wb-time" style="color:${d.color}">${esc(d.text)}</b>` : ""}<span class="wb-sub">${esc(day)}</span>`;
+      break;
+    }
+    case "analog":
+      body = `${analogSVG(d.zone?.tz, opts.now || new Date(), d.color === "var(--fg)" ? "currentColor" : d.color)}${label}`;
+      break;
+    case "list": {
+      const h24 = d.item?.h24 !== false;
+      body = `<ul class="wz wb-zones">${(d.zones || []).map((z) => `<li><span class="wz-l"><b>${esc(z.label || tzCity(z.tz))}</b></span><b class="wz-t">${esc(zoneTime(z.tz, h24, opts.now || new Date()))}</b></li>`).join("")}</ul>`;
+      break;
+    }
+    case "code":
+      body = d.code ? `<span class="wb-code${d.code.kind === "bars" ? " bars" : ""}">${codeSVG(d.code)}</span>${label}` : `${icon}${label}<span class="wb-sub">${esc(t("還沒有存好的方案"))}</span>`;
+      break;
+    case "label":
+      body = `${icon}${label}<span class="wb-sub">${esc(t("點一下放大"))}</span>`;
+      break;
+    default:
+      body = `${icon}${label}`;
+  }
+  return `<div ${attrs}>${body}</div>`;
+}
+
+/** The grid of a 組合看板. `opts`: { edit, selected (cell key), maxRows }. */
+export function boardHTML(w, state, now = new Date(), opts = {}) {
+  const cells = (w.cells || []).slice(0, BOARD_MAX_CELLS);
+  const { places, rows, cols } = boardLayout(w);
+  const shownRows = opts.maxRows ? Math.min(rows, opts.maxRows) : rows;
+  const html = cells
+    .map((c, i) => {
+      const p = places[i];
+      if (!p || !c || (opts.maxRows && p.y + p.h > opts.maxRows)) return "";
+      return cellHTML(c, p, cellData(c, state, now), { ...opts, now, selected: opts.selected === c.key });
+    })
+    .join("");
+  const empty = cells.length ? "" : `<p class="wc-cap">${esc(t("還沒有格子。到設定的「小工具」頁加入倒數、AI、藍牙裝置……"))}</p>`;
+  return `<div class="wb${opts.edit ? " edit" : ""}" style="--cols:${cols};--rows:${Math.max(1, shownRows)}">${html}</div>${empty}`;
+}
+
+/** A new board's cells: what this computer and the account already have. */
+export function defaultBoardCells(state) {
+  const items = state?.widgets?.items || [];
+  const has = (k) => items.some((x) => x.kind === k);
+  const cells = [newCell("countdown"), newCell("clock")];
+  const ais = [...new Set([...(state?.quotas || []).filter((q) => q.installed && q.ok).map((q) => q.agent), ...(state?.remote?.agents || []).filter((q) => q.ok).map((q) => q.agent)])];
+  for (const a of ais.slice(0, 2)) cells.push(newCell("ai", { agent: a }));
+  const me = state?.cloud?.device_id || "this";
+  const bt = (state?.devices || [])[0];
+  if (bt) cells.push(newCell("bt", { device: me, id: bt.id }));
+  cells.push(newCell("battery", { device: "this" }));
+  cells.push(newCell("progress"));
+  if (has("code")) cells.push(newCell("code"));
+  return cells;
 }

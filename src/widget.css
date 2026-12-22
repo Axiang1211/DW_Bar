@@ -63,3 +63,57 @@
 .wr-t b { font-size: 15px; }
 .wr-t small { color: var(--fg-2); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .wp.flash .wp-t { animation: none; } }
+
+/* 組合看板 (2.0.6): cells on a grid of 80 px squares, 8 px apart. */
+.wb { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); grid-auto-rows: var(--bu, 80px); gap: 8px; }
+.wb-cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 16px; background: var(--tile, #2a2252); padding: 8px 10px;
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 12px; }
+.wb-cell.missing { opacity: 0.55; }
+.wb-name { font-size: 11.5px; font-weight: 700; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wb-val { font: 800 22px/1 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
+.wb-val small { font-size: 0.55em; font-weight: 700; margin-left: 1px; color: var(--fg-2); }
+.wb-cell.big .wb-val, .wb-cell.tall .wb-val { font-size: 34px; }
+.wb-sub { font-size: 11px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wb-row .grow { flex: 1; }
+.wb-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; color: var(--fg); }
+.wb-icon .wglyph { width: 20px; height: 20px; }
+.wb-ai { display: grid; width: 20px; height: 20px; border-radius: 50%; overflow: hidden; position: relative; }
+.wb-ai svg { width: 100%; height: 100%; }
+.wb-ai .logo { position: absolute; inset: 0; display: grid; place-items: center; }
+.wb-ai .logo img { width: 70%; height: 70%; object-fit: contain; }
+.wb-bar { flex: none; width: 100%; height: 8px; }
+.wb-dots { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.wb-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--track); max-height: 9px; }
+/* ring: the ring with the icon inside, the value beside it (wide) or under it */
+.wb-cell.s-ring { align-items: center; text-align: center; }
+.wb-ring { position: relative; display: grid; place-items: center; height: 46px; aspect-ratio: 1; flex: none; }
+.wb-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wb-ring .wb-icon { width: 46%; height: 46%; }
+.wb-ring .wb-icon .wglyph, .wb-ring .wb-ai { width: 100%; height: 100%; }
+.wb-cell.s-ring .wb-val { font-size: 15px; }
+.wb-cell.s-ring.big .wb-ring, .wb-cell.s-ring.tall .wb-ring { height: 62%; }
+.wb-cell.s-ring.big .wb-val { font-size: 26px; }
+.wb-cell.s-ring.wide { flex-direction: row; gap: 10px; text-align: left; }
+.wb-cell.s-ring.wide .wb-val { font-size: 22px; }
+.wb-cell.s-number .wb-val { font-size: 30px; }
+.wb-cell.s-number.big .wb-val, .wb-cell.s-number.tall .wb-val { font-size: 48px; }
+.wb-cell.s-digital .wb-time { font-size: 28px; }
+.wb-cell.s-digital.big .wb-time, .wb-cell.s-digital.tall .wb-time { font-size: 44px; }
+.wb-cell.s-analog { align-items: center; }
+.wb-analog { height: calc(100% - 18px); aspect-ratio: 1; max-width: 100%; }
+.wb-zones { gap: 2px; }
+.wb-zones .wz-t { font-size: 17px; }
+.wb-zones .wz-l b { font-size: 11.5px; }
+.wb-cell.s-code { align-items: center; background: #fff; color: #32226b; padding: 6px; }
+.wb-cell.s-code .wb-name { color: #4a4270; }
+.wb-code { display: grid; place-items: center; min-height: 0; flex: 1; width: 100%; cursor: zoom-in; }
+.wb-code .code-svg { max-width: 100%; max-height: 100%; width: auto; height: 100%; display: block; }
+.wb-code.bars .code-svg { width: 100%; height: auto; }
+.wb-cell.s-label { cursor: zoom-in; }
+/* settings preview: pick a cell, drag it to another square */
+.wb.edit .wb-cell { cursor: grab; outline: 2px solid transparent; outline-offset: -2px; }
+.wb.edit .wb-cell:hover { outline-color: var(--fg-3); }
+.wb.edit .wb-cell.sel { outline-color: var(--accent, #f8a628); }
+.wb.edit .wb-cell.dragging { opacity: 0.4; }
+.wb-drop { border-radius: 16px; border: 2px dashed var(--accent, #f8a628); pointer-events: none; }

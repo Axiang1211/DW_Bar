@@ -3,7 +3,7 @@
 One list of "小工具" per DW Bar account, shared by Windows, Mac and iPhone. This file is the
 contract between the Worker (`site/`), the desktop app (`crates/`, `src-tauri/`, `src/`) and iOS (`ios/`).
 
-## Kinds (six)
+## Kinds (six, plus `board` since 2.0.6)
 
 | kind | 中文 | What it shows |
 |---|---|---|
@@ -13,6 +13,7 @@ contract between the Worker (`site/`), the desktop app (`crates/`, `src-tauri/`,
 | `clock` | 世界時鐘 | 1–4 time zones |
 | `pomodoro` | 番茄鐘 | work / break timer |
 | `progress` | 年度進度 | how much of the year / month / week / day / a custom span has passed |
+| `board` | 組合看板 (2.0.6) | one large widget: countdowns, AI usage, Bluetooth / device batteries, codes, clocks and progress on a grid, each cell with its own style |
 
 ## Document (JSON)
 
@@ -70,10 +71,47 @@ Per kind (all fields optional on read; clients fill defaults):
 // progress
 { "period": "year",                               // year | month | week | day | custom
   "start": "", "end": "" }                        // custom only, "YYYY-MM-DD"
+
+// board (組合看板, 2.0.6): a grid of cells, each showing one thing in its own style
+{ "cols": 4,                                      // grid columns, 2–6
+  "cells": [                                      // ≤ 16, in order (the order fills free spots)
+    { "key": "c_ab12cd34ef",                      // the cell's own id, [A-Za-z0-9_-]{1,40}
+      "type": "countdown",                        // countdown | ai | bt | battery | code | clock | progress
+                                                  //   (an unknown type is kept and drawn as an empty cell)
+      "ref": "",                                  // countdown / code / clock / progress: a saved 小工具 of that kind
+                                                  //   ("" = the first one; progress "" = 今年)
+      "agent": "claude",                          // ai
+      "device": "",                               // ai: "" = best reading across the account
+                                                  // battery: "this" or an account device id; bt: the device that reads it
+      "id": "",                                   // bt: the Bluetooth device id from that device's snapshot
+      "zone": 0,                                  // clock: which of the clock's time zones (0–3)
+      "x": -1, "y": -1,                           // grid position (0-based); -1 = placed automatically
+      "w": 1, "h": 1,                             // size in grid cells: w 1–cols, h 1–4
+      "style": "ring",                            // value cells (countdown, ai, bt, battery, progress): ring | bar | number | text | dots
+                                                  // clock: digital | analog | list;  code: code | label
+      "color": "auto",                            // auto | amber | purple | green | red | blue
+      "label": "",                                // ≤ 30 chars; "" = the default name
+      "show_label": true, "show_value": true, "show_icon": true } ] }
 ```
 
+### 組合看板 layout (identical on desktop and iOS)
+
+1. Clamp each cell: `w` to 1…`cols`, `h` to 1…4.
+2. Cells (in order) that have `x ≥ 0` and `y ≥ 0`: move `x` left to `cols − w` if needed, and place the
+   cell there when none of its squares is taken.
+3. Every other cell (in order, including those step 2 could not place): the first free spot,
+   scanning rows from the top and, in each row, columns from the left.
+4. The board has as many rows as the lowest placed cell reaches. A widget shows at most
+   2 rows (iPhone medium) or 4 rows (large, extra large); rows below are left out. Rows share the
+   height evenly.
+
+Values: countdown = the countdown's progress bar when it has a start date, otherwise
+`1 − min(days, 100) / 100` (fuller as the day comes); ai = the remaining percent of its tightest window;
+bt / battery = battery percent (an offline reader shows 斷線); progress = the share passed.
+`auto` colour: the countdown's own colour, the level colour for AI and batteries, amber for progress.
+
 Validation (server and clients): strings are trimmed to their limits, numbers clamped
-(pomodoro 1–180 min, rounds 1–12), unknown fields kept as-is. Whole document ≤ 64 KB, ≤ 200 items, ≤ 30 groups.
+(pomodoro 1–180 min, rounds 1–12; board cols 2–6, ≤ 16 cells, cell w 1–6, h 1–4, x / y −1–63, zone 0–3), unknown fields kept as-is. Whole document ≤ 64 KB, ≤ 200 items, ≤ 30 groups.
 
 ### Content rules
 
