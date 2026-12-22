@@ -27,9 +27,8 @@ struct BoardFields: View {
     }
 
     var body: some View {
-        let layout = BoardLayout.place(item.cells, cols: item.cols)
-        let maxRows = medium ? 2 : 4
-        let hidden = layout.places.filter { place in place.map { p in p.y + p.h > maxRows } ?? true }.count
+        let maxRows = BoardLayout.maxRows(medium: medium)
+        let hidden = BoardLayout.hiddenKeys(item.cells, cols: item.cols, medium: medium).count
         Section {
             Picker(selection: $medium) {
                 Text("大").tag(false)
@@ -75,7 +74,7 @@ struct BoardFields: View {
         } header: {
             Text("版面")
         } footer: {
-            Text("自動排列會照清單的順序，從左上角開始放進空位。中尺寸顯示前 2 列，大尺寸顯示前 4 列。")
+            Text("自動排列會照清單的順序，從左上角開始放進空位。格子多的時候每列會變矮，中尺寸最多 3 列，大尺寸最多 6 列。")
         }
     }
 
@@ -175,6 +174,7 @@ struct BoardFields: View {
     private var cellsSection: some View {
         let cells = item.cells
         let ctx = context(Date())
+        let hiddenKeys = BoardLayout.hiddenKeys(cells, cols: item.cols, medium: medium)
         return Section {
             ForEach(cells) { cell in
                 let d = BoardResolver.data(cell, doc: ctx.doc, state: ctx.state, thisDevice: ctx.thisDevice,
@@ -193,6 +193,11 @@ struct BoardFields: View {
                             Text(verbatim: [cell.type?.title ?? "", cell.style.title, "\(cell.w)×\(cell.h)"].joined(separator: " · "))
                                 .font(.caption)
                                 .foregroundStyle(Palette.muted)
+                            if hiddenKeys.contains(cell.key) {
+                                Text("這個尺寸放不下，不會顯示")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Palette.crit)
+                            }
                         }
                         Spacer()
                         Image(systemName: "chevron.right")

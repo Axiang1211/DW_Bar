@@ -22,6 +22,19 @@ struct Session: Codable, Equatable, Sendable {
     var accessIsFresh: Bool {
         TimeInterval(accessExpires) > Date().timeIntervalSince1970 + 60
     }
+
+    /// The device id this session was signed in with (the access token's `d`). The server only
+    /// takes this device's uploads under that id.
+    var tokenDeviceId: String? {
+        let parts = access.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var b64 = String(parts[1]).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b64.count % 4 != 0 { b64 += "=" }
+        guard let data = Data(base64Encoded: b64),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let d = obj["d"] as? String, !d.isEmpty, d.count <= 64 else { return nil }
+        return d
+    }
 }
 
 struct AccountSummary: Codable, Equatable, Sendable {
@@ -149,8 +162,21 @@ actor Auth {
     nonisolated func save(_ session: Session?) {
         if let session, let data = try? JSONEncoder().encode(session) {
             Keychain.save(data)
+            syncDeviceId(session)
         } else {
             Keychain.delete()
+        }
+    }
+
+    /// The Keychain keeps the session when the app is deleted, but the device id (App Group
+    /// defaults) does not: a reinstall made a new id, and every upload under it was refused
+    /// (403). The id the session was signed in with is the one the server knows, so use it.
+    nonisolated func syncDeviceId(_ session: Session? = nil) {
+        guard let s = session ?? currentSession(), let d = s.tokenDeviceId else { return }
+        let store = CloudStore.shared
+        if store.deviceId != d {
+            AppLog.write("[auth] device id now matches the session")
+            store.adoptDeviceId(d)
         }
     }
 

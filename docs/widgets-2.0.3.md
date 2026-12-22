@@ -101,9 +101,9 @@ Per kind (all fields optional on read; clients fill defaults):
    cell there when none of its squares is taken.
 3. Every other cell (in order, including those step 2 could not place): the first free spot,
    scanning rows from the top and, in each row, columns from the left.
-4. The board has as many rows as the lowest placed cell reaches. A widget shows at most
-   2 rows (iPhone medium) or 4 rows (large, extra large); rows below are left out. Rows share the
-   height evenly.
+4. The board has as many rows as the lowest placed cell reaches. Rows share the height evenly:
+   with more rows they get shorter, up to 3 rows (iPhone medium) or 6 rows (large, extra large);
+   cells below that are left out (the app's editor marks them). A desktop card grows to fit every row.
 
 Values: countdown = the countdown's progress bar when it has a start date, otherwise
 `1 − min(days, 100) / 100` (fuller as the day comes); ai = the remaining percent of its tightest window;

@@ -40,6 +40,11 @@ final class CloudStore: @unchecked Sendable {
         return id
     }
 
+    /// Use the id the signed-in session belongs to (see Auth.syncDeviceId).
+    func adoptDeviceId(_ id: String) {
+        defaults.set(id, forKey: "deviceId")
+    }
+
     /// The app shows sample data instead of an account.
     var isDemo: Bool {
         get { defaults.bool(forKey: "demo") }

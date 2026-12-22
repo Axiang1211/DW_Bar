@@ -48,6 +48,20 @@ function render() {
   $("#tOpacity").title = t("透明度 {n}%", { n: c.opacity });
   $("#tCopy").hidden = !(w.kind === "code" && codeOf(w));
   $("#body").innerHTML = cardHTML(w, state, { now: new Date() });
+  fitBoard(w, c);
+}
+
+/** 組合看板: when cells are added or made bigger, the window grows (or shrinks) to the board's
+ *  rows at the card's zoom, so the bottom row is never cut off. */
+let fitAsked = 0;
+function fitBoard(w, c) {
+  if (w.kind !== "board") return;
+  const [bw, bh] = baseSize(w);
+  const zoom = Math.max(0.6, Math.min(2, (c.w || bw) / bw));
+  const want = Math.round(bh * zoom);
+  if (Math.abs((c.h || 0) - want) <= 4 || Date.now() - fitAsked < 1500) return;
+  fitAsked = Date.now();
+  invoke("card_update", { id, h: Math.min(900, want) });
 }
 
 // Drag the card once the pointer has moved a little (a plain click stays a click).
