@@ -191,8 +191,8 @@ enum API {
         _ = try await authed("DELETE", "api/devices/\(id)")
     }
 
-    static func upload(device id: String, _ body: DeviceUpload) async throws {
-        _ = try await authed("PUT", "api/devices/\(id)", body: try json(body))
+    static func upload(device id: String, _ body: DeviceUpload, timeout: TimeInterval = 20) async throws {
+        _ = try await authed("PUT", "api/devices/\(id)", body: try json(body), timeout: timeout)
     }
 
     static func state(timeout: TimeInterval = 20) async throws -> CloudState {

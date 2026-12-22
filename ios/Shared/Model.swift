@@ -25,7 +25,8 @@ struct Battery: Codable, Equatable, Sendable {
     var charging: Bool
 }
 
-/// A Bluetooth device that a computer reads the battery of.
+/// A Bluetooth device connected to a computer, or (2.0.7) to an iPhone or iPad. `percent` is nil
+/// when it is connected but its battery can't be read.
 struct BluetoothDevice: Codable, Equatable, Identifiable, Sendable {
     var id: String
     var name: String
@@ -163,6 +164,21 @@ struct DeviceInfo: Codable, Equatable, Identifiable, Sendable {
     func isOnline(at now: Date = .now) -> Bool {
         if let d = updatedDate { return now.timeIntervalSince(d) <= 50 * 60 }
         return online ?? false
+    }
+
+    /// An iPad (the server only knows "phone"; the name iOS gives says which).
+    var isPad: Bool { os == "ios" && name.localizedCaseInsensitiveContains("ipad") }
+
+    /// How long an iPhone's or iPad's own battery stays worth showing, with its age. iOS decides
+    /// when an app may upload in the background, often hours apart, so a phone has no steady
+    /// heartbeat like a computer. (Same as PHONE_BATTERY_SECS on the desktop.)
+    static let phoneBatteryAge: TimeInterval = 6 * 3600
+
+    /// The battery is recent enough to show. Its Bluetooth devices still need `isOnline`.
+    func hasFreshBattery(at now: Date = .now) -> Bool {
+        if isOnline(at: now) { return true }
+        guard !isComputer, let d = updatedDate else { return false }
+        return now.timeIntervalSince(d) <= Self.phoneBatteryAge
     }
 }
 
@@ -528,19 +544,40 @@ extension CloudState {
         return (b.slice, b.window)
     }
 
-    /// Bluetooth devices from every computer (or one), one entry per device id (newest wins),
-    /// with the computer that read it. Lowest battery first.
-    func bluetooth(onlyDevice: String? = nil) -> [BluetoothItem] {
+    /// Bluetooth devices from every computer and phone (or one), one entry per device (newest
+    /// wins), with the device that read it. Lowest battery first, unknown ones last.
+    func bluetooth(onlyDevice: String? = nil, now: Date = .now) -> [BluetoothItem] {
         var out: [BluetoothItem] = []
         let devs = devices
             .filter { onlyDevice == nil || $0.id == onlyDevice }
             .sorted { ($0.updated ?? 0) > ($1.updated ?? 0) }
         for d in devs {
-            for b in d.snapshot?.bluetooth ?? [] where !out.contains(where: { $0.device.id == b.id }) {
-                out.append(BluetoothItem(device: b, sourceId: d.id, sourceName: d.name))
+            for b in d.snapshot?.bluetooth ?? [] {
+                // iPhones know most devices by a number of their own, so with a phone the name decides.
+                let twin = out.firstIndex { o in
+                    o.device.id == b.id || ((o.fromPhone || !d.isComputer) && o.sourceId != d.id && o.device.sameName(as: b))
+                }
+                let item = BluetoothItem(device: b, sourceId: d.id, sourceName: d.name, fromPhone: !d.isComputer)
+                if let twin {
+                    // A phone only knows the headphones' name; a computer that reads them now knows more.
+                    if out[twin].device.percent == nil, b.percent != nil, d.isOnline(at: now) { out[twin] = item }
+                } else {
+                    out.append(item)
+                }
             }
         }
         return out.sorted { ($0.device.percent ?? 101) < ($1.device.percent ?? 101) }
+    }
+
+    /// The same Bluetooth device's battery as another device that is online reads it (this phone
+    /// shows a pair of headphones whose battery iOS doesn't tell, but the Mac does).
+    func otherReading(of b: BluetoothDevice, except deviceId: String, now: Date = .now) -> BluetoothItem? {
+        for d in devices where d.id != deviceId && d.isOnline(at: now) {
+            if let hit = d.snapshot?.bluetooth.first(where: { $0.percent != nil && ($0.id == b.id || $0.sameName(as: b)) }) {
+                return BluetoothItem(device: hit, sourceId: d.id, sourceName: d.name, fromPhone: !d.isComputer)
+            }
+        }
+        return nil
     }
 
     /// Computers first, then phones; each by name.
@@ -552,11 +589,19 @@ extension CloudState {
     }
 }
 
-/// A Bluetooth device and the computer that read it.
+extension BluetoothDevice {
+    func sameName(as other: BluetoothDevice) -> Bool {
+        func plain(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        return plain(name) == plain(other.name)
+    }
+}
+
+/// A Bluetooth device and the computer or phone that read it.
 struct BluetoothItem: Identifiable, Equatable, Sendable {
     var device: BluetoothDevice
     var sourceId: String
     var sourceName: String
+    var fromPhone = false
     var id: String { device.id }
 }
 
@@ -572,6 +617,8 @@ enum Names {
         }
     }
 
+    static func os(of d: DeviceInfo) -> String { d.isPad ? "iPadOS" : os(d.os) }
+
     static func bluetoothKind(_ kind: String?) -> String {
         switch kind {
         case "headphones": return String(localized: "耳機")
@@ -585,7 +632,7 @@ enum Names {
     }
 
     static func deviceSymbol(_ d: DeviceInfo) -> String {
-        if !d.isComputer { return "iphone" }
+        if !d.isComputer { return d.isPad ? "ipad" : "iphone" }
         return d.os == "macos" ? "laptopcomputer" : "pc"
     }
 
@@ -653,6 +700,12 @@ extension CloudState {
                     BluetoothDevice(id: "bt:demo03", name: "WH-1000XM5", kind: "headphones", percent: 60, charging: false),
                     BluetoothDevice(id: "bt:demo04", name: "MX Keys", kind: "keyboard", percent: 12, charging: false),
                 ]))
-        return CloudState(now: t, devices: [mac, pc])
+        let pad = DeviceInfo(
+            id: "demo-ipad", name: "iPad", os: "ios", kind: "phone", app_version: "2.0.7",
+            updated: t - 1500, online: true,
+            snapshot: DeviceSnapshot(
+                v: 2, at: t - 1500, battery: Battery(percent: 64, charging: true), agents: [],
+                bluetooth: [BluetoothDevice(id: "bt:demo05", name: "Magic Keyboard", kind: "keyboard", percent: 88, charging: false)]))
+        return CloudState(now: t, devices: [mac, pc, pad])
     }
 }

@@ -164,7 +164,7 @@ struct SettingsView: View {
     }
 
     private func detail(_ d: DeviceInfo) -> String {
-        var parts = [Names.os(d.os)]
+        var parts = [Names.os(of: d)]
         if d.id == model.deviceId { parts.append(String(localized: "這台裝置")) }
         if let v = d.app_version { parts.append("DW Bar \(v)") }
         if let u = d.updatedDate { parts.append(Names.ago(u)) }
@@ -199,6 +199,13 @@ struct WidgetHelpView: View {
             }
             Section {
                 Text("小工具大約每 15 分鐘更新一次；打開 App 時會立刻更新。")
+            }
+            Section {
+                Text("把任一個會顯示用量或電量的 DW Bar 小工具放在主畫面，沒打開 App 時，這台裝置的電量也會跟著小工具上傳，大約 15 到 60 分鐘一次。")
+                Text("想更準時：在「捷徑」App 建立自動化（例如接上充電器時），加入 DW Bar 的「同步電量」。")
+                Text("設定 → 一般 → 背景 App 重新整理要開著，也不要從多工畫面把 DW Bar 滑掉。")
+            } header: {
+                Text("讓其他裝置看到這台的電量")
             }
         }
         .font(.subheadline)

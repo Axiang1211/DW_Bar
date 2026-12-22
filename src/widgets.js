@@ -295,9 +295,9 @@ export function mixRows(w, state) {
         return { type: "battery", name: t("這台電腦"), percent: b?.percent ?? null, charging: !!b?.charging, glyph: state?.platform === "macos" ? "laptop" : "monitor" };
       }
       const d = remoteDev(e.device);
-      const glyphName = d?.os === "ios" ? "phone" : d?.os === "macos" ? "laptop" : "monitor";
+      const glyphName = d?.os === "ios" ? (/ipad/i.test(d.name) ? "tablet" : "phone") : d?.os === "macos" ? "laptop" : "monitor";
       // Offline: its battery is old, so show 斷線 instead of a number.
-      if (d && !d.online) return { type: "battery", name: d.name, percent: null, charging: false, glyph: glyphName, offline: true };
+      if (d && !d.online && !d.battery_fresh) return { type: "battery", name: d.name, percent: null, charging: false, glyph: glyphName, offline: true };
       return { type: "battery", name: d?.name || t("裝置"), percent: d?.battery?.percent ?? null, charging: !!d?.battery?.charging, glyph: glyphName };
     }
     if (e.type === "bt") {
@@ -331,6 +331,7 @@ const G = {
   monitor: `<rect x="22" y="26" width="56" height="38" rx="5"/><path d="M40 76h20M50 64v12"/>`,
   laptop: `<rect x="26" y="30" width="48" height="32" rx="4"/><path d="M18 70h64"/>`,
   phone: `<rect x="36" y="20" width="28" height="60" rx="7"/><path d="M46 72h8"/>`,
+  tablet: `<rect x="28" y="18" width="44" height="64" rx="7"/><path d="M45 74h10"/>`,
   headphones: `<path d="M26 64v-12a24 24 0 0 1 48 0v12"/><rect x="20" y="58" width="13" height="20" rx="4"/><rect x="67" y="58" width="13" height="20" rx="4"/>`,
   mouse: `<rect x="34" y="22" width="32" height="56" rx="16"/><path d="M50 32v10"/>`,
   keyboard: `<rect x="16" y="32" width="68" height="36" rx="6"/><path d="M28 44h2M40 44h2M52 44h2M64 44h2M32 56h36"/>`,

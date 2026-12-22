@@ -10,6 +10,11 @@ use serde::Serialize;
 /// A device counts as online when it uploaded within this long.
 pub const ONLINE_SECS: i64 = 50 * 60;
 
+/// How long an iPhone's or iPad's own battery stays worth showing (with its age). iOS decides
+/// when an app may run in the background, often hours apart, so a phone can't send the
+/// computers' 30-minute heartbeat. Its Bluetooth devices still go by [`ONLINE_SECS`].
+pub const PHONE_BATTERY_SECS: i64 = 6 * 3600;
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct RemoteWindow {
     pub period: String,
@@ -50,6 +55,9 @@ pub struct DeviceRow {
     /// This computer.
     pub this: bool,
     pub battery: Option<BatteryV2>,
+    /// The battery is recent enough to show: online, or a phone / tablet seen within
+    /// [`PHONE_BATTERY_SECS`].
+    pub battery_fresh: bool,
     pub bluetooth: Vec<BluetoothV2>,
 }
 
@@ -165,17 +173,23 @@ pub fn view(state: Option<&StateResponse>, fetched_at: i64, own_id: &str, accoun
     let mut devices: Vec<DeviceRow> = state
         .devices
         .iter()
-        .map(|d| DeviceRow {
-            id: d.id.clone(),
-            name: if d.name.is_empty() { d.id.chars().take(8).collect() } else { d.name.clone() },
-            os: d.os.clone(),
-            kind: d.kind.clone(),
-            app_version: d.app_version.clone(),
-            updated: d.updated,
-            online: if d.updated > 0 { server_now - d.updated <= ONLINE_SECS } else { d.online },
-            this: d.id == own_id,
-            battery: d.snapshot.as_ref().and_then(|s| s.battery.clone()),
-            bluetooth: d.snapshot.as_ref().map(|s| s.bluetooth.clone()).unwrap_or_default(),
+        .map(|d| {
+            let age = server_now - d.updated;
+            let online = if d.updated > 0 { age <= ONLINE_SECS } else { d.online };
+            let phone = d.kind == "phone" || d.os == "ios";
+            DeviceRow {
+                id: d.id.clone(),
+                name: if d.name.is_empty() { d.id.chars().take(8).collect() } else { d.name.clone() },
+                os: d.os.clone(),
+                kind: d.kind.clone(),
+                app_version: d.app_version.clone(),
+                updated: d.updated,
+                online,
+                this: d.id == own_id,
+                battery: d.snapshot.as_ref().and_then(|s| s.battery.clone()),
+                battery_fresh: online || (phone && d.updated > 0 && age <= PHONE_BATTERY_SECS),
+                bluetooth: d.snapshot.as_ref().map(|s| s.bluetooth.clone()).unwrap_or_default(),
+            }
         })
         .collect();
     devices.sort_by(|a, b| b.this.cmp(&a.this).then(b.online.cmp(&a.online)).then(b.updated.cmp(&a.updated)));
@@ -261,6 +275,26 @@ mod tests {
         let m = merge_agents(&devices, "me");
         assert!(m[0].ok);
         assert_eq!(m[0].windows[0].used_percent, 40.0);
+    }
+
+    #[test]
+    fn a_phones_battery_outlives_its_heartbeat() {
+        let phone = |id: &str, age: i64| RemoteDevice { os: "ios".into(), kind: "phone".into(), ..device(id, "iPad", 100_000 - age, vec![]) };
+        let state = StateResponse {
+            now: 100_000,
+            devices: vec![
+                phone("now", 60),
+                phone("hours", 3 * 3600),
+                phone("old", PHONE_BATTERY_SECS + 1),
+                device("pc", "PC", 100_000 - 3 * 3600, vec![]),
+            ],
+        };
+        let v = view(Some(&state), 100_000, "me", "acc", &[], 100_000);
+        let row = |id: &str| v.devices.iter().find(|d| d.id == id).map(|d| (d.online, d.battery_fresh)).unwrap();
+        assert_eq!(row("now"), (true, true));
+        assert_eq!(row("hours"), (false, true));
+        assert_eq!(row("old"), (false, false));
+        assert_eq!(row("pc"), (false, false), "computers have a heartbeat: silent means offline");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 import {
   $, $$, invoke, listen, ringSVG, level, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS,
   t, tb, setLang, localizePage, locale, batterySVG, gauge, quotaBars, bigNumber, aiTile, shortWin, longWin,
-  windowLabel,
+  windowLabel, agoText,
 } from "./common.js";
 import { LANGS } from "./i18n.js";
 import { KINDS, GRADIENTS, METALS, applyMaterial, osBlurs, prefersDark } from "./material.js";
@@ -605,7 +605,7 @@ function bindAccount() {
 }
 
 const OS_NAME = { windows: "Windows", macos: "macOS", ios: "iOS" };
-const deviceGlyph = (d) => (d.os === "ios" || d.kind === "phone" ? "phone" : d.os === "macos" ? "laptop" : "monitor");
+const deviceGlyph = (d) => (d.os === "ios" || d.kind === "phone" ? (/ipad/i.test(d.name) ? "tablet" : "phone") : d.os === "macos" ? "laptop" : "monitor");
 
 function renderAccount() {
   const c = state.cloud || {};
@@ -634,8 +634,9 @@ function renderAccount() {
   $("#acctDevices").innerHTML = list
     .map((d) => {
       const os = [OS_NAME[d.os] || d.os, d.app_version && `DW Bar ${d.app_version}`].filter(Boolean).join(" · ");
-      const when = d.this || d.online ? t("在線") : d.updated ? t("斷線") : t("還沒有同步");
-      const last = d.updated && !d.this ? ` · ${t("最後更新 {time}", { time: new Date(d.updated * 1000).toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) })}` : "";
+      const recent = !d.this && !d.online && d.battery_fresh; // a phone between its background uploads
+      const when = d.this || d.online ? t("在線") : recent ? t("{ago}更新", { ago: agoText(d.updated) }) : d.updated ? t("斷線") : t("還沒有同步");
+      const last = d.updated && !d.this && !recent ? ` · ${t("最後更新 {time}", { time: new Date(d.updated * 1000).toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) })}` : "";
       const act = d.this ? `<span class="chip">${escapeHtml(t("這台電腦"))}</span>` : `<button class="btn small" data-remove="${escapeHtml(d.id)}" data-name="${escapeHtml(d.name)}">${escapeHtml(t("移除"))}</button>`;
       return `<div class="row dev">
         <span class="dev-g"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="pc-glyph">${GLYPHS[deviceGlyph(d)]}</g></svg></span>

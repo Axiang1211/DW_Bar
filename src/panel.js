@@ -59,10 +59,12 @@ function card(q) {
 function glyph(name) {
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="pc-glyph">${GLYPHS[name] || GLYPHS.phone}</g></svg>`;
 }
-const deviceGlyph = (d) => (d.os === "ios" || d.kind === "phone" ? "phone" : d.os === "macos" ? "laptop" : "monitor");
+const deviceGlyph = (d) => (d.os === "ios" || d.kind === "phone" ? (/ipad/i.test(d.name) ? "tablet" : "phone") : d.os === "macos" ? "laptop" : "monitor");
 const BT_GLYPH = { headphones: "headphones", mouse: "mouse", trackpad: "mouse", keyboard: "keyboard", gamepad: "gamepad", phone: "phone" };
 
 function batteryChip(b, name) {
+  // Connected, but its battery can't be read (an iPhone's headphones): never a number.
+  if (b.percent == null) return `<span class="dv-nob">${esc(t("讀不到電量"))}</span>`;
   const v = Math.max(0, Math.min(100, b.percent));
   return `<span class="dv-bat" title="${esc(name)}"><span class="qbar thin"><i class="lv-${level(v)}" style="width:${v}%"></i></span>${v}%${b.charging ? ` <span class="bolt" title="${esc(t("充電中"))}">⚡</span>` : ""}</span>`;
 }
@@ -72,7 +74,9 @@ function others() {
   if (!state.cloud?.signed_in) return "";
   const list = (state.remote?.devices || []).filter((d) => !d.this);
   const rows = list.map((d) => {
-    const when = d.online ? t("在線") : d.updated ? t("最後連線 {ago}", { ago: agoText(d.updated) }) : t("斷線");
+    // iOS only lets a phone or tablet upload now and then: its last battery stays, with its age.
+    const recent = !d.online && d.battery_fresh && d.battery;
+    const when = d.online ? t("在線") : recent ? t("{ago}更新", { ago: agoText(d.updated) }) : d.updated ? t("最後連線 {ago}", { ago: agoText(d.updated) }) : t("斷線");
     // Offline: its battery and Bluetooth numbers are old, so show 斷線 instead of them.
     const bt = (d.online ? d.bluetooth || [] : [])
       .map((x) => `<li><span class="dv-g">${glyph(BT_GLYPH[x.kind] || "phone")}</span><span class="dv-n">${esc(x.name)}</span>${batteryChip(x, x.name)}</li>`)
@@ -80,7 +84,7 @@ function others() {
     return `<div class="dv">
       <div class="dv-top"><span class="dv-g big">${glyph(deviceGlyph(d))}</span>
         <div class="dv-t"><b>${esc(d.name)}</b><small><i class="dot${d.online ? " ok" : ""}"></i>${esc(when)}</small></div>
-        <span class="grow"></span>${!d.online ? `<span class="dv-off">${esc(t("斷線"))}</span>` : d.battery ? batteryChip(d.battery, t("電量")) : ""}</div>
+        <span class="grow"></span>${!d.online && !recent ? `<span class="dv-off">${esc(t("斷線"))}</span>` : d.battery ? batteryChip(d.battery, t("電量")) : ""}</div>
       ${bt ? `<ul class="dv-bt">${bt}</ul>` : ""}</div>`;
   });
   const body = rows.length ? rows.join("") : `<div class="dv-empty">${esc(t("在其他裝置登入同一個 DW Bar 帳號後，會顯示在這裡。"))}</div>`;

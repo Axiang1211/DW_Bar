@@ -77,11 +77,12 @@ enum MixResolver {
                 if e.device == "this" || e.device == thisDevice || e.device.isEmpty {
                     let b = localBattery ?? state?.devices.first(where: { $0.id == thisDevice })?.snapshot?.battery
                     out.append(MixCell(id: n, kind: .battery, name: thisName, percent: b.map { Double($0.percent) },
-                                       charging: b?.charging ?? false, symbol: "iphone"))
+                                       charging: b?.charging ?? false, symbol: DeviceFacts.model.hasPrefix("iPad") ? "ipad" : "iphone"))
                 } else {
                     let d = state?.devices.first(where: { $0.id == e.device })
                     // Offline: its battery is old, so the cell says 斷線 instead of a number.
-                    let offline = d.map { !$0.isOnline(at: now) } ?? false
+                    // (An iPhone or iPad keeps its last battery for a few hours: iOS uploads it rarely.)
+                    let offline = d.map { !$0.hasFreshBattery(at: now) } ?? false
                     let b = offline ? nil : d?.snapshot?.battery
                     out.append(MixCell(id: n, kind: .battery, name: d?.name ?? String(localized: "已移除的裝置"),
                                        percent: b.map { Double($0.percent) }, charging: b?.charging ?? false,
@@ -91,10 +92,16 @@ enum MixResolver {
                 let source = state?.devices.first(where: { $0.id == e.device })
                 let fromDevice = source?.snapshot?.bluetooth.first(where: { $0.id == e.btId })
                 let fallback = state?.bluetooth().first(where: { $0.device.id == e.btId })
-                let any = fromDevice ?? fallback?.device
+                var any = fromDevice ?? fallback?.device
                 // The computer that reads it is offline: the number is old, so the cell says 斷線.
                 let reader = fromDevice != nil ? source : state?.devices.first(where: { $0.id == fallback?.sourceId })
-                let offline = reader.map { !$0.isOnline(at: now) } ?? false
+                var offline = reader.map { !$0.isOnline(at: now) } ?? false
+                // Another device that is online reads it too: show that instead of nothing.
+                if let b = any, offline || b.percent == nil,
+                   let other = state?.otherReading(of: b, except: reader?.id ?? "", now: now) {
+                    any = other.device
+                    offline = false
+                }
                 out.append(MixCell(id: n, kind: .battery, name: any?.name ?? String(localized: "藍牙裝置"),
                                    percent: offline ? nil : any?.percent.map(Double.init),
                                    charging: offline ? false : (any?.charging ?? false),

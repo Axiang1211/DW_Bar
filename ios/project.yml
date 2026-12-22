@@ -11,7 +11,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "2.0.6"
+    MARKETING_VERSION: "2.0.7"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
@@ -57,6 +57,11 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
+        # Reading connected mice, keyboards, bands… (translated in App/*.lproj/InfoPlist.strings).
+        NSBluetoothAlwaysUsageDescription: DW Bar 用藍牙讀取這台裝置連接的滑鼠、鍵盤、手環、耳機等的電量，並同步到你登入的其他裝置。
+        # The background refresh that uploads this device's battery (App/BackgroundSync.swift).
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [app.dwbar.ios.refresh]
     # The App Group is shared with the widget, and is also the Keychain access group that
     # holds the sign-in tokens (an App Group can be used as a Keychain access group on iOS).
     entitlements:
