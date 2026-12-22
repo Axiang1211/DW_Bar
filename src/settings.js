@@ -1,7 +1,7 @@
 import {
   $, $$, invoke, listen, ringSVG, level, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS,
   t, tb, setLang, localizePage, locale, batterySVG, gauge, quotaBars, bigNumber, aiTile, shortWin, longWin,
-  windowLabel, agoText,
+  windowLabel,
 } from "./common.js";
 import { LANGS } from "./i18n.js";
 import { KINDS, GRADIENTS, METALS, applyMaterial, osBlurs, prefersDark } from "./material.js";
@@ -634,7 +634,7 @@ function renderAccount() {
   $("#acctDevices").innerHTML = list
     .map((d) => {
       const os = [OS_NAME[d.os] || d.os, d.app_version && `DW Bar ${d.app_version}`].filter(Boolean).join(" · ");
-      const when = d.this || d.online ? t("在線") : d.updated ? t("{ago}更新", { ago: agoText(d.updated) }) : t("還沒有同步");
+      const when = d.this || d.online ? t("在線") : d.updated ? t("斷線") : t("還沒有同步");
       const last = d.updated && !d.this ? ` · ${t("最後更新 {time}", { time: new Date(d.updated * 1000).toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) })}` : "";
       const act = d.this ? `<span class="chip">${escapeHtml(t("這台電腦"))}</span>` : `<button class="btn small" data-remove="${escapeHtml(d.id)}" data-name="${escapeHtml(d.name)}">${escapeHtml(t("移除"))}</button>`;
       return `<div class="row dev">

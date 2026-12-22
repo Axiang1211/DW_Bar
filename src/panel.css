@@ -90,6 +90,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; font: 13px/1.
 .dv-bat { display: inline-flex; align-items: center; gap: 6px; font: 700 12px var(--font-num); color: var(--fg); white-space: nowrap; }
 .dv-bat .qbar { flex: none; width: 38px; }
 .dv-bat .bolt { color: var(--accent); font-size: 11px; }
+.dv-off { flex: none; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line, color-mix(in srgb, var(--fg) 14%, transparent)); color: var(--fg-2); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .dv-bt { list-style: none; margin: 0; padding: 0 0 0 2px; display: grid; gap: 5px; }
 .dv-bt li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; min-width: 0; }
 .dv-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-soft); }

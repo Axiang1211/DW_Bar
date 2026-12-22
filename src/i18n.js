@@ -237,6 +237,8 @@ const D = {
   "這台電腦已同步 · {time}": ["This computer synced · {time}", "这台电脑已同步 · {time}"],
   "在線": ["Online", "在线"],
   "{ago}更新": ["Updated {ago}", "{ago}更新"],
+  "最後連線 {ago}": ["Last seen {ago}", "最后连线 {ago}"],
+  "斷線": ["Disconnected", "断线"],
   "最後更新 {time}": ["last update {time}", "最后更新 {time}"],
   "還沒有同步": ["Not synced yet", "还没有同步"],
   "剛剛": ["just now", "刚刚"],
