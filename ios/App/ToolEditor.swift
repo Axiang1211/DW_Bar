@@ -6,6 +6,8 @@ struct ToolEditor: View {
     @EnvironmentObject private var tools: WidgetsStore
     @State private var draft: ToolItem
     @State private var confirmDelete = false
+    /// 組合看板: the cell being set up (pushed from the Form, not from inside its rows).
+    @State private var boardCell: BoardFields.CellKey?
     let isNew: Bool
     var onDone: () -> Void
 
@@ -24,7 +26,7 @@ struct ToolEditor: View {
             case .clock: ClockFields(item: $draft)
             case .pomodoro: PomodoroFields(item: $draft, isNew: isNew)
             case .progress: ProgressFields(item: $draft)
-            case .board: BoardFields(item: $draft)
+            case .board: BoardFields(item: $draft, editing: $boardCell)
             case .none:
                 Section {
                     Text("這個小工具是較新版本的 DW Bar 建立的，這個版本還不能編輯。")
@@ -42,6 +44,16 @@ struct ToolEditor: View {
         }
         .scrollContentBackground(.hidden)
         .background(Palette.page.ignoresSafeArea())
+        .navigationDestination(item: $boardCell) { key in
+            CellEditor(cell: BoardFields.cellBinding($draft, key: key.id), cols: draft.cols,
+                       context: BoardContext(doc: tools.doc, state: model.state, thisDevice: model.deviceId,
+                                             thisName: model.thisDeviceName, localBattery: model.localBattery, now: Date())) {
+                draft.cells = draft.cells.filter { $0.key != key.id }
+                boardCell = nil
+            } done: {
+                boardCell = nil
+            }
+        }
         .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
