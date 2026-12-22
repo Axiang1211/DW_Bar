@@ -279,7 +279,7 @@ export const PHASE_NAME = { work: "專注", short: "短休息", long: "長休息
 
 const BT_GLYPH = { headphones: "headphones", mouse: "mouse", trackpad: "mouse", keyboard: "keyboard", gamepad: "gamepad", phone: "phone" };
 
-/** The rows of a mix widget: { type, name, percent, charging, glyph, agent, off }. */
+/** The rows of a mix widget: { type, name, percent, charging, glyph, agent, off, offline }. */
 export function mixRows(w, state) {
   const myId = state?.cloud?.device_id || "";
   const mine = (dev) => !dev || dev === "this" || dev === myId;
@@ -292,10 +292,16 @@ export function mixRows(w, state) {
         return { type: "battery", name: t("這台電腦"), percent: b?.percent ?? null, charging: !!b?.charging, glyph: state?.platform === "macos" ? "laptop" : "monitor" };
       }
       const d = remoteDev(e.device);
-      return { type: "battery", name: d?.name || t("裝置"), percent: d?.battery?.percent ?? null, charging: !!d?.battery?.charging, glyph: d?.os === "ios" ? "phone" : d?.os === "macos" ? "laptop" : "monitor" };
+      const glyphName = d?.os === "ios" ? "phone" : d?.os === "macos" ? "laptop" : "monitor";
+      // Offline: its battery is old, so show 斷線 instead of a number.
+      if (d && !d.online) return { type: "battery", name: d.name, percent: null, charging: false, glyph: glyphName, offline: true };
+      return { type: "battery", name: d?.name || t("裝置"), percent: d?.battery?.percent ?? null, charging: !!d?.battery?.charging, glyph: glyphName };
     }
     if (e.type === "bt") {
-      const x = mine(e.device) ? (state?.devices || []).find((d) => d.id === e.id) : remoteDev(e.device)?.bluetooth?.find((b) => b.id === e.id);
+      const src = mine(e.device) ? null : remoteDev(e.device);
+      const x = mine(e.device) ? (state?.devices || []).find((d) => d.id === e.id) : src?.bluetooth?.find((b) => b.id === e.id);
+      // Read by a computer that is offline: the number is old, so show 斷線.
+      if (src && !src.online) return { type: "bt", name: x?.name || e.name || t("藍牙裝置"), percent: null, charging: false, glyph: BT_GLYPH[x?.kind] || "headphones", offline: true };
       return { type: "bt", name: x?.name || e.name || t("藍牙裝置"), percent: x?.percent ?? null, charging: !!x?.charging, glyph: BT_GLYPH[x?.kind] || "headphones" };
     }
     if (e.type === "ai") {
@@ -420,7 +426,7 @@ export function cardHTML(w0, state, opts = {}) {
           if (r.type === "divider") return `<li class="wm-div"></li>`;
           const icon = r.type === "ai" ? `<span class="wm-ai">${logoOnly(r.agent)}</span>` : glyph(r.glyph, "", "wglyph wm-g");
           const lv = r.type === "ai" ? r.level : level(r.percent);
-          const val = r.percent == null ? "—" : r.charging && r.percent >= 100 ? t("插電") : `${r.percent}%`;
+          const val = r.offline ? t("斷線") : r.percent == null ? "—" : r.charging && r.percent >= 100 ? t("插電") : `${r.percent}%`;
           return `<li class="${r.percent == null ? "off" : ""}">${icon}<span class="wm-n">${esc(r.name)}</span>${bar(r.percent, lv)}<b class="wm-v${r.charging ? " chg" : ""}">${esc(val)}</b></li>`;
         })
         .join("");

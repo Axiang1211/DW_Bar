@@ -47,7 +47,8 @@ struct DeviceCardView: View {
 
     var body: some View {
         let online = device.isOnline(at: now)
-        let bluetooth = device.snapshot?.bluetooth ?? []
+        // Offline: the battery and Bluetooth numbers are old, so they are not shown.
+        let bluetooth = online ? (device.snapshot?.bluetooth ?? []) : []
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
                 DeviceIcon(symbol: Names.deviceSymbol(device))
@@ -65,7 +66,11 @@ struct DeviceCardView: View {
                     }
                 }
                 Spacer(minLength: 8)
-                batteryLabel
+                if online {
+                    batteryLabel
+                } else {
+                    OfflineBadge()
+                }
             }
             .padding(.bottom, bluetooth.isEmpty ? 0 : 12)
             .accessibilityElement(children: .combine)
@@ -81,8 +86,10 @@ struct DeviceCardView: View {
     private func status(online: Bool) -> String {
         let os = Names.os(device.os)
         if online { return "\(os) · \(String(localized: "在線上"))" }
-        if let d = device.updatedDate { return "\(os) · \(Names.ago(d, now: now))" }
-        return "\(os) · \(String(localized: "離線"))"
+        if let d = device.updatedDate {
+            return "\(os) · " + String(format: String(localized: "最後連線 %@"), Names.ago(d, now: now))
+        }
+        return "\(os) · \(String(localized: "斷線"))"
     }
 
     @ViewBuilder
@@ -105,6 +112,19 @@ struct DeviceCardView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Palette.ok)
         }
+    }
+}
+
+/// 斷線: shown in place of the battery when a device has stopped uploading.
+struct OfflineBadge: View {
+    var body: some View {
+        Text("斷線")
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(Palette.secondaryText)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Palette.page))
+            .overlay(Capsule().stroke(Palette.border, lineWidth: 1))
     }
 }
 

@@ -72,14 +72,15 @@ function others() {
   if (!state.cloud?.signed_in) return "";
   const list = (state.remote?.devices || []).filter((d) => !d.this);
   const rows = list.map((d) => {
-    const when = d.online ? t("在線") : t("{ago}更新", { ago: agoText(d.updated) });
-    const bt = (d.bluetooth || [])
+    const when = d.online ? t("在線") : d.updated ? t("最後連線 {ago}", { ago: agoText(d.updated) }) : t("斷線");
+    // Offline: its battery and Bluetooth numbers are old, so show 斷線 instead of them.
+    const bt = (d.online ? d.bluetooth || [] : [])
       .map((x) => `<li><span class="dv-g">${glyph(BT_GLYPH[x.kind] || "phone")}</span><span class="dv-n">${esc(x.name)}</span>${batteryChip(x, x.name)}</li>`)
       .join("");
     return `<div class="dv">
       <div class="dv-top"><span class="dv-g big">${glyph(deviceGlyph(d))}</span>
         <div class="dv-t"><b>${esc(d.name)}</b><small><i class="dot${d.online ? " ok" : ""}"></i>${esc(when)}</small></div>
-        <span class="grow"></span>${d.battery ? batteryChip(d.battery, t("電量")) : ""}</div>
+        <span class="grow"></span>${!d.online ? `<span class="dv-off">${esc(t("斷線"))}</span>` : d.battery ? batteryChip(d.battery, t("電量")) : ""}</div>
       ${bt ? `<ul class="dv-bt">${bt}</ul>` : ""}</div>`;
   });
   const body = rows.length ? rows.join("") : `<div class="dv-empty">${esc(t("在其他裝置登入同一個 DW Bar 帳號後，會顯示在這裡。"))}</div>`;

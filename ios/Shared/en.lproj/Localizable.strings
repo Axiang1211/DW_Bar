@@ -163,6 +163,8 @@
 "在線上" = "Online";
 "本機" = "This device";
 "離線" = "Offline";
+"斷線" = "Disconnected";
+"最後連線 %@" = "Last seen %@";
 
 /* 小工具 (2.0.3) */
 "倒數日" = "Countdown";
