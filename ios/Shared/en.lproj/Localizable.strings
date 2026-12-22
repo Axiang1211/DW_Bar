@@ -401,7 +401,6 @@
 "自動排列會照清單的順序，從左上角開始放進空位。格子多的時候每列會變矮，中尺寸最多 3 列，大尺寸最多 6 列。" = "Automatic placement follows the list order, filling free spots from the top left. With many cells the rows get shorter: up to 3 rows in medium, 6 in large.";
 
 /* iPhone 和 iPad 的藍牙裝置、背景同步 (2.0.7) */
-"耳機的電量 iOS 通常不提供給 App，所以只顯示名稱。沒打開 App 時，更新的時間由 iOS 決定。" = "iOS usually doesn’t give apps the battery of headphones, so only their name is shown. While the app is closed, iOS decides when it updates.";
 "電腦、iPhone 和 iPad 連接的藍牙裝置電量。" = "Batteries of the Bluetooth devices connected to your computers, iPhone and iPad.";
 "讀不到電量" = "No battery info";
 "%@ 讀到的電量" = "read by %@";
@@ -418,3 +417,5 @@
 "把任一個會顯示用量或電量的 DW Bar 小工具放在主畫面，沒打開 App 時，這台裝置的電量也會跟著小工具上傳，大約 15 到 60 分鐘一次。" = "Put any DW Bar widget that shows usage or batteries on the Home Screen: this device’s battery is then uploaded with it while the app is closed, about every 15 to 60 minutes.";
 "想更準時：在「捷徑」App 建立自動化（例如接上充電器時），加入 DW Bar 的「同步電量」。" = "For better timing, create an automation in the Shortcuts app (for example when a charger is connected) and add DW Bar’s “Sync battery”.";
 "設定 → 一般 → 背景 App 重新整理要開著，也不要從多工畫面把 DW Bar 滑掉。" = "Keep Settings → General → Background App Refresh on, and don’t swipe DW Bar away in the app switcher.";
+"耳機的電量 iOS 通常不提供給 App，所以只顯示名稱。" = "iOS usually doesn’t give apps the battery of headphones, so only their name is shown.";
+"沒打開 App 時，背景大約每半小時更新一次電量，實際時間由 iOS 決定。" = "While the app is closed, the battery updates in the background about every 30 minutes; iOS decides the exact time.";

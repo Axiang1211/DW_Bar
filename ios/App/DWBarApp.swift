@@ -19,7 +19,9 @@ struct DWBarApp: App {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             // Back in the foreground: upload this phone's battery and show the latest.
+            // While it stays there, both keep updating.
             if phase == .active { Task { await model.foreground() } }
+            model.setLive(phase == .active)
             if phase == .background { model.background() }
         }
         // iOS wakes the app now and then to upload this device's battery.
@@ -64,7 +66,7 @@ final class AppModel: ObservableObject {
 
     private let store = CloudStore.shared
     private var pendingUpload: Task<Void, Never>?
-    private var lastBluetoothRead: Date?
+    private var live: Task<Void, Never>?
     private var backgroundTime = UIBackgroundTaskIdentifier.invalid
     private var batteryObservers: [NSObjectProtocol] = []
 
@@ -216,7 +218,6 @@ final class AppModel: ObservableObject {
         tab = .overview
         DeviceUploader.reset()
         localBluetooth = []
-        lastBluetoothRead = nil
         phase = .signedIn
         CloudStore.reloadWidgets()
         Task { await self.foreground() }
@@ -269,6 +270,47 @@ final class AppModel: ObservableObject {
             Task { await self.readBluetooth() }
             await uploadThisDevice()
             await refresh()
+        }
+    }
+
+    /// How often the open app reads and syncs again. The server takes one upload per device
+    /// every 20 seconds.
+    private static let liveInterval: TimeInterval = 30
+
+    /// While the app is on the screen: every 30 seconds read this phone's Bluetooth devices
+    /// (uploaded when something changed) and what the other devices sent. The phone's own
+    /// battery follows iOS's notifications, so it goes out as soon as it changes.
+    func setLive(_ on: Bool) {
+        live?.cancel()
+        live = nil
+        guard on else { return }
+        live = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(Self.liveInterval * 1_000_000_000))
+                guard !Task.isCancelled, let self else { return }
+                guard self.phase == .signedIn else { continue }
+                await self.readBluetooth()
+                // Nothing changed for a while: still tell the others this device is online.
+                if DeviceUploader.wait(gap: 5 * 60) <= 0 { await self.uploadThisDevice() }
+                await self.refreshQuietly()
+            }
+        }
+    }
+
+    /// The state again, without the spinner or an error message (the next round is close).
+    private func refreshQuietly() async {
+        guard phase == .signedIn, !loading else { return }
+        do {
+            let s = try await API.state()
+            guard phase == .signedIn else { return }
+            state = s
+            lastFetch = Date()
+            error = nil
+            store.save(state: s)
+        } catch APIError.signedOut {
+            handleSignedOut()
+        } catch {
+            if !Self.isCancel(error) { AppLog.write("[sync] live refresh failed: \(error)") }
         }
     }
 
@@ -327,7 +369,6 @@ final class AppModel: ObservableObject {
         guard phase == .signedIn, !readingBluetooth else { return }
         readingBluetooth = true
         defer { readingBluetooth = false }
-        lastBluetoothRead = Date()
         let before = localBluetooth
         let found = await PhoneReading.refresh(foreground: true)
         guard phase == .signedIn else { return }
@@ -337,12 +378,6 @@ final class AppModel: ObservableObject {
             AppLog.write("[bt] \(found.count) devices, \(found.filter { $0.percent != nil }.count) with a battery")
             await uploadThisDevice()
         }
-    }
-
-    /// While 裝置 is open: once a minute.
-    func readBluetoothIfOld() async {
-        if let last = lastBluetoothRead, Date().timeIntervalSince(last) < 55 { return }
-        await readBluetooth()
     }
 
     /// 允許藍牙: the system asks once, then the devices are read.

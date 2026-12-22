@@ -21,7 +21,10 @@ struct DevicesView: View {
                         DeviceCardView(device: d, now: ctx.date)
                     }
                     ThisDeviceCard()
-                    Text("耳機的電量 iOS 通常不提供給 App，所以只顯示名稱。沒打開 App 時，更新的時間由 iOS 決定。")
+                    VStack(spacing: 4) {
+                        Text("耳機的電量 iOS 通常不提供給 App，所以只顯示名稱。")
+                        Text("沒打開 App 時，背景大約每半小時更新一次電量，實際時間由 iOS 決定。")
+                    }
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)
                         .frame(maxWidth: .infinity)
@@ -42,13 +45,6 @@ struct DevicesView: View {
                 await model.refresh()
                 await bluetooth
             }.value
-        }
-        // While this page is open, this phone's Bluetooth devices are read once a minute.
-        .task {
-            while !Task.isCancelled {
-                await model.readBluetoothIfOld()
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
-            }
         }
     }
 }

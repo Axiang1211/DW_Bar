@@ -3,14 +3,16 @@ import BackgroundTasks
 import Foundation
 
 // Keeping this device's battery current on the other devices while the app is closed (2.0.7).
-// iOS decides when: a background refresh when it sees fit, the widget's reloads (about every
-// 15 to 60 minutes while one is on the screen), and the user's own Shortcuts automation.
+// The aim is about every 30 minutes. iOS decides when: a background refresh when it sees fit,
+// the widget's reloads (about every 15 to 60 minutes while one is on the screen), and the
+// user's own Shortcuts automation.
 
 enum BackgroundSync {
     /// Also in project.yml (BGTaskSchedulerPermittedIdentifiers).
     static let refreshId = "app.dwbar.ios.refresh"
 
-    /// Ask iOS for the next background refresh, 15 minutes from now at the earliest.
+    /// Ask iOS for the next background refresh. It is always later than asked, never earlier,
+    /// so ask for 15 minutes to come close to 30.
     static func schedule() {
         guard Auth.shared.hasSession else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshId)
