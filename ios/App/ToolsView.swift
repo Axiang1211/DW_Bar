@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 小工具: countdowns, QR／barcodes, 電量｜AI, world clocks, a pomodoro timer and progress,
+/// 小工具: 組合看板, countdowns, QR／barcodes, 電量｜AI, world clocks, a pomodoro timer and progress,
 /// filed under categories. The same list as on the computers (synced with the account).
 struct ToolsView: View {
     @EnvironmentObject private var model: AppModel
@@ -26,7 +26,7 @@ struct ToolsView: View {
     }
 
     /// Sections in this order (the mockup's): 倒數日, QR／條碼, 電量｜AI, then the rest.
-    private static let sections: [ToolKind] = [.countdown, .code, .mix, .clock, .pomodoro, .progress]
+    private static let sections: [ToolKind] = [.board, .countdown, .code, .mix, .clock, .pomodoro, .progress]
 
     var body: some View {
         TimelineView(.everyMinute) { ctx in
@@ -331,6 +331,8 @@ struct ToolRow: View {
                                 item.workMinutes, item.shortMinutes, item.rounds))
         case .progress:
             parts.append(ProgressMath.label(item, now: now))
+        case .board:
+            parts.append(String(format: String(localized: "%1$lld 格 · %2$lld 欄"), item.cells.count, item.cols))
         case .none:
             break
         }
@@ -498,6 +500,9 @@ struct NewToolSheet: View {
         var item = ToolItem(kind: kind, group: group)
         if kind == .mix, let state = model.state {
             item.entries = MixResolver.defaultEntries(state)
+        }
+        if kind == .board {
+            item.cells = BoardResolver.defaultCells(doc: tools.doc, state: model.state)
         }
         return item
     }

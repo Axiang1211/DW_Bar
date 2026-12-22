@@ -1,6 +1,6 @@
 import Foundation
 
-// 小工具 (DW Bar 2.0.3): one list per account, shared by Windows, Mac and iPhone.
+// 小工具 (DW Bar 2.0.3; 組合看板 2.0.6): one list per account, shared by Windows, Mac and iPhone.
 // The contract is docs/widgets-2.0.3.md. Every item keeps the JSON it was read from, so fields
 // and kinds this version doesn't know are written back untouched.
 
@@ -110,7 +110,7 @@ private func encodeObject(_ raw: [String: JSONValue], _ encoder: Encoder) throws
 // MARK: - Kinds
 
 enum ToolKind: String, CaseIterable, Identifiable, Sendable {
-    case countdown, mix, code, clock, pomodoro, progress
+    case countdown, mix, code, clock, pomodoro, progress, board
 
     var id: String { rawValue }
 
@@ -123,6 +123,7 @@ enum ToolKind: String, CaseIterable, Identifiable, Sendable {
         case .clock: return String(localized: "世界時鐘")
         case .pomodoro: return String(localized: "番茄鐘")
         case .progress: return String(localized: "年度進度")
+        case .board: return String(localized: "組合看板")
         }
     }
 
@@ -134,6 +135,7 @@ enum ToolKind: String, CaseIterable, Identifiable, Sendable {
         case .clock: return String(localized: "最多 4 個時區")
         case .pomodoro: return String(localized: "專注和休息的計時器")
         case .progress: return String(localized: "今年、本月、本週或今天過了多少")
+        case .board: return String(localized: "倒數、AI、藍牙、條碼、時鐘和年度進度放在同一個大 widget")
         }
     }
 
@@ -145,6 +147,7 @@ enum ToolKind: String, CaseIterable, Identifiable, Sendable {
         case .clock: return "globe.asia.australia"
         case .pomodoro: return "timer"
         case .progress: return "chart.bar.fill"
+        case .board: return "square.grid.2x2.fill"
         }
     }
 }
@@ -242,6 +245,9 @@ struct ToolItem: Codable, Equatable, Identifiable, Sendable, RawFields {
             put("work", 25); put("short", 5); put("long", 15); put("rounds", 4)
         case .progress:
             put("period", "year"); put("start", ""); put("end", "")
+        case .board:
+            put("cols", 4)
+            raw["cells"] = .array([])
         }
     }
 

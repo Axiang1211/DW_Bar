@@ -24,6 +24,7 @@ struct ToolEditor: View {
             case .clock: ClockFields(item: $draft)
             case .pomodoro: PomodoroFields(item: $draft, isNew: isNew)
             case .progress: ProgressFields(item: $draft)
+            case .board: BoardFields(item: $draft)
             case .none:
                 Section {
                     Text("這個小工具是較新版本的 DW Bar 建立的，這個版本還不能編輯。")
@@ -86,6 +87,7 @@ struct ToolEditor: View {
         case .code: return CodeContent.problem(format: draft.format, content: draft.content) == nil
         case .clock: return !draft.zones.isEmpty
         case .progress: return draft.period != "custom" || ProgressMath.interval(draft) != nil
+        case .board: return !draft.cells.isEmpty
         case .countdown: return DayString.date(draft.date) != nil
         case .mix: return !draft.entries.isEmpty
         case .pomodoro: return true
