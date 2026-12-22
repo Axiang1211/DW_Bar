@@ -208,6 +208,22 @@ struct CellPlace: Equatable, Sendable {
 enum BoardLayout {
     static let maxCells = 16
 
+    /// Rows a widget shows: when the board has more, rows get shorter instead of cells
+    /// disappearing, up to this many; cells below are left out.
+    static func maxRows(medium: Bool) -> Int { medium ? 3 : 6 }
+
+    /// Keys of the cells a widget of this size leaves out.
+    static func hiddenKeys(_ cells: [BoardCell], cols: Int, medium: Bool) -> Set<String> {
+        let layout = place(cells, cols: cols)
+        let cap = maxRows(medium: medium)
+        var out = Set<String>()
+        for (n, cell) in cells.prefix(maxCells).enumerated() {
+            let p = n < layout.places.count ? layout.places[n] : nil
+            if p.map({ $0.y + $0.h > cap }) ?? true { out.insert(cell.key) }
+        }
+        return out
+    }
+
     /// Each cell's place (same order as `cells`; nil = could not be placed) and the number of rows.
     static func place(_ cells: [BoardCell], cols c0: Int) -> (places: [CellPlace?], rows: Int) {
         let cols = min(6, max(2, c0))

@@ -97,7 +97,7 @@ struct BoardWidgetView: View {
     var body: some View {
         let state = entry.feed?.state
         let board = Self.board(entry.doc, entry.itemId, state: state)
-        let maxRows = family == .systemMedium ? 2 : 4
+        let maxRows = BoardLayout.maxRows(medium: family == .systemMedium)
         let ctx = BoardContext(doc: entry.doc, state: state, thisDevice: entry.sample ? "demo-iphone" : CloudStore.shared.deviceId,
                                thisName: String(localized: "這支 iPhone"), now: entry.date)
         Group {
