@@ -246,6 +246,7 @@ final class AppModel: ObservableObject {
         // The server takes one upload per device every 20 seconds.
         if let lastUpload, Date().timeIntervalSince(lastUpload) < 25 { return }
         lastUpload = Date()
+        Auth.shared.syncDeviceId()
         let snap = DeviceSnapshot(v: 2, at: Int(Date().timeIntervalSince1970), battery: localBattery, agents: [], bluetooth: [])
         let body = DeviceUpload(name: UIDevice.current.name, app_version: AppConfig.version, snapshot: snap)
         do {
