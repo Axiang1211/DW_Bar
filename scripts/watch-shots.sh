@@ -13,8 +13,10 @@ run() { # device label
   WAIT=25 shot warm -dwgallery circles
   WAIT=12 shot connect
   for p in overview battery ai; do shot "$p" -dwdemo YES -dwpage $p; done
-  for g in circles battery ai both; do shot "face-$g" -dwgallery $g; done
+  for g in battery ai both; do shot "face-$g" -dwgallery $g; done
   xcrun simctl shutdown "$DEV"
 }
 run Apple-Watch-Series-10-46mm w46
-run Apple-Watch-SE-40mm-2nd-generation w40 || run Apple-Watch-Series-6-40mm w40
+T=$(xcrun simctl list devicetypes | grep -E "(40mm|41mm|42mm)" | sed 's/.*SimDeviceType\.\([^)]*\)).*/\1/')
+for t in $T; do X=$(xcrun simctl create probe "com.apple.CoreSimulator.SimDeviceType.$t" "$RT" 2>/dev/null) || continue; xcrun simctl delete "$X"; echo "small: $t"; PICK="$t"; case "$t" in *40mm*) break;; esac; done
+run "$PICK" small

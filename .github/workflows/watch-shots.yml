@@ -7,7 +7,6 @@ permissions:
   contents: read
 jobs:
   shots:
-    if: false
     runs-on: xcode-27
     timeout-minutes: 40
     steps:
