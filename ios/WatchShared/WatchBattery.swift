@@ -52,6 +52,12 @@ extension CloudState {
             .sorted { ($0.remaining(at: now) ?? 101) < ($1.remaining(at: now) ?? 101) }
     }
 
+    /// One line per AI (its model group that runs out first), for the small spaces.
+    func watchTopAIs(now: Date) -> [AISlice] {
+        var seen = Set<String>()
+        return watchAIs(now: now).filter { seen.insert($0.entry.id).inserted }
+    }
+
     /// The iPhone app's sample data, with a watch and an iPhone.
     static func watchDemo(now: Date = .now) -> CloudState {
         var s = demo(now: now)

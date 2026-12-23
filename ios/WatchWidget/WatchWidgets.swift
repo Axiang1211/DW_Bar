@@ -191,7 +191,7 @@ struct WatchBothEntryView: View {
     var body: some View {
         if let state = entry.feed.state {
             BothFace(batteries: state.watchBatteries(thisId: CloudStore.shared.deviceId, now: entry.date).filter { $0.percent != nil },
-                     ais: state.watchAIs(now: entry.date), now: entry.date)
+                     ais: state.watchTopAIs(now: entry.date), now: entry.date)
         } else {
             EmptyFace(feed: entry.feed)
         }

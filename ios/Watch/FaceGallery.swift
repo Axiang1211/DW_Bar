@@ -23,7 +23,10 @@ struct FaceGallery: View {
             case "ai":
                 ForEach(ais.prefix(2)) { a in card { AIWideFace(slice: a, now: now) } }
             default:
-                card { BothFace(batteries: batteries, ais: ais, now: now) }
+                card { BothFace(batteries: batteries, ais: s.watchTopAIs(now: now), now: now) }
+                // As on a face with a tint, where the system keeps only the opacity.
+                card { BothFace(batteries: batteries, ais: s.watchTopAIs(now: now), now: now) }
+                    .environment(\.widgetRenderingMode, .accented).grayscale(1)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
