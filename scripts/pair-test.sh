@@ -16,9 +16,17 @@ node scripts/devserver.mjs > /tmp/server.log 2>&1 &
 IOS=ios/dd/Build/Products/Debug-iphonesimulator/DWBar.app; find $IOS -name "*.app" -o -name "*.appex"
 W=ios/dd/Build/Products/Debug-watchsimulator/DWBarWatch.app
 WRT=$(xcrun simctl list runtimes | grep "^watchOS" | tail -1 | sed 's/.* - //'); PRT=$(xcrun simctl list runtimes | grep "^iOS" | tail -1 | sed 's/.* - //')
-PT=$(xcrun simctl list devicetypes | grep "iPhone 1[67] Pro (" | tail -1 | sed 's/.*(\(com[^)]*\))/\1/')
-P=$(xcrun simctl create p "$PT" "$PRT"); D=$(xcrun simctl create w com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-10-46mm "$WRT")
-xcrun simctl pair "$D" "$P"
+xcrun simctl list pairs; xcrun simctl list runtimes; xcrun simctl list devicetypes | grep iPhone | head -14
+D=$(xcrun simctl create w com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-10-46mm "$WRT")
+P=""
+for t in $(xcrun simctl list devicetypes | grep "iPhone" | sed 's/.*(\(com[^)]*\))/\1/' | head -14); do
+  for r in $(xcrun simctl list runtimes | grep "^iOS" | sed 's/.* - //' | tail -r); do
+    X=$(xcrun simctl create p "$t" "$r" 2>/dev/null) || continue
+    if xcrun simctl pair "$D" "$X" 2>/tmp/e; then P=$X; echo "paired $t $r"; break 2; fi
+    echo "$t $r: $(tail -1 /tmp/e)"; xcrun simctl delete "$X"
+  done
+done
+[ -n "$P" ] || exit 1
 xcrun simctl bootstatus "$P" -b >/dev/null; xcrun simctl bootstatus "$D" -b >/dev/null
 xcrun simctl install "$P" "$IOS"; xcrun simctl install "$D" "$W"; sleep 15
 xcrun simctl list pairs
