@@ -61,10 +61,10 @@ final class CloudStore: @unchecked Sendable {
 
     var lastFetch: Date? { defaults.object(forKey: "stateFetched") as? Date }
 
-    func save(state: CloudState) {
+    func save(state: CloudState, at date: Date = Date()) {
         guard let url = stateURL, let data = try? JSONEncoder().encode(state) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        defaults.set(Date(), forKey: "stateFetched")
+        defaults.set(date, forKey: "stateFetched")
     }
 
     /// Signed out or account deleted: nothing of the account stays on this device.

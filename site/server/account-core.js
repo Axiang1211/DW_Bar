@@ -23,7 +23,7 @@ export const MAX_JSON_BYTES = 16 * 1024; // auth bodies (identity tokens are a f
 export const MAX_DEVICES = 50;
 
 export const PROVIDERS = ['google', 'apple'];
-export const OS = ['windows', 'macos', 'ios'];
+export const OS = ['windows', 'macos', 'ios', 'watchos'];
 export const KINDS = ['computer', 'phone'];
 export const PERIODS = ['five_hour', 'day', 'week', 'month', 'other'];
 export const BT_KINDS = ['headphones', 'mouse', 'keyboard', 'trackpad', 'gamepad', 'phone', 'other'];
@@ -204,6 +204,9 @@ const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const optTime = (v) => (finite(v) && v >= 0 && v < 4_102_444_800 ? Math.floor(v) : null);
 const percent = (v) => (finite(v) ? Math.round(Math.min(100, Math.max(0, v)) * 10) / 10 : null);
 
+/** An Apple Watch (2.0.9) counts as a phone, so apps that don't know it yet still show its battery. */
+const defaultKind = (os) => (os === 'ios' || os === 'watchos' ? 'phone' : 'computer');
+
 /** Device info sent with sign-in (exchange / native Apple). */
 export function parseDevice(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return { ok: false, error: 'bad_device' };
@@ -211,7 +214,7 @@ export function parseDevice(d) {
   if (!DEVICE_ID.test(id)) return { ok: false, error: 'bad_device' };
   const os = String(d.os ?? '');
   if (!OS.includes(os)) return { ok: false, error: 'bad_device' };
-  const kind = KINDS.includes(d.kind) ? d.kind : os === 'ios' ? 'phone' : 'computer';
+  const kind = KINDS.includes(d.kind) ? d.kind : defaultKind(os);
   return { ok: true, device: { id, name: clip(d.name, 64) || 'DW Bar', os, kind } };
 }
 
@@ -303,7 +306,7 @@ export function parsePut(body) {
     put: {
       name: clip(body.name, 64) || 'DW Bar',
       os,
-      kind: KINDS.includes(body.kind) ? body.kind : os === 'ios' ? 'phone' : 'computer',
+      kind: KINDS.includes(body.kind) ? body.kind : defaultKind(os),
       app_version,
       snapshot: snap.snapshot,
     },

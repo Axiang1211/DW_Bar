@@ -63,6 +63,13 @@ export class AccountBox extends DurableObject {
     return { ...r, device: device.id, account: this.store.summary() };
   }
 
+  /** An iPhone signs in the Apple Watch paired with it → { ok, session, refresh, account } or { ok: false, error }. */
+  async companion(claims, device) {
+    if (!this.store.check(claims)) return { ok: false, error: 'signed_out' };
+    if (!this.store.mayAddWatch(claims, device)) return { ok: false, error: 'forbidden' };
+    return this.session(device);
+  }
+
   async refresh(token) {
     const r = await this.store.refresh(token);
     return r.ok ? { ...r, account: this.store.summary() } : r;

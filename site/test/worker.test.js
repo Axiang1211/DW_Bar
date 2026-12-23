@@ -175,6 +175,43 @@ test('full account flow', async () => {
   assert.deepEqual(await (await call('/api/state', { headers: auth(t2.access) })).json(), { error: 'signed_out' });
 });
 
+test('an iPhone signs in its Apple Watch', async () => {
+  const { call, post, signIn } = await setup();
+  const WATCH = { id: 'watch-0001', name: 'Apple Watch', os: 'watchos', kind: 'phone' };
+  const auth = (t) => ({ Authorization: `Bearer ${t}` });
+  const mac = await (await post('/api/auth/exchange', { code: await signIn(), device: MAC })).json();
+  const phone = await (await post('/api/auth/exchange', { code: await signIn(), device: PHONE })).json();
+
+  assert.equal((await post('/api/auth/companion', { device: WATCH })).status, 401, 'needs a session');
+  assert.equal((await post('/api/auth/companion', { device: WATCH }, mac.access)).status, 403, 'only an iPhone');
+  assert.equal((await post('/api/auth/companion', { device: { ...MAC, id: 'other-mac-1' } }, phone.access)).status, 403, 'only a watch');
+  assert.equal((await post('/api/auth/companion', { device: { ...WATCH, id: MAC.id } }, phone.access)).status, 403, "never another device's id");
+  assert.equal((await post('/api/auth/companion', { device: { id: 'x' } }, phone.access)).status, 400);
+
+  const r = await post('/api/auth/companion', { device: WATCH }, phone.access);
+  assert.equal(r.status, 200);
+  const watch = await r.json();
+  assert.equal(watch.account.id, phone.account.id);
+  const body = { ...putBody('Apple Watch'), os: 'watchos', kind: undefined };
+  assert.equal((await call(`/api/devices/${WATCH.id}`, { method: 'PUT', headers: auth(watch.access), body: JSON.stringify(body) })).status, 204);
+  const seen = (await (await call('/api/state', { headers: auth(phone.access) })).json()).devices.find((d) => d.id === WATCH.id);
+  assert.equal(seen.os, 'watchos');
+  assert.equal(seen.kind, 'phone');
+  assert.equal(seen.snapshot.battery.percent, 80);
+  assert.equal((await post('/api/auth/companion', { device: WATCH }, watch.access)).status, 403, "a watch can't sign in another");
+
+  // asking again (the answer got lost) replaces the watch's session; the iPhone keeps its own
+  const again = await (await post('/api/auth/companion', { device: WATCH }, phone.access)).json();
+  assert.equal((await call('/api/state', { headers: auth(watch.access) })).status, 401);
+  assert.equal((await call('/api/state', { headers: auth(again.access) })).status, 200);
+  assert.equal((await post('/api/auth/refresh', { refresh: again.refresh })).status, 200);
+
+  // removed by the iPhone: signed out at once
+  assert.equal((await call(`/api/devices/${WATCH.id}`, { method: 'DELETE', headers: auth(phone.access) })).status, 204);
+  assert.equal((await call('/api/state', { headers: auth(again.access) })).status, 401);
+  assert.equal((await call('/api/state', { headers: auth(phone.access) })).status, 200);
+});
+
 test('account deletion removes everything at once', async () => {
   const { call, post, signIn } = await setup();
   const t = await (await post('/api/auth/exchange', { code: await signIn(), device: MAC })).json();

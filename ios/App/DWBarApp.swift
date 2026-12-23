@@ -11,6 +11,11 @@ struct DWBarApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Here and not in a view: the watch can start the app in the background, without a window.
+        PhoneLink.shared.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -133,6 +138,7 @@ final class AppModel: ObservableObject {
         error = nil
         phase = .demo
         CloudStore.reloadWidgets()
+        PhoneLink.shared.push()
     }
 
     /// Back to the sign-in screen.
@@ -143,6 +149,7 @@ final class AppModel: ObservableObject {
         tab = .overview
         phase = .signedOut
         CloudStore.reloadWidgets()
+        PhoneLink.shared.push()
     }
 
     // MARK: Sign-in
@@ -308,6 +315,7 @@ final class AppModel: ObservableObject {
             lastFetch = Date()
             error = nil
             store.save(state: s)
+            PhoneLink.shared.push(gap: 60)
         } catch APIError.signedOut {
             handleSignedOut()
         } catch {
@@ -432,6 +440,7 @@ final class AppModel: ObservableObject {
             error = nil
             store.save(state: s)
             CloudStore.reloadWidgets()
+            PhoneLink.shared.push()
             // Icons are downloaded here and picked up by the widget from the App Group.
             let agents = Array(Set(s.devices.flatMap { $0.snapshot?.agents.map(\.agent) ?? [] }))
             Task {
@@ -476,6 +485,7 @@ final class AppModel: ObservableObject {
         tab = .overview
         phase = .signedOut
         CloudStore.reloadWidgets()
+        PhoneLink.shared.push()
     }
 
     // MARK: Account actions
@@ -484,6 +494,7 @@ final class AppModel: ObservableObject {
         guard !busy else { return }
         busy = true
         defer { busy = false }
+        await PhoneLink.shared.removeWatch()
         do {
             try await API.signOut()
         } catch {

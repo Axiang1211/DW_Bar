@@ -37,6 +37,7 @@ enum BackgroundSync {
         } catch {
             AppLog.write("[bg] \(reason) failed: \(error)")
         }
+        await PhoneLink.shared.refreshInBackground()
     }
 }
 

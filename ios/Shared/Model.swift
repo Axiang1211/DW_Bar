@@ -151,7 +151,7 @@ extension DeviceSnapshot {
 struct DeviceInfo: Codable, Equatable, Identifiable, Sendable {
     var id: String
     var name: String
-    /// windows | macos | ios
+    /// windows | macos | ios | watchos
     var os: String
     /// computer | phone
     var kind: String
@@ -173,6 +173,7 @@ struct DeviceInfo: Codable, Equatable, Identifiable, Sendable {
 
     /// An iPad (the server only knows "phone"; the name iOS gives says which).
     var isPad: Bool { os == "ios" && name.localizedCaseInsensitiveContains("ipad") }
+    var isWatch: Bool { os == "watchos" }
 
     /// How long an iPhone's or iPad's own battery stays worth showing, with its age. iOS decides
     /// when an app may upload in the background, often hours apart, so a phone has no steady
@@ -625,6 +626,7 @@ enum Names {
         case "macos": return "macOS"
         case "windows": return "Windows"
         case "ios": return "iOS"
+        case "watchos": return "watchOS"
         default: return os
         }
     }
@@ -643,7 +645,20 @@ enum Names {
         }
     }
 
+    static func bluetoothSymbol(_ kind: String?) -> String {
+        switch kind {
+        case "headphones": return "headphones"
+        case "mouse": return "computermouse"
+        case "keyboard": return "keyboard"
+        case "trackpad": return "rectangle.and.hand.point.up.left"
+        case "gamepad": return "gamecontroller"
+        case "phone": return "iphone"
+        default: return "dot.radiowaves.left.and.right"
+        }
+    }
+
     static func deviceSymbol(_ d: DeviceInfo) -> String {
+        if d.isWatch { return "applewatch" }
         if !d.isComputer { return d.isPad ? "ipad" : "iphone" }
         return d.os == "macos" ? "laptopcomputer" : "pc"
     }

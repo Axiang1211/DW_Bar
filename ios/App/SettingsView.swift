@@ -198,6 +198,14 @@ struct WidgetHelpView: View {
                 Text("鎖定畫面")
             }
             Section {
+                Step(n: 1, text: "在 iPhone 的 Watch App 安裝 DW Bar，再到手錶上打開一次，它會自動登入。")
+                Step(n: 2, text: "長按錶面 →「編輯」→ 滑到「複雜功能」，點一個位置，選 DW Bar 的「電量」或「AI 用量」。")
+                Step(n: 3, text: "智慧型疊放：在錶面往上滑，長按 →「＋」，選 DW Bar 的「電量＋AI」。")
+                Text("錶面上的數字大約每 15 到 60 分鐘更新一次，由 watchOS 決定；點一下打開就是最新的。")
+            } header: {
+                Text("Apple Watch")
+            }
+            Section {
                 Text("小工具大約每 15 分鐘更新一次；打開 App 時會立刻更新。")
             }
             Section {

@@ -6,7 +6,11 @@ import WidgetKit
 /// Every screen and widget takes its colours from here.
 enum Palette {
     static func dynamic(_ dark: UInt32, _ light: UInt32) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+        #if os(watchOS)
+        return fixed(dark) // the watch is always dark
+        #else
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+        #endif
     }
     static func fixed(_ hex: UInt32) -> Color { Color(UIColor(hex: hex)) }
 
@@ -89,15 +93,33 @@ enum Monogram {
     }
 }
 
+extension WidgetRenderingMode {
+    /// The system paints the widget in one colour and only keeps how opaque things are: the Lock
+    /// Screen, and on Apple Watch every face with a tint.
+    var isOneColor: Bool {
+        #if os(watchOS)
+        return self != .fullColor
+        #else
+        return self == .vibrant
+        #endif
+    }
+}
+
 /// The AI's icon on a round disc.
 struct AgentLogo: View {
     var agent: String
+    #if os(watchOS)
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    private var disc: Color { renderingMode.isOneColor ? .white.opacity(0.15) : Palette.logoBg }
+    #else
+    private var disc: Color { Palette.logoBg }
+    #endif
 
     var body: some View {
         GeometryReader { geo in
             let d = min(geo.size.width, geo.size.height)
             ZStack {
-                Circle().fill(Palette.logoBg)
+                Circle().fill(disc)
                 if let img = LogoStore.image(agent) {
                     Image(uiImage: img)
                         .resizable()
@@ -131,7 +153,7 @@ struct DWRing: View {
 
     var body: some View {
         let g = Gauge(agent, now: now)
-        let vibrant = renderingMode == .vibrant
+        let vibrant = renderingMode.isOneColor
         let track = vibrant ? Color.white.opacity(0.28) : Palette.ringTrack
         let outerFill = vibrant ? Color.white : Palette.color(g.level)
         let weeklyFill = vibrant ? Color.white.opacity(0.75) : Palette.weekly
@@ -205,7 +227,7 @@ struct QuotaBar: View {
 
     var body: some View {
         let f = CGFloat(max(0, min(100, value ?? 0)) / 100)
-        let vibrant = renderingMode == .vibrant
+        let vibrant = renderingMode.isOneColor
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
@@ -313,7 +335,7 @@ struct PercentRing<Center: View>: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        let vibrant = renderingMode == .vibrant
+        let vibrant = renderingMode.isOneColor
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height)
             let line = s * thickness
@@ -344,7 +366,7 @@ struct DualRing: View {
 
     var body: some View {
         let g = Gauge(agent, now: now)
-        let vibrant = renderingMode == .vibrant
+        let vibrant = renderingMode.isOneColor
         let track = vibrant ? Color.white.opacity(0.28) : Palette.ringTrack
         let outerColor = vibrant ? Color.white : Palette.color(g.blocked ? .off : g.level)
         let innerColor = vibrant ? Color.white.opacity(0.75) : Palette.weekly
@@ -383,7 +405,7 @@ extension Image {
     /// Keep full-colour icons on tinted home screens (iOS 18+). Call after `resizable()`.
     @ViewBuilder
     func fullColorInWidgets() -> some View {
-        if #available(iOS 18.0, *) {
+        if #available(iOS 18.0, watchOS 11.0, *) {
             self.widgetAccentedRenderingMode(.fullColor)
         } else {
             self

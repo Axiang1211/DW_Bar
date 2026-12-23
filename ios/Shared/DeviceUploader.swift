@@ -1,5 +1,9 @@
 import Foundation
+#if os(watchOS)
+import WatchKit
+#else
 import UIKit
+#endif
 
 // Uploading this iPhone or iPad (2.0.7): its own battery and the Bluetooth devices the app read.
 // The app does it while it is open and in its background refresh, the widget each time iOS
@@ -26,7 +30,11 @@ enum DeviceUploader {
 
     @MainActor
     static func battery() -> Battery? {
+        #if os(watchOS)
+        let d = WKInterfaceDevice.current()
+        #else
         let d = UIDevice.current
+        #endif
         if !d.isBatteryMonitoringEnabled { d.isBatteryMonitoringEnabled = true }
         let level = d.batteryLevel
         guard level >= 0 else { return nil }
@@ -43,7 +51,13 @@ enum DeviceUploader {
     }
 
     @MainActor
-    private static func name() -> String { UIDevice.current.name }
+    static func name() -> String {
+        #if os(watchOS)
+        return WKInterfaceDevice.current().name
+        #else
+        return UIDevice.current.name
+        #endif
+    }
 
     // MARK: Bluetooth devices, as the app last read them
 
@@ -85,10 +99,15 @@ enum DeviceUploader {
     static func upload(gap: TimeInterval = serverGap, timeout: TimeInterval = 20) async throws -> Bool {
         guard Auth.shared.hasSession, wait(gap: gap) <= 0 else { return false }
         let store = CloudStore.shared
+        let level = await settledBattery()
+        #if os(watchOS)
+        // The battery is all a watch has to say: without it, keep the last reading.
+        guard level != nil else { return false }
+        #endif
         let before = store.defaults.object(forKey: uploadKey)
         store.defaults.set(Date(), forKey: uploadKey)
         Auth.shared.syncDeviceId()
-        let snap = DeviceSnapshot(v: 2, at: Int(Date().timeIntervalSince1970), battery: await settledBattery(),
+        let snap = DeviceSnapshot(v: 2, at: Int(Date().timeIntervalSince1970), battery: level,
                                   agents: [], bluetooth: savedBluetooth())
         let body = DeviceUpload(name: await name(), app_version: AppConfig.version, snapshot: snap)
         do {
