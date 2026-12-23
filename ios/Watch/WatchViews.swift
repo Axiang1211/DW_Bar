@@ -172,6 +172,7 @@ struct BatteryRow: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     Spacer(minLength: 2)
                     if battery.charging { ChargingBolt(size: 11) }
                     if let p = battery.percent {
@@ -244,6 +245,7 @@ struct AIRow: View {
                     }
                 }
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 Spacer(minLength: 2)
                 BigPercent(value: g.effective, size: 20, color: Palette.color(g.level))
             }

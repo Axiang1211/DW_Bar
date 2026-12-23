@@ -52,8 +52,16 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private func take(_ info: [String: Any]) -> Answer {
         let store = CloudStore.shared
         if let e = info[WatchLinkKey.error] as? String { return .failed(e) }
+        // watchOS allows a widget some 40 to 70 reloads a day, so new numbers alone reload it at most
+        // every 10 minutes; signing in or out does right away.
+        let was = (Auth.shared.hasSession, store.isDemo)
         defer {
-            CloudStore.reloadWidgets()
+            let key = "linkReloaded"
+            let last = store.defaults.object(forKey: key) as? Date ?? .distantPast
+            if was != (Auth.shared.hasSession, store.isDemo) || info[WatchLinkKey.tokens] != nil || Date().timeIntervalSince(last) > 10 * 60 {
+                store.defaults.set(Date(), forKey: key)
+                CloudStore.reloadWidgets()
+            }
             NotificationCenter.default.post(name: Self.changed, object: nil)
         }
         switch info[WatchLinkKey.phase] as? String {
