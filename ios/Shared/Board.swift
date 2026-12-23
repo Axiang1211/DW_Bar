@@ -283,6 +283,9 @@ struct BoardCellData {
     var agent: String?
     var charging = false
     var offline = false
+    /// A device in Low Power Mode: `color` is the yellow, `textColor` its readable text shade.
+    var saver = false
+    var textColor: Color { saver ? Palette.saverText : color }
     /// What it points to isn't there (deleted, no data yet).
     var missing = false
     /// The saved 小工具 it reads (countdown, code, clock, progress).
@@ -335,16 +338,18 @@ enum BoardResolver {
             let c = MixResolver.cells([entry], state: state, thisDevice: thisDevice, thisName: thisName,
                                       localBattery: localBattery, now: now).first
             let pct = c?.percent
+            // Low Power Mode is yellow even in a cell with its own colour, which comes back afterwards.
+            let saver = c?.saver ?? false
             let full = (c?.charging ?? false) && (pct ?? 0) >= 100
             var value = "–"
             if c?.offline == true { value = String(localized: "斷線") }
             else if full { value = String(localized: "插電") }
             else if let pct { value = "\(Int(pct.rounded()))" }
             return BoardCellData(name: c?.name ?? type.title, fraction: pct.map { $0 / 100 }, value: value,
-                                 unit: pct == nil || full || c?.offline == true ? "" : "%", color: own ?? (c?.color ?? Palette.off),
+                                 unit: pct == nil || full || c?.offline == true ? "" : "%", color: saver ? Palette.saver : own ?? (c?.color ?? Palette.off),
                                  symbol: type == .ai ? "sparkles" : (c?.symbol ?? type.symbol),
                                  agent: type == .ai ? cell.agent : nil, charging: c?.charging ?? false,
-                                 offline: c?.offline ?? false, missing: pct == nil && c?.offline != true)
+                                 offline: c?.offline ?? false, saver: saver, missing: pct == nil && c?.offline != true)
         case .clock:
             let it = item(cell, kind: .clock, doc: doc)
             let zones = (it?.zones.isEmpty == false ? it?.zones : nil) ?? [ClockZone(tz: TimeZone.current.identifier, label: "")]

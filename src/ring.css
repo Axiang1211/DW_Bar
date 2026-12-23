@@ -47,6 +47,7 @@
 /* Weekly-only AIs: two laps in the level colour (outer first half, inner second half). */
 .ring .arc.lap.lv-ok { stroke: var(--ok); }
 .ring .arc.lap.lv-warn { stroke: var(--warn); }
+.ring .arc.lap.lv-saver { stroke: var(--saver); }
 .ring .arc.lap.lv-crit { stroke: var(--crit); }
 
 /* ── Battery style (外觀 → 顯示樣式 → 電池) ── */
@@ -59,10 +60,12 @@
 .bat-fill { fill: var(--ok); transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 .bat-fill.lv-ok { fill: var(--ok); }
 .bat-fill.lv-warn { fill: var(--warn); }
+.bat-fill.lv-saver { fill: var(--saver); }
 .bat-fill.lv-crit { fill: var(--crit); }
 .bat-fill.lv-off, .bat-fill.lv-none { fill: var(--fg-3, #8079a8); opacity: 0.55; }
 .bat-num { fill: var(--fg); font: 700 11.5px var(--font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .bat-num.on-fill { fill: #fff; }
+.bat-fill.lv-saver ~ g .bat-num.on-fill { fill: #32226b; }
 .bat-wtrk { fill: var(--track); }
 .bat-wk { fill: var(--weekly); }
 .off .bat-body { stroke-dasharray: 2.5 2.5; }
@@ -96,6 +99,7 @@
 .qbar i { display: block; height: 100%; border-radius: 999px; transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 .qbar i.lv-ok { background: var(--ok); }
 .qbar i.lv-warn { background: var(--warn); }
+.qbar i.lv-saver { background: var(--saver); }
 .qbar i.lv-crit { background: var(--crit); }
 .qbar i.lv-wk { background: var(--weekly); }
 .qbar i.lv-off { background: var(--fg-3); opacity: 0.55; }

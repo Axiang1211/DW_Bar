@@ -15,6 +15,7 @@
 .wbar { position: relative; display: block; flex: 1; min-width: 40px; height: 7px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .wbar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--ok); }
 .wbar i.lv-warn { background: var(--warn); }
+.wbar i.lv-saver { background: var(--saver); }
 .wbar i.lv-crit { background: var(--crit); }
 .wbar i.lv-off, .wbar i.lv-none { background: var(--fg-3); }
 .wc-prog { max-width: 150px; margin-left: auto; }
@@ -30,6 +31,7 @@
 .wm-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wm-v { text-align: right; font: 800 12px var(--font-num); font-variant-numeric: tabular-nums; }
 .wm-v.chg { color: var(--ok); }
+.wm-v.saver { color: var(--saver-text); }
 .wm .wm-div { display: block; height: 1px; background: var(--line); margin: 1px 0; }
 .wm-empty { display: block !important; color: var(--fg-2); font-size: 12.5px; }
 .mini-bg { fill: var(--tile, #2a2252); }

@@ -63,7 +63,7 @@ pub fn snapshot(readings: &[Reading], battery: Option<Battery>, bluetooth: &[Dev
     json!({
         "v": 2,
         "at": now,
-        "battery": battery.map(|b| json!({ "percent": b.percent.min(100), "charging": b.charging })),
+        "battery": battery.map(|b| json!({ "percent": b.percent.min(100), "charging": b.charging, "low_power": b.low_power })),
         "agents": agents,
         "bluetooth": bluetooth,
     })
@@ -83,7 +83,7 @@ pub fn device_body(device: &super::Identity, app_version: &str, snapshot: &Value
 }
 
 /// What changed enough to be worth an upload: whole percents, reset minutes, plan and
-/// notice, the battery in 5 % steps and Bluetooth batteries in 10 % steps.
+/// notice, the battery in 5 % steps (and Low Power Mode at once) and Bluetooth batteries in 10 % steps.
 pub fn fingerprint(snapshot: &Value) -> String {
     let mut parts = Vec::new();
     for a in snapshot["agents"].as_array().into_iter().flatten() {
@@ -107,7 +107,7 @@ pub fn fingerprint(snapshot: &Value) -> String {
     }
     let b = &snapshot["battery"];
     if b.is_object() {
-        parts.push(format!("bat={}:{}", b["percent"].as_u64().unwrap_or(0) / 5, b["charging"]));
+        parts.push(format!("bat={}:{}:{}", b["percent"].as_u64().unwrap_or(0) / 5, b["charging"], b["low_power"]));
     }
     for d in snapshot["bluetooth"].as_array().into_iter().flatten() {
         parts.push(format!("bt={}:{}:{}", d["id"].as_str().unwrap_or(""), d["percent"].as_u64().unwrap_or(0) / 10, d["charging"]));
@@ -189,7 +189,7 @@ mod tests {
         let mut hidden = Reading::empty("cursor", "Cursor");
         hidden.installed = false;
         let bt = Device { id: "bt:a1".into(), name: "AirPods".into(), kind: "headphones".into(), percent: 80, charging: false };
-        let s = snapshot(&[reading(), hidden], Some(Battery { percent: 60, charging: true }), &[bt], "acct", 5);
+        let s = snapshot(&[reading(), hidden], Some(Battery { percent: 60, charging: true, low_power: true }), &[bt], "acct", 5);
         assert_eq!(s["v"], 2);
         assert_eq!(s["agents"].as_array().unwrap().len(), 1);
         let a = &s["agents"][0];
@@ -199,6 +199,7 @@ mod tests {
         assert_eq!(a["windows"][0]["used"], 81.2);
         assert_eq!(a["windows"][0]["period"], "five_hour");
         assert_eq!(s["battery"]["percent"], 60);
+        assert_eq!(s["battery"]["low_power"], true);
         assert_eq!(s["bluetooth"][0]["kind"], "headphones");
         // No email anywhere in what is uploaded.
         let id = super::super::Identity { id: "0".repeat(32), name: "PC".into(), os: "windows" };
@@ -224,13 +225,15 @@ mod tests {
 
     #[test]
     fn fingerprint_ignores_noise() {
-        let s1 = snapshot(&[reading()], Some(Battery { percent: 61, charging: false }), &[], "a", 1);
+        let s1 = snapshot(&[reading()], Some(Battery { percent: 61, charging: false, low_power: false }), &[], "a", 1);
         let mut r = reading();
         r.windows[0].used_percent = 81.4;
-        let s2 = snapshot(&[r], Some(Battery { percent: 63, charging: false }), &[], "a", 2);
+        let s2 = snapshot(&[r], Some(Battery { percent: 63, charging: false, low_power: false }), &[], "a", 2);
         assert_eq!(fingerprint(&s1), fingerprint(&s2));
-        let s3 = snapshot(&[reading()], Some(Battery { percent: 66, charging: false }), &[], "a", 3);
+        let s3 = snapshot(&[reading()], Some(Battery { percent: 66, charging: false, low_power: false }), &[], "a", 3);
         assert_ne!(fingerprint(&s1), fingerprint(&s3));
+        let s4 = snapshot(&[reading()], Some(Battery { percent: 61, charging: false, low_power: true }), &[], "a", 4);
+        assert_ne!(fingerprint(&s1), fingerprint(&s4), "Low Power Mode goes up at once");
     }
 
     #[test]

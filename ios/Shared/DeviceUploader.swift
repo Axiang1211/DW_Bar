@@ -20,6 +20,7 @@ enum DeviceUploader {
 
     private static let uploadKey = "deviceUploaded"
     private static let bluetoothKey = "phoneBluetooth"
+    private static let savingKey = "deviceUploadedSaving"
 
     // MARK: This device's battery
 
@@ -29,7 +30,8 @@ enum DeviceUploader {
         if !d.isBatteryMonitoringEnabled { d.isBatteryMonitoringEnabled = true }
         let level = d.batteryLevel
         guard level >= 0 else { return nil }
-        return Battery(percent: Int((level * 100).rounded()), charging: d.batteryState == .charging || d.batteryState == .full)
+        return Battery(percent: Int((level * 100).rounded()), charging: d.batteryState == .charging || d.batteryState == .full,
+                       low_power: ProcessInfo.processInfo.isLowPowerModeEnabled)
     }
 
     /// In a process that just started (the widget, a background refresh) iOS may not have the
@@ -66,6 +68,11 @@ enum DeviceUploader {
         return since < 0 ? 0 : max(0, gap - since)
     }
 
+    /// Low Power Mode was turned on or off since the last upload: worth sending before the usual gap.
+    static var savingChanged: Bool {
+        CloudStore.shared.defaults.bool(forKey: savingKey) != ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
     /// Signed in again: nothing was uploaded for this account yet.
     static func reset() {
         CloudStore.shared.defaults.removeObject(forKey: uploadKey)
@@ -86,6 +93,7 @@ enum DeviceUploader {
         let body = DeviceUpload(name: await name(), app_version: AppConfig.version, snapshot: snap)
         do {
             try await API.upload(device: store.deviceId, body, timeout: timeout)
+            store.defaults.set(snap.battery?.isSaving ?? false, forKey: savingKey)
             return true
         } catch APIError.rateLimited {
             return false // another process was just ahead

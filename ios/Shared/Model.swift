@@ -23,6 +23,11 @@ enum AppConfig {
 struct Battery: Codable, Equatable, Sendable {
     var percent: Int
     var charging: Bool
+    /// Low Power Mode, or Windows' energy saver (2.0.8). Older versions don't send it: nil.
+    var low_power: Bool? = nil
+
+    /// Shown in yellow at any percent, also below 20 %.
+    var isSaving: Bool { low_power == true }
 }
 
 /// A Bluetooth device connected to a computer, or (2.0.7) to an iPhone or iPad. `percent` is nil

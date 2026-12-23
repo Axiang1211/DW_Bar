@@ -95,7 +95,7 @@ struct BoardCellView: View {
         }
         .opacity(data.missing ? 0.6 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(title) \(data.value)\(data.unit)"))
+        .accessibilityLabel(Text(verbatim: "\(title) \(data.value)\(data.unit)" + (data.saver ? ", " + String(localized: "省電模式") : "")))
     }
 
     // MARK: Pieces
@@ -135,7 +135,7 @@ struct BoardCellView: View {
                 Text(verbatim: data.value)
                     .font(.system(size: size, weight: .heavy, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(data.offline ? Palette.muted : data.color)
+                    .foregroundStyle(data.offline ? Palette.muted : data.textColor)
                 if !data.unit.isEmpty {
                     Text(verbatim: data.unit)
                         .font(.system(size: size * 0.5, weight: .bold, design: .rounded))

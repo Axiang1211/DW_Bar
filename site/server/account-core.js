@@ -272,6 +272,8 @@ export function parseSnapshot(s) {
     const p = percent(s.battery?.percent);
     if (p == null) return { ok: false, error: 'bad_snapshot' };
     battery = { percent: p, charging: s.battery.charging === true };
+    // Low Power Mode / energy saver, from 2.0.8 on; older apps don't send it.
+    if (typeof s.battery.low_power === 'boolean') battery.low_power = s.battery.low_power;
   }
   if (s.agents != null && !Array.isArray(s.agents)) return { ok: false, error: 'bad_snapshot' };
   if (s.bluetooth != null && !Array.isArray(s.bluetooth)) return { ok: false, error: 'bad_snapshot' };

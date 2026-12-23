@@ -193,6 +193,7 @@ const D = {
   "{name} 電量 {n}%": ["{name} battery {n}%", "{name} 电量 {n}%"],
   "等待第一次同步…": ["Waiting for the first sync…", "等待第一次同步…"],
   "充電中": ["Charging", "充电中"],
+  "省電模式": ["Low Power Mode", "省电模式"],
   // ── 帳號 (DW Bar account) ──
   "用同一個帳號登入 DW Bar 的電腦和手機，就能在每台裝置上看到所有裝置的 AI 用量、電量和藍牙裝置。": ["Sign in to DW Bar on your computers and phone with the same account to see every device's AI usage, battery and Bluetooth devices on each of them.", "用同一个账号登录 DW Bar 的电脑和手机，就能在每台设备上看到所有设备的 AI 用量、电量和蓝牙设备。"],
   "登入 DW Bar 帳號": ["Sign in to a DW Bar account", "登录 DW Bar 账号"],
@@ -518,7 +519,7 @@ const D = {
   "寬（格）": ["Width (cells)", "宽（格）"],
   "高（格）": ["Height (cells)", "高（格）"],
   "標題": ["Title", "标题"],
-  "自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。": ["Auto: a countdown keeps its own colour; AI and batteries change colour with what is left.", "自动：倒数日用它自己的颜色，AI 和电量依剩余多少变色。"],
+  "自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置一律是黃色。": ["Auto: a countdown keeps its own colour; AI and batteries change colour with what is left. A device in Low Power Mode is always yellow.", "自动：倒数日用它自己的颜色，AI 和电量依剩余多少变色。省电模式的设备一律是黄色。"],
   "數值": ["Value", "数值"],
   "這一格自動排列": ["Place this cell automatically", "这一格自动排列"],
   "請至少加入一個格子": ["Add at least one cell", "请至少加入一个格子"],

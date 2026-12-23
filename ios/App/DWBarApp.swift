@@ -89,7 +89,8 @@ final class AppModel: ObservableObject {
         bluetoothAccess = Self.readBluetoothAccess()
         if phase == .signedIn { localBluetooth = DeviceUploader.savedBluetooth() }
         // Follow the battery while the app is open, so 這支 iPhone (and what the computers see) stays current.
-        for name in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification] {
+        for name in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification,
+                     .NSProcessInfoPowerStateDidChange] {
             let token = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.batteryChanged() }
             }
@@ -552,7 +553,7 @@ final class AppModel: ObservableObject {
 
     // MARK: This device
 
-    /// iOS says the battery level or charging state changed.
+    /// iOS says the battery level, the charging state or Low Power Mode changed.
     private func batteryChanged() {
         let b = DeviceUploader.battery()
         guard b != localBattery else { return }

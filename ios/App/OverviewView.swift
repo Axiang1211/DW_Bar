@@ -293,6 +293,7 @@ struct BatteryStrip: View {
         var value: String
         var color: Color
         var charging = false
+        var saver = false
     }
 
     var body: some View {
@@ -317,6 +318,7 @@ struct BatteryStrip: View {
                                     .fontWeight(.heavy)
                                     .monospacedDigit()
                                     .foregroundStyle(c.color)
+                                    .lowPowerLabel(c.saver, c.value)
                             }
                             .font(.subheadline)
                             .padding(.horizontal, 16)
@@ -342,7 +344,7 @@ struct BatteryStrip: View {
                     out.append(Chip(id: d.id, name: d.name, value: String(localized: "斷線"), color: Palette.muted))
                 }
             } else if let b = d.snapshot?.battery {
-                out.append(Chip(id: d.id, name: d.name, value: "\(b.percent)%", color: color(b.percent), charging: b.charging))
+                out.append(Chip(id: d.id, name: d.name, value: "\(b.percent)%", color: color(b.percent, saver: b.isSaving), charging: b.charging, saver: b.isSaving))
             } else if d.isComputer, d.snapshot != nil {
                 out.append(Chip(id: d.id, name: d.name, value: String(localized: "接電源"), color: Palette.ok))
             }
@@ -355,12 +357,12 @@ struct BatteryStrip: View {
             }
         }
         if let b = model.localBattery {
-            out.append(Chip(id: "this-device", name: model.thisDeviceName, value: "\(b.percent)%", color: color(b.percent), charging: b.charging))
+            out.append(Chip(id: "this-device", name: model.thisDeviceName, value: "\(b.percent)%", color: color(b.percent, saver: b.isSaving), charging: b.charging, saver: b.isSaving))
         }
         return out
     }
 
-    private func color(_ p: Int) -> Color {
-        p < 20 ? Palette.crit : Palette.text
+    private func color(_ p: Int, saver: Bool = false) -> Color {
+        saver ? Palette.saverText : p < 20 ? Palette.crit : Palette.text
     }
 }

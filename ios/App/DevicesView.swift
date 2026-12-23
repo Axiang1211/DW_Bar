@@ -119,7 +119,8 @@ struct DeviceCardView: View {
                 Text(verbatim: "\(b.percent)%")
                     .font(.system(.title3, design: .rounded).weight(.heavy))
                     .monospacedDigit()
-                    .foregroundStyle(b.percent < 20 ? Palette.crit : Palette.text)
+                    .foregroundStyle(b.isSaving ? Palette.saverText : b.percent < 20 ? Palette.crit : Palette.text)
+                    .lowPowerLabel(b.isSaving, "\(b.percent)%")
             }
         } else if device.isComputer, device.snapshot != nil {
             Text("接電源")
@@ -230,7 +231,8 @@ struct ThisDeviceCard: View {
                         Text(verbatim: "\(b.percent)%")
                             .font(.system(.title3, design: .rounded).weight(.heavy))
                             .monospacedDigit()
-                            .foregroundStyle(Palette.text)
+                            .foregroundStyle(b.isSaving ? Palette.saverText : Palette.text)
+                            .lowPowerLabel(b.isSaving, "\(b.percent)%")
                     }
                 }
             }
