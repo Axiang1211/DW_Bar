@@ -5,6 +5,8 @@ mod accounts;
 mod cards;
 mod cloud;
 mod i18n;
+#[cfg(any(windows, feature = "lint-win"))]
+mod link;
 mod platform;
 mod pods;
 mod report;
@@ -694,6 +696,8 @@ static PANEL_AGENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(Non
 
 #[tauri::command]
 async fn open_panel(app: AppHandle, agent: Option<String>, widget: Option<String>) {
+    #[cfg(any(windows, feature = "lint-win"))]
+    link::end_peek(); // a click on a ring while DeskD looks: from now on it is the user's panel
     let key = widget.as_ref().map(|w| format!("w:{w}")).or_else(|| agent.clone());
     // Clicking the ring while the panel is open closes it. The click first blurs the
     // panel (which hides it), so a hide in the last moment also counts as "was open".
@@ -828,6 +832,8 @@ fn quit(app: AppHandle) {
 
 fn quit_app(app: AppHandle) {
     app.state::<AppState>().inner.lock().unwrap().quitting = true;
+    #[cfg(any(windows, feature = "lint-win"))]
+    dwbar_core::link::remove();
     log::write("app", "quit");
     app.exit(0);
 }
@@ -870,6 +876,16 @@ fn sync_autostart(app: &AppHandle, on: bool) {
 
 // ───────────────────────── main ─────────────────────────
 
+fn second_launch(app: &AppHandle, args: &[String]) {
+    #[cfg(any(windows, feature = "lint-win"))]
+    if args.iter().any(|a| a.starts_with(dwbar_core::link::PEEK_URL)) {
+        link::peek(app);
+        return;
+    }
+    let _ = args;
+    open_settings(app, None);
+}
+
 fn main() {
     report::install_panic_hook();
     let at_login = std::env::args().any(|a| a == dwbar_core::startup::ARG);
@@ -878,7 +894,8 @@ fn main() {
 
     let app = tauri::Builder::default()
         // Must be first: a second launch just opens the settings of the running one.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_settings(app, None)))
+        // DeskD asking for a look (`dwbar://peek`) also arrives as a second launch.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| second_launch(app, &args)))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Pending::default())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![dwbar_core::startup::ARG])))
@@ -955,6 +972,8 @@ fn main() {
             start_quota_thread(&handle);
             start_battery_thread(&handle);
             pods::start(&handle);
+            #[cfg(any(windows, feature = "lint-win"))]
+            link::start(&handle);
             updates::start(&handle);
             let autostart = handle.state::<AppState>().inner.lock().unwrap().config.autostart;
             sync_autostart(&handle, autostart);
