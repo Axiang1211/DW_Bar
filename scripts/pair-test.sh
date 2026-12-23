@@ -35,8 +35,9 @@ xcrun simctl list pairs
 emit() { xcrun simctl io "$1" screenshot "/tmp/$2.png" >/dev/null 2>&1; sips -Z 1000 -s format jpeg -s formatOptions 80 "/tmp/$2.png" --out "/tmp/$2.jpg" >/dev/null; echo "IMG-BEGIN $2"; base64 -i "/tmp/$2.jpg" | fold -w 1000; echo "IMG-END"; }
 SIMCTL_CHILD_DW_SESSION="$(cat /tmp/phone.json)" xcrun simctl launch "$P" app.dwbar.ios -AppleLanguages "(zh-Hant)"; sleep 12; emit "$P" phone
 L() { xcrun simctl launch --terminate-running-process "$D" app.dwbar.ios.watchkitapp -AppleLanguages "(zh-Hant)" "$@"; }
-L; sleep 25; emit "$D" pair-overview
-L -dwpage battery; sleep 12; emit "$D" pair-battery
-L -dwpage ai; sleep 10; emit "$D" pair-ai
+date -u; L; for i in $(seq 1 80); do grep "GET /api/state 200" /tmp/server.log | grep -qv iphone-0001 && break; sleep 5; done; date -u; sleep 8; emit "$D" pair-overview
+L -dwpage battery; sleep 20; emit "$D" pair-battery
+L -dwpage ai; sleep 15; emit "$D" pair-ai
+xcrun simctl launch --terminate-running-process "$P" app.dwbar.ios -AppleLanguages "(zh-Hant)"; sleep 20; emit "$P" phone2
 echo "== server"; cat /tmp/server.log | cut -c1-230
 for x in "$P app.dwbar.ios" "$D app.dwbar.ios.watchkitapp"; do set -- $x; G=$(xcrun simctl get_app_container "$1" "$2" groups | awk '{print $2}' | head -1); echo "== $2 $G"; cat "$G"/logs/*.log || true; ls "$G" || true; done
