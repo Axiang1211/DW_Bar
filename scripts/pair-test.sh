@@ -24,7 +24,8 @@ done
 [ -n "$P" ] || exit 1
 (xcrun simctl bootstatus "$P" -b >/dev/null) & B1=$!
 (xcrun simctl bootstatus "$D" -b >/dev/null) & B2=$!
-brew install xcodegen >/dev/null; (cd ios && xcodegen generate)
+for n in 1 2 3; do command -v xcodegen >/dev/null && break; brew install xcodegen >/dev/null && break; sleep 15; done
+(cd ios && xcodegen generate)
 node scripts/devserver.mjs > /tmp/server.log 2>&1 & 
 (cd ios; xcodebuild -project DWBar.xcodeproj -scheme DWBar -configuration Debug -derivedDataPath dd -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- build > build.log 2>&1) || { grep -E "error:" ios/build.log; tail -30 ios/build.log; exit 1; }
 IOS=ios/dd/Build/Products/Debug-iphonesimulator/DWBar.app; find $IOS -name "*.app" -o -name "*.appex"
