@@ -11,9 +11,10 @@ run() { # device label
     xcrun simctl io "$DEV" screenshot "/tmp/$LABEL-$n.png" >/dev/null 2>&1; emit "/tmp/$LABEL-$n.png"; }
   LABEL=$2
   WAIT=25 shot warm -dwgallery circles
+  WAIT=12 shot connect
   for p in overview battery ai; do shot "$p" -dwdemo YES -dwpage $p; done
   for g in circles battery ai both; do shot "face-$g" -dwgallery $g; done
-  shot connect
   xcrun simctl shutdown "$DEV"
 }
 run Apple-Watch-Series-10-46mm w46
+run Apple-Watch-SE-40mm-2nd-generation w40 || run Apple-Watch-Series-6-40mm w40

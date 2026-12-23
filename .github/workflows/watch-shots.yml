@@ -26,3 +26,11 @@ jobs:
       - name: Screenshots
         run: |
           bash scripts/watch-shots.sh
+  pair:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+      - name: iPhone and watch together
+        run: bash scripts/pair-test.sh
