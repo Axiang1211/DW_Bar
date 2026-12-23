@@ -433,7 +433,7 @@ export function cardHTML(w0, state, opts = {}) {
           const icon = r.type === "ai" ? `<span class="wm-ai">${logoOnly(r.agent)}</span>` : glyph(r.glyph, "", "wglyph wm-g");
           const lv = r.type === "ai" ? r.level : batteryLevel(r);
           const val = r.offline ? t("斷線") : r.percent == null ? "—" : r.charging && r.percent >= 100 ? t("插電") : `${r.percent}%`;
-          return `<li class="${r.percent == null ? "off" : ""}"${r.low_power ? ` title="${esc(t("省電模式") + (r.charging ? ` · ${t("充電中")}` : ""))}"` : ""}>${icon}<span class="wm-n">${esc(r.name)}</span>${bar(r.percent, lv)}<b class="wm-v${r.charging ? " chg" : ""}${r.low_power ? " saver" : ""}">${esc(val)}</b></li>`;
+          return `<li class="${r.percent == null ? "off" : ""}"${r.low_power ? ` title="${esc(t("省電模式") + (r.charging ? ` · ${t("充電中")}` : ""))}"` : ""}>${icon}<span class="wm-n">${esc(r.name)}</span>${bar(r.percent, lv)}<b class="wm-v">${r.charging && !(r.percent >= 100) ? `<span class="bolt">⚡</span>` : ""}${esc(val)}</b></li>`;
         })
         .join("");
       return `${head(glyph("mix"), group || t("混合"))}<ul class="wm">${rows || `<li class="wm-empty">${esc(t("還沒有加入項目"))}</li>`}</ul>`;
@@ -602,7 +602,7 @@ function cellRef(cell, state, kind) {
   return items.find((x) => x.id === cell.ref) || (cell.ref ? null : items[0]) || null;
 }
 
-const LV_VAR = { ok: "var(--ok)", warn: "var(--warn)", crit: "var(--crit)", saver: "var(--saver)", off: "var(--fg-3)", none: "var(--fg-3)" };
+const LV_VAR = { ok: "var(--ok)", warn: "var(--warn)", crit: "var(--crit)", off: "var(--fg-3)", none: "var(--fg-3)" };
 
 /**
  * What a cell shows now: { name, fraction (0..1 | null), text, unit, color, icon, offline, item, missing }.
@@ -636,14 +636,13 @@ export function cellData(cell, state, now = new Date()) {
     case "battery": {
       const [row] = mixRows({ entries: [cell.type === "ai" ? { type: "ai", agent: cell.agent || "", device: cell.device || "" } : cell.type === "bt" ? { type: "bt", device: cell.device || "", id: cell.id || "" } : { type: "battery", device: cell.device || "this" }] }, state);
       const lv = row.type === "ai" ? row.level : batteryLevel(row);
-      // Low Power Mode is yellow even in a cell with its own colour, which comes back afterwards.
-      const saver = lv === "saver";
-      const color = (!saver && own) || LV_VAR[lv] || LV_VAR.none;
+      // In Low Power Mode the level colour also wins over the cell's own, which comes back afterwards.
+      const color = (!row.low_power && own) || LV_VAR[lv] || LV_VAR.none;
       const icon = row.type === "ai" ? `<span class="wb-ai">${logoOnly(row.agent || "x")}</span>` : glyph(row.glyph || "headphones");
       const pct = row.percent;
       const text = row.offline ? t("斷線") : pct == null ? "—" : row.charging && pct >= 100 ? t("插電") : String(Math.round(pct));
       const unit = row.offline || pct == null || (row.charging && pct >= 100) ? "" : "%";
-      return { ...out, name: row.name || t(CELL_NAME[cell.type]), fraction: pct == null ? null : pct / 100, text, unit, color, textColor: saver ? "var(--saver-text)" : color, icon, offline: !!row.offline, charging: !!row.charging, missing: cell.type === "ai" && pct == null && !row.level };
+      return { ...out, name: row.name || t(CELL_NAME[cell.type]), fraction: pct == null ? null : pct / 100, text, unit, color, icon, offline: !!row.offline, charging: !!row.charging, missing: cell.type === "ai" && pct == null && !row.level };
     }
     case "clock": {
       const it = cellRef(cell, state, "clock");
@@ -707,7 +706,7 @@ export function cellHTML(cell, place, d, opts = {}) {
   const attrs = `class="wb-cell s-${style}${big}${d.missing ? " missing" : ""}${opts.selected ? " sel" : ""}" style="${pos}" data-cell="${esc(cell.key)}"${open}${opts.edit ? ` draggable="true"` : ""}`;
   const label = show("show_label") ? `<span class="wb-name">${esc(name)}</span>` : "";
   const icon = show("show_icon") ? `<span class="wb-icon">${d.icon}</span>` : "";
-  const value = show("show_value") ? `<b class="wb-val"${d.offline ? "" : ` style="color:${d.textColor || d.color}"`}>${esc(d.text)}${d.unit ? `<small>${esc(d.unit)}</small>` : ""}</b>` : "";
+  const value = show("show_value") ? `<b class="wb-val"${d.offline ? "" : ` style="color:${d.color}"`}>${esc(d.text)}${d.unit ? `<small>${esc(d.unit)}</small>` : ""}</b>` : "";
   let body;
   switch (style) {
     case "ring": {

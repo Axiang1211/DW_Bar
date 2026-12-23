@@ -37,18 +37,15 @@ struct MixCell: Identifiable {
     var level: Level = .none
     /// The device (or the computer that reads this Bluetooth device) is offline: no number.
     var offline = false
-    /// A device in Low Power Mode: yellow at any percent.
+    /// A device in Low Power Mode.
     var saver = false
 
     var color: Color {
         switch kind {
         case .ai: return Palette.color(level)
-        default: return saver ? Palette.saver : Palette.color(Level(remaining: percent))
+        default: return Palette.color(Level(battery: percent, saving: saver))
         }
     }
-
-    /// The percent as text beside the ring or bar.
-    var textColor: Color { saver ? Palette.saverText : Palette.text }
 
     var percentText: String {
         if offline { return String(localized: "斷線") }

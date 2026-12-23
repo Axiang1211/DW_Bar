@@ -344,7 +344,7 @@ struct BatteryStrip: View {
                     out.append(Chip(id: d.id, name: d.name, value: String(localized: "斷線"), color: Palette.muted))
                 }
             } else if let b = d.snapshot?.battery {
-                out.append(Chip(id: d.id, name: d.name, value: "\(b.percent)%", color: color(b.percent, saver: b.isSaving), charging: b.charging, saver: b.isSaving))
+                out.append(Chip(id: d.id, name: d.name, value: "\(b.percent)%", color: Palette.color(b.level), charging: b.charging, saver: b.isSaving))
             } else if d.isComputer, d.snapshot != nil {
                 out.append(Chip(id: d.id, name: d.name, value: String(localized: "接電源"), color: Palette.ok))
             }
@@ -353,16 +353,12 @@ struct BatteryStrip: View {
         // Only Bluetooth devices read by a device that is online now.
         for item in model.state?.bluetooth() ?? [] where online.contains(item.sourceId) {
             if let p = item.device.percent {
-                out.append(Chip(id: item.id, name: item.device.name, value: "\(p)%", color: color(p), charging: item.device.charging == true))
+                out.append(Chip(id: item.id, name: item.device.name, value: "\(p)%", color: Palette.color(Level(remaining: Double(p))), charging: item.device.charging == true))
             }
         }
         if let b = model.localBattery {
-            out.append(Chip(id: "this-device", name: model.thisDeviceName, value: "\(b.percent)%", color: color(b.percent, saver: b.isSaving), charging: b.charging, saver: b.isSaving))
+            out.append(Chip(id: "this-device", name: model.thisDeviceName, value: "\(b.percent)%", color: Palette.color(b.level), charging: b.charging, saver: b.isSaving))
         }
         return out
-    }
-
-    private func color(_ p: Int, saver: Bool = false) -> Color {
-        saver ? Palette.saverText : p < 20 ? Palette.crit : Palette.text
     }
 }

@@ -519,7 +519,7 @@ const D = {
   "寬（格）": ["Width (cells)", "宽（格）"],
   "高（格）": ["Height (cells)", "高（格）"],
   "標題": ["Title", "标题"],
-  "自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置一律是黃色。": ["Auto: a countdown keeps its own colour; AI and batteries change colour with what is left. A device in Low Power Mode is always yellow.", "自动：倒数日用它自己的颜色，AI 和电量依剩余多少变色。省电模式的设备一律是黄色。"],
+  "自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置 20% 以上是橘黃色，19% 以下是紅色。": ["Auto: a countdown keeps its own colour; AI and batteries change colour with what is left. A device in Low Power Mode is orange from 20% and red at 19% and below.", "自动：倒数日用它自己的颜色，AI 和电量依剩余多少变色。省电模式的设备 20% 以上是橘黄色，19% 以下是红色。"],
   "數值": ["Value", "数值"],
   "這一格自動排列": ["Place this cell automatically", "这一格自动排列"],
   "請至少加入一個格子": ["Add at least one cell", "请至少加入一个格子"],

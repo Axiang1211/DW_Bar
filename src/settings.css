@@ -27,8 +27,6 @@
   --ring-center: #f5f3fd;
   --ok: #2fb86e;
   --warn: #f8a628;
-  --saver: #e5b000;
-  --saver-text: #a67c00;
   --crit: #ee5a47;
   --weekly: #8c7cf0;
   --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
@@ -41,7 +39,7 @@
     --bg: #120d26; --side: #1a1435; --card: #1f1840; --card-2: #241d47; --field: #241d47;
     --seg: #120d26; --seg-on: #3a3070; --hover: #241d47; --line: #2f2758; --outline: #4a3f86;
     --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --nav: #cfc9ec; --brand: #f3f1ff;
-    --chip: #2a2252; --chip-fg: #cfc9ec; --tile: #2a2252; --link: #f8a628; --track: #3a3070; --ring-center: #18122f; --saver: #ffd60a; --saver-text: #ffd60a;
+    --chip: #2a2252; --chip-fg: #cfc9ec; --tile: #2a2252; --link: #f8a628; --track: #3a3070; --ring-center: #18122f;
     color-scheme: dark;
   }
 }
@@ -49,7 +47,7 @@
   --bg: #120d26; --side: #1a1435; --card: #1f1840; --card-2: #241d47; --field: #241d47;
   --seg: #120d26; --seg-on: #3a3070; --hover: #241d47; --line: #2f2758; --outline: #4a3f86;
   --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --nav: #cfc9ec; --brand: #f3f1ff;
-  --chip: #2a2252; --chip-fg: #cfc9ec; --tile: #2a2252; --link: #f8a628; --track: #3a3070; --ring-center: #18122f; --saver: #ffd60a; --saver-text: #ffd60a;
+  --chip: #2a2252; --chip-fg: #cfc9ec; --tile: #2a2252; --link: #f8a628; --track: #3a3070; --ring-center: #18122f;
   color-scheme: dark;
 }
 
@@ -227,7 +225,6 @@ select, .path {
 .ring { display: inline-grid; flex: none; }
 .lv-ok { stroke: var(--ok); }
 .lv-warn { stroke: var(--warn); }
-.lv-saver { stroke: var(--saver); }
 .lv-crit { stroke: var(--crit); }
 .lv-none { stroke: transparent; }
 .mono { fill: var(--fg); font: 800 30px var(--font-num); }

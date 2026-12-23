@@ -135,7 +135,7 @@ struct BoardCellView: View {
                 Text(verbatim: data.value)
                     .font(.system(size: size, weight: .heavy, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(data.offline ? Palette.muted : data.textColor)
+                    .foregroundStyle(data.offline ? Palette.muted : data.color)
                 if !data.unit.isEmpty {
                     Text(verbatim: data.unit)
                         .font(.system(size: size * 0.5, weight: .bold, design: .rounded))

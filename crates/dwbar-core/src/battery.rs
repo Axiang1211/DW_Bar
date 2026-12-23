@@ -7,7 +7,7 @@ pub struct Battery {
     pub percent: u8,
     /// Plugged in (charging or full).
     pub charging: bool,
-    /// Low Power Mode (macOS) or energy saver (Windows) is on: drawn yellow at any percent.
+    /// Low Power Mode (macOS) or energy saver (Windows) is on: drawn orange instead of green.
     #[serde(default)]
     pub low_power: bool,
 }

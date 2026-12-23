@@ -109,9 +109,9 @@ Values: countdown = the countdown's progress bar when it has a start date, other
 `1 − min(days, 100) / 100` (fuller as the day comes); ai = the remaining percent of its tightest window;
 bt / battery = battery percent (an offline reader shows 斷線); progress = the share passed.
 `auto` colour: the countdown's own colour, the level colour for AI and batteries, amber for progress.
-Low Power Mode / energy saver (2.0.8, `snapshot.battery.low_power`): that device's battery is yellow at any
-percent, also in a cell with its own `color`. Bluetooth devices have no such mode; without the field
-(2.0.7 and older) the usual colours apply.
+Battery levels: 50 % and up green, 20 to 49 % orange, 19 % and below red. With Low Power Mode / energy
+saver on (2.0.8, `snapshot.battery.low_power`): 20 % and up orange, 19 % and below red, also in a cell with
+its own `color`. Bluetooth devices have no such mode; without the field (2.0.7 and older) the first rule applies.
 
 Validation (server and clients): strings are trimmed to their limits, numbers clamped
 (pomodoro 1–180 min, rounds 1–12; board cols 2–6, ≤ 16 cells, cell w 1–6, h 1–4, x / y −1–63, zone 0–3), unknown fields kept as-is. Whole document ≤ 64 KB, ≤ 200 items, ≤ 30 groups.
