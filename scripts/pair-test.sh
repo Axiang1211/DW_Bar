@@ -10,11 +10,6 @@ s=s.replace('        PhoneLink.shared.start()\n','''        if let j = ProcessIn
         PhoneLink.shared.start()
 ''',1); open(p,'w').write(s)
 P
-brew install xcodegen >/dev/null; (cd ios && xcodegen generate)
-node scripts/devserver.mjs > /tmp/server.log 2>&1 & 
-(cd ios; xcodebuild -project DWBar.xcodeproj -scheme DWBar -configuration Debug -derivedDataPath dd -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- build > build.log 2>&1) || { grep -E "error:" ios/build.log; tail -30 ios/build.log; exit 1; }
-IOS=ios/dd/Build/Products/Debug-iphonesimulator/DWBar.app; find $IOS -name "*.app" -o -name "*.appex"
-W=ios/dd/Build/Products/Debug-watchsimulator/DWBarWatch.app
 WRT=$(xcrun simctl list runtimes | grep "^watchOS" | tail -1 | sed 's/.* - //'); PRT=$(xcrun simctl list runtimes | grep "^iOS" | tail -1 | sed 's/.* - //')
 xcrun simctl list pairs; xcrun simctl list runtimes; xcrun simctl list devicetypes | grep iPhone | head -14
 D=$(xcrun simctl create w com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-10-46mm "$WRT")
@@ -27,7 +22,14 @@ for t in $(xcrun simctl list devicetypes | grep "iPhone" | sed 's/.*(\(com[^)]*\
   done
 done
 [ -n "$P" ] || exit 1
-xcrun simctl bootstatus "$P" -b >/dev/null; xcrun simctl bootstatus "$D" -b >/dev/null
+(xcrun simctl bootstatus "$P" -b >/dev/null) & B1=$!
+(xcrun simctl bootstatus "$D" -b >/dev/null) & B2=$!
+brew install xcodegen >/dev/null; (cd ios && xcodegen generate)
+node scripts/devserver.mjs > /tmp/server.log 2>&1 & 
+(cd ios; xcodebuild -project DWBar.xcodeproj -scheme DWBar -configuration Debug -derivedDataPath dd -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- build > build.log 2>&1) || { grep -E "error:" ios/build.log; tail -30 ios/build.log; exit 1; }
+IOS=ios/dd/Build/Products/Debug-iphonesimulator/DWBar.app; find $IOS -name "*.app" -o -name "*.appex"
+W=ios/dd/Build/Products/Debug-watchsimulator/DWBarWatch.app
+wait $B1 $B2
 xcrun simctl install "$P" "$IOS"; xcrun simctl install "$D" "$W"; sleep 15
 xcrun simctl list pairs
 emit() { xcrun simctl io "$1" screenshot "/tmp/$2.png" >/dev/null 2>&1; sips -Z 1000 -s format jpeg -s formatOptions 80 "/tmp/$2.png" --out "/tmp/$2.jpg" >/dev/null; echo "IMG-BEGIN $2"; base64 -i "/tmp/$2.jpg" | fold -w 1000; echo "IMG-END"; }
