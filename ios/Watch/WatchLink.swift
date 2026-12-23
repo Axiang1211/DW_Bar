@@ -27,7 +27,7 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     func askForSession() async -> Answer {
         let s = WCSession.default
         // Right after the start, activation and the connection take a moment.
-        for _ in 0..<20 where s.activationState != .activated || !s.isReachable {
+        for _ in 0..<32 where s.activationState != .activated || !s.isReachable {
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
         guard s.activationState == .activated, s.isReachable else { return .unreachable }
@@ -109,6 +109,13 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             NotificationCenter.default.post(name: Self.available, object: nil)
         }
     }
+    /// The iPhone came near: an open app that is still waiting for it asks again by itself.
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        if session.isReachable, !Auth.shared.hasSession, !CloudStore.shared.isDemo {
+            NotificationCenter.default.post(name: Self.available, object: nil)
+        }
+    }
+
     func session(_ session: WCSession, didReceiveUserInfo info: [String: Any] = [:]) { take(info) }
 }
 
