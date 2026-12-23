@@ -315,7 +315,7 @@ final class AppModel: ObservableObject {
             lastFetch = Date()
             error = nil
             store.save(state: s)
-            PhoneLink.shared.push(gap: 60)
+            PhoneLink.shared.push(gap: 5 * 60)
         } catch APIError.signedOut {
             handleSignedOut()
         } catch {
