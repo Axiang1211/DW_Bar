@@ -93,7 +93,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private func signIn(watch id: String, name: String) async -> [String: Any] {
         guard let session = Auth.shared.currentSession() else { return current() }
         do {
-            let tokens = try await API.companion(device: DeviceHello(id: id, name: name))
+            let tokens = try await API.companion(device: DeviceHello(id: id, name: name, os: "watchos"))
             watchDeviceId = id
             AppLog.write("[watch] signed in")
             var info = current()
