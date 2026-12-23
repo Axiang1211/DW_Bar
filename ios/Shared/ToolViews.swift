@@ -37,13 +37,18 @@ struct MixCell: Identifiable {
     var level: Level = .none
     /// The device (or the computer that reads this Bluetooth device) is offline: no number.
     var offline = false
+    /// A device in Low Power Mode: yellow at any percent.
+    var saver = false
 
     var color: Color {
         switch kind {
         case .ai: return Palette.color(level)
-        default: return Palette.color(Level(remaining: percent))
+        default: return saver ? Palette.saver : Palette.color(Level(remaining: percent))
         }
     }
+
+    /// The percent as text beside the ring or bar.
+    var textColor: Color { saver ? Palette.saverText : Palette.text }
 
     var percentText: String {
         if offline { return String(localized: "斷線") }
@@ -77,7 +82,8 @@ enum MixResolver {
                 if e.device == "this" || e.device == thisDevice || e.device.isEmpty {
                     let b = localBattery ?? state?.devices.first(where: { $0.id == thisDevice })?.snapshot?.battery
                     out.append(MixCell(id: n, kind: .battery, name: thisName, percent: b.map { Double($0.percent) },
-                                       charging: b?.charging ?? false, symbol: DeviceFacts.model.hasPrefix("iPad") ? "ipad" : "iphone"))
+                                       charging: b?.charging ?? false, symbol: DeviceFacts.model.hasPrefix("iPad") ? "ipad" : "iphone",
+                                       saver: b?.isSaving ?? false))
                 } else {
                     let d = state?.devices.first(where: { $0.id == e.device })
                     // Offline: its battery is old, so the cell says 斷線 instead of a number.
@@ -86,7 +92,8 @@ enum MixResolver {
                     let b = offline ? nil : d?.snapshot?.battery
                     out.append(MixCell(id: n, kind: .battery, name: d?.name ?? String(localized: "已移除的裝置"),
                                        percent: b.map { Double($0.percent) }, charging: b?.charging ?? false,
-                                       symbol: d.map(Names.deviceSymbol) ?? "laptopcomputer", offline: offline))
+                                       symbol: d.map(Names.deviceSymbol) ?? "laptopcomputer", offline: offline,
+                                       saver: b?.isSaving ?? false))
                 }
             case "bt":
                 let source = state?.devices.first(where: { $0.id == e.device })

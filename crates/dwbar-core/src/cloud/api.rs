@@ -136,6 +136,9 @@ pub struct BatteryV2 {
     pub percent: u8,
     #[serde(default)]
     pub charging: bool,
+    /// Low Power Mode / energy saver (2.0.8). Older versions don't send it: false.
+    #[serde(default)]
+    pub low_power: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -261,7 +264,7 @@ mod tests {
     fn state_parses_leniently() {
         let body = r#"{"now":100,"devices":[
             {"id":"a","name":"Mac","os":"macos","kind":"computer","app_version":"2.0.1","updated":90,"online":true,
-             "snapshot":{"v":2,"at":90,"battery":{"percent":80,"charging":true},
+             "snapshot":{"v":2,"at":90,"battery":{"percent":80,"charging":true,"low_power":true},
                "agents":[{"agent":"claude","name":"Claude","ok":true,"updated":90,"account":"0123456789abcdef",
                  "windows":[{"period":"five_hour","label":"5 小時","group":null,"used":12.5,"resets_at":200}]},
                  {"broken":true}],
@@ -276,6 +279,9 @@ mod tests {
         assert_eq!(snap.agents[0].windows[0].used, 12.5);
         assert_eq!(snap.bluetooth[0].percent, Some(70));
         assert_eq!(snap.bluetooth[1].percent, None, "connected, battery unknown");
+        assert!(snap.battery.as_ref().unwrap().low_power);
+        let old: BatteryV2 = serde_json::from_str(r#"{"percent":80,"charging":true}"#).unwrap();
+        assert!(!old.low_power, "2.0.7 and older");
         assert!(s.devices[1].snapshot.is_none());
         assert!(StateResponse::parse("not json").is_none());
         let a = AccountInfo::parse(r#"{"id":"x","email":"a@b.c","providers":["google","apple"],"created":5,"devices":[]}"#).unwrap();

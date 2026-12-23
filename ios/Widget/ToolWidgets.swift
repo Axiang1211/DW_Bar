@@ -570,7 +570,8 @@ struct MixRingCell: View {
                 Text(verbatim: cell?.percentText ?? "–")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(Palette.text)
+                    .foregroundStyle(cell?.textColor ?? Palette.text)
+                    .lowPowerLabel(cell?.saver ?? false, cell?.percentText ?? "–")
             }
         }
         .frame(maxWidth: .infinity)
@@ -606,7 +607,8 @@ struct MixColumn: View {
                         Text(verbatim: c.percentText)
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(Palette.text)
+                            .foregroundStyle(c.textColor)
+                            .lowPowerLabel(c.saver, c.percentText)
                             .fixedSize()
                     }
                     QuotaBar(value: c.percent, color: c.color, height: 5)

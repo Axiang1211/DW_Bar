@@ -1,6 +1,6 @@
 // 自訂工作列: which blocks the capsule shows, in what order and how each one looks.
 // Shared by the capsule (drawing) and the settings page (editor + live preview).
-import { AGENTS, gauge, level, t, imageHTML } from "./common.js";
+import { AGENTS, gauge, t, imageHTML } from "./common.js";
 
 /** Glyphs for device blocks, drawn in a 100×100 box with the `.pc-glyph` stroke. */
 export const GLYPHS = {
@@ -38,12 +38,12 @@ export function layoutItems(state) {
   return defaultItems(state);
 }
 
-/** A device block's data: { name, percent, charging, glyph } or null when it can't be read. */
+/** A device block's data: { name, percent, charging, low_power, glyph } or null when it can't be read. */
 export function deviceData(item, state) {
   if (item.id === "this") {
     const b = state.battery;
     const glyph = state.platform === "macos" ? "laptop" : "monitor";
-    return b ? { name: t("這台電腦"), percent: b.percent, charging: b.charging, glyph } : null;
+    return b ? { name: t("這台電腦"), percent: b.percent, charging: b.charging, low_power: !!b.low_power, glyph } : null;
   }
   const d = (state.devices || []).find((x) => x.id === item.id);
   return d ? { name: d.name, percent: d.percent, charging: d.charging, glyph: KIND_GLYPH[d.kind] || "phone" } : null;
@@ -95,12 +95,12 @@ export function chargingBadge() {
   return `<g class="pc-charge"><circle cx="76" cy="76" r="15"/><path d="M78 64 L69 78 H76 L73 89 L83 74 H76 Z"/></g>`;
 }
 
-/** A device's battery as one full circle in the level colour (no circle when ring is off). */
-export function deviceRingSVG(percent, center, ring = true) {
+/** A device's battery as one full circle in its level colour `lv` (no circle when ring is off). */
+export function deviceRingSVG(percent, center, ring = true, lv = "none") {
   const v = Math.max(0, Math.min(100, percent ?? 0));
   const arc = ring
     ? `<circle class="trk trk-5" cx="50" cy="50" r="43"/>
-       <circle class="arc arc-5 lap lv-${percent == null ? "none" : level(v)}" cx="50" cy="50" r="43" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${100 - v}"/>`
+       <circle class="arc arc-5 lap lv-${lv}" cx="50" cy="50" r="43" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dashoffset:${100 - v}"/>`
     : "";
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${arc}${center.svg}</svg>${center.html}`;
 }

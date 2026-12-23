@@ -1,4 +1,4 @@
-import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile, windowLabel, agoText, level } from "./common.js";
+import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile, windowLabel, agoText, batteryLevel } from "./common.js";
 import { applyMaterial } from "./material.js";
 import { GLYPHS } from "./bar.js";
 import { cardHTML, findWidget, codeOf, copyCodeImage, widgetName } from "./widgets.js";
@@ -66,7 +66,8 @@ function batteryChip(b, name) {
   // Connected, but its battery can't be read (an iPhone's headphones): never a number.
   if (b.percent == null) return `<span class="dv-nob">${esc(t("讀不到電量"))}</span>`;
   const v = Math.max(0, Math.min(100, b.percent));
-  return `<span class="dv-bat" title="${esc(name)}"><span class="qbar thin"><i class="lv-${level(v)}" style="width:${v}%"></i></span>${v}%${b.charging ? ` <span class="bolt" title="${esc(t("充電中"))}">⚡</span>` : ""}</span>`;
+  const title = b.low_power ? `${name} · ${t("省電模式")}` : name;
+  return `<span class="dv-bat${b.low_power ? " saver" : ""}" title="${esc(title)}"><span class="qbar thin"><i class="lv-${batteryLevel(b)}" style="width:${v}%"></i></span>${v}%${b.charging ? ` <span class="bolt" title="${esc(t("充電中"))}">⚡</span>` : ""}</span>`;
 }
 
 /** 其他裝置: each other device of the account, its battery and its Bluetooth batteries. */

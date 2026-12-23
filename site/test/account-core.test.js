@@ -245,3 +245,11 @@ test('PUT body from an iPhone: Bluetooth devices, one without a battery level', 
   assert.deepEqual(r.put.snapshot.battery, { percent: 64, charging: true });
   assert.deepEqual(r.put.snapshot.bluetooth.map((b) => [b.name, b.percent]), [['MX Master 3S', 70], ['AirPods Pro', null]]);
 });
+
+test('PUT body: Low Power Mode (2.0.8) is kept, and only as true / false', () => {
+  const battery = (b) => parseSnapshot({ v: 2, at: 1766300000, battery: b }).snapshot.battery;
+  assert.deepEqual(battery({ percent: 64, charging: false, low_power: true }), { percent: 64, charging: false, low_power: true });
+  assert.deepEqual(battery({ percent: 64, charging: false, low_power: false }), { percent: 64, charging: false, low_power: false });
+  assert.deepEqual(battery({ percent: 64, charging: false, low_power: 'yes' }), { percent: 64, charging: false });
+  assert.deepEqual(battery({ percent: 64, charging: false }), { percent: 64, charging: false }, 'older apps');
+});

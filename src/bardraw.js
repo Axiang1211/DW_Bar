@@ -1,6 +1,6 @@
 // Draws the capsule's blocks into a container: the taskbar capsule uses it live, the
 // settings page's preview (preview.html) without clicks or hover cards.
-import { invoke, ringSVG, level, tooltip, t, gauge, logoOnly, batterySVG, imageHTML } from "./common.js";
+import { invoke, ringSVG, batteryLevel, tooltip, t, gauge, logoOnly, batterySVG, imageHTML } from "./common.js";
 import { layoutItems, groups, deviceData, deviceCenter, deviceRingSVG, wantsNumber, aiNumber, letterOf, letterSVG, itemName } from "./bar.js";
 import { BAR_KINDS, blockParts } from "./widgets.js";
 
@@ -154,7 +154,8 @@ function deviceItem(ctx, it) {
   b.className = "item dev";
   const label = data
     ? (it.id === "this" && !it.label ? t("電腦電量 {n}%", { n: data.percent }) : t("{name} 電量 {n}%", { name, n: data.percent })) +
-      (data.charging ? ` · ${t("充電中")}` : "")
+      (data.charging ? ` · ${t("充電中")}` : "") +
+      (data.low_power ? ` · ${t("省電模式")}` : "")
     : `${name} · ${t("未連線")}`;
   b.setAttribute("aria-label", label);
   b.title = label;
@@ -164,6 +165,7 @@ function deviceItem(ctx, it) {
   const center = deviceCenter(it, data, name, charging, mini || !it.ring);
   const ring = document.createElement("span");
   const showNum = data && wantsNumber(it, state.config.show_percent);
+  const lv = batteryLevel(data);
   if (mini) {
     ring.className = "ring mini";
     ring.innerHTML = deviceRingSVG(null, center, false);
@@ -171,13 +173,13 @@ function deviceItem(ctx, it) {
     const bat = document.createElement("span");
     bat.className = "battery";
     const reading = { ok: !!data, windows: [{ period: "five_hour", used_percent: 100 - (data?.percent ?? 0) }] };
-    bat.innerHTML = batterySVG(reading, { number: !!showNum });
+    bat.innerHTML = batterySVG(reading, { number: !!showNum, lv: data?.low_power ? lv : "" });
     b.append(bat);
   } else {
     ring.className = it.ring ? "ring" : "ring mini";
-    ring.innerHTML = deviceRingSVG(data?.percent ?? null, center, it.ring);
+    ring.innerHTML = deviceRingSVG(data?.percent ?? null, center, it.ring, lv);
     b.append(ring);
-    if (showNum && !ctx.vertical) b.append(pct(data.percent, level(data.percent)));
+    if (showNum && !ctx.vertical) b.append(pct(data.percent, lv));
   }
   addLabel(ctx, b, it);
   if (ctx.live) b.addEventListener("click", () => invoke("show_settings", { page: "bar" }).catch(() => {}));

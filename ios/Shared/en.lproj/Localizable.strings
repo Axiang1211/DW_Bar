@@ -391,7 +391,7 @@
 "顯示圖示" = "Show icon";
 "顯示名稱" = "Show name";
 "顯示數值" = "Show value";
-"自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。" = "Auto: a countdown keeps its own colour; AI and batteries change colour with what is left.";
+"自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置一律是黃色。" = "Auto: a countdown keeps its own colour; AI and batteries change colour with what is left. A device in Low Power Mode is always yellow.";
 "刪除這一格" = "Delete this cell";
 "格子" = "Cell";
 "第一個" = "The first one";
@@ -419,3 +419,6 @@
 "設定 → 一般 → 背景 App 重新整理要開著，也不要從多工畫面把 DW Bar 滑掉。" = "Keep Settings → General → Background App Refresh on, and don’t swipe DW Bar away in the app switcher.";
 "耳機的電量 iOS 通常不提供給 App，所以只顯示名稱。" = "iOS usually doesn’t give apps the battery of headphones, so only their name is shown.";
 "沒打開 App 時，背景大約每半小時更新一次電量，實際時間由 iOS 決定。" = "While the app is closed, the battery updates in the background about every 30 minutes; iOS decides the exact time.";
+
+/* 省電模式的裝置 (2.0.8) */
+"省電模式" = "Low Power Mode";

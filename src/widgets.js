@@ -1,7 +1,7 @@
 // 小工具 (2.0.3): shared by the capsule blocks, the usage panel's popover, the desktop cards and
 // the settings page. Date math mirrors `dwbar_core::widgets` (tested there); the document
 // format is docs/widgets-2.0.3.md.
-import { t, locale, AGENTS, gauge, level, logoOnly } from "./common.js";
+import { t, locale, AGENTS, gauge, batteryLevel, logoOnly } from "./common.js";
 import { encode, svg as codeSVG, canvas as codeCanvas } from "./codes.js";
 
 export const WKINDS = ["countdown", "mix", "code", "clock", "pomodoro", "progress", "board"];
@@ -282,7 +282,7 @@ export const PHASE_NAME = { work: "專注", short: "短休息", long: "長休息
 
 const BT_GLYPH = { headphones: "headphones", mouse: "mouse", trackpad: "mouse", keyboard: "keyboard", gamepad: "gamepad", phone: "phone" };
 
-/** The rows of a mix widget: { type, name, percent, charging, glyph, agent, off, offline }. */
+/** The rows of a mix widget: { type, name, percent, charging, low_power, glyph, agent, off, offline }. */
 export function mixRows(w, state) {
   const myId = state?.cloud?.device_id || "";
   const mine = (dev) => !dev || dev === "this" || dev === myId;
@@ -292,13 +292,13 @@ export function mixRows(w, state) {
     if (e.type === "battery") {
       if (mine(e.device)) {
         const b = state?.battery;
-        return { type: "battery", name: t("這台電腦"), percent: b?.percent ?? null, charging: !!b?.charging, glyph: state?.platform === "macos" ? "laptop" : "monitor" };
+        return { type: "battery", name: t("這台電腦"), percent: b?.percent ?? null, charging: !!b?.charging, low_power: !!b?.low_power, glyph: state?.platform === "macos" ? "laptop" : "monitor" };
       }
       const d = remoteDev(e.device);
       const glyphName = d?.os === "ios" ? (/ipad/i.test(d.name) ? "tablet" : "phone") : d?.os === "macos" ? "laptop" : "monitor";
       // Offline: its battery is old, so show 斷線 instead of a number.
       if (d && !d.online && !d.battery_fresh) return { type: "battery", name: d.name, percent: null, charging: false, glyph: glyphName, offline: true };
-      return { type: "battery", name: d?.name || t("裝置"), percent: d?.battery?.percent ?? null, charging: !!d?.battery?.charging, glyph: glyphName };
+      return { type: "battery", name: d?.name || t("裝置"), percent: d?.battery?.percent ?? null, charging: !!d?.battery?.charging, low_power: !!d?.battery?.low_power, glyph: glyphName };
     }
     if (e.type === "bt") {
       const src = mine(e.device) ? null : remoteDev(e.device);
@@ -431,9 +431,9 @@ export function cardHTML(w0, state, opts = {}) {
         .map((r) => {
           if (r.type === "divider") return `<li class="wm-div"></li>`;
           const icon = r.type === "ai" ? `<span class="wm-ai">${logoOnly(r.agent)}</span>` : glyph(r.glyph, "", "wglyph wm-g");
-          const lv = r.type === "ai" ? r.level : level(r.percent);
+          const lv = r.type === "ai" ? r.level : batteryLevel(r);
           const val = r.offline ? t("斷線") : r.percent == null ? "—" : r.charging && r.percent >= 100 ? t("插電") : `${r.percent}%`;
-          return `<li class="${r.percent == null ? "off" : ""}">${icon}<span class="wm-n">${esc(r.name)}</span>${bar(r.percent, lv)}<b class="wm-v${r.charging ? " chg" : ""}">${esc(val)}</b></li>`;
+          return `<li class="${r.percent == null ? "off" : ""}"${r.low_power ? ` title="${esc(t("省電模式") + (r.charging ? ` · ${t("充電中")}` : ""))}"` : ""}>${icon}<span class="wm-n">${esc(r.name)}</span>${bar(r.percent, lv)}<b class="wm-v${r.charging ? " chg" : ""}${r.low_power ? " saver" : ""}">${esc(val)}</b></li>`;
         })
         .join("");
       return `${head(glyph("mix"), group || t("混合"))}<ul class="wm">${rows || `<li class="wm-empty">${esc(t("還沒有加入項目"))}</li>`}</ul>`;
@@ -602,7 +602,7 @@ function cellRef(cell, state, kind) {
   return items.find((x) => x.id === cell.ref) || (cell.ref ? null : items[0]) || null;
 }
 
-const LV_VAR = { ok: "var(--ok)", warn: "var(--warn)", crit: "var(--crit)", off: "var(--fg-3)", none: "var(--fg-3)" };
+const LV_VAR = { ok: "var(--ok)", warn: "var(--warn)", crit: "var(--crit)", saver: "var(--saver)", off: "var(--fg-3)", none: "var(--fg-3)" };
 
 /**
  * What a cell shows now: { name, fraction (0..1 | null), text, unit, color, icon, offline, item, missing }.
@@ -635,13 +635,15 @@ export function cellData(cell, state, now = new Date()) {
     case "bt":
     case "battery": {
       const [row] = mixRows({ entries: [cell.type === "ai" ? { type: "ai", agent: cell.agent || "", device: cell.device || "" } : cell.type === "bt" ? { type: "bt", device: cell.device || "", id: cell.id || "" } : { type: "battery", device: cell.device || "this" }] }, state);
-      const lv = row.type === "ai" ? row.level : level(row.percent);
-      const color = own || LV_VAR[lv] || LV_VAR.none;
+      const lv = row.type === "ai" ? row.level : batteryLevel(row);
+      // Low Power Mode is yellow even in a cell with its own colour, which comes back afterwards.
+      const saver = lv === "saver";
+      const color = (!saver && own) || LV_VAR[lv] || LV_VAR.none;
       const icon = row.type === "ai" ? `<span class="wb-ai">${logoOnly(row.agent || "x")}</span>` : glyph(row.glyph || "headphones");
       const pct = row.percent;
       const text = row.offline ? t("斷線") : pct == null ? "—" : row.charging && pct >= 100 ? t("插電") : String(Math.round(pct));
       const unit = row.offline || pct == null || (row.charging && pct >= 100) ? "" : "%";
-      return { ...out, name: row.name || t(CELL_NAME[cell.type]), fraction: pct == null ? null : pct / 100, text, unit, color, icon, offline: !!row.offline, charging: !!row.charging, missing: cell.type === "ai" && pct == null && !row.level };
+      return { ...out, name: row.name || t(CELL_NAME[cell.type]), fraction: pct == null ? null : pct / 100, text, unit, color, textColor: saver ? "var(--saver-text)" : color, icon, offline: !!row.offline, charging: !!row.charging, missing: cell.type === "ai" && pct == null && !row.level };
     }
     case "clock": {
       const it = cellRef(cell, state, "clock");
@@ -705,7 +707,7 @@ export function cellHTML(cell, place, d, opts = {}) {
   const attrs = `class="wb-cell s-${style}${big}${d.missing ? " missing" : ""}${opts.selected ? " sel" : ""}" style="${pos}" data-cell="${esc(cell.key)}"${open}${opts.edit ? ` draggable="true"` : ""}`;
   const label = show("show_label") ? `<span class="wb-name">${esc(name)}</span>` : "";
   const icon = show("show_icon") ? `<span class="wb-icon">${d.icon}</span>` : "";
-  const value = show("show_value") ? `<b class="wb-val"${d.offline ? "" : ` style="color:${d.color}"`}>${esc(d.text)}${d.unit ? `<small>${esc(d.unit)}</small>` : ""}</b>` : "";
+  const value = show("show_value") ? `<b class="wb-val"${d.offline ? "" : ` style="color:${d.textColor || d.color}"`}>${esc(d.text)}${d.unit ? `<small>${esc(d.unit)}</small>` : ""}</b>` : "";
   let body;
   switch (style) {
     case "ring": {

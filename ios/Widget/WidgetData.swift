@@ -54,10 +54,11 @@ enum WidgetLoader {
     /// iOS runs the widget about every 15 to 60 minutes while it is on the screen, so it also
     /// uploads this device's battery then: the other devices stay current with the app closed.
     /// Reloads come every 15 minutes at best, so a 20-minute gap makes it every 30 minutes, and
-    /// several widgets that reload together send one upload.
+    /// several widgets that reload together send one upload. Low Power Mode turned on or off goes sooner.
     private static func uploadThisDevice() async {
         do {
-            if try await DeviceUploader.upload(gap: 20 * 60, timeout: 8) { AppLog.write("[widget] battery uploaded") }
+            let gap = DeviceUploader.savingChanged ? DeviceUploader.serverGap : 20 * 60
+            if try await DeviceUploader.upload(gap: gap, timeout: 8) { AppLog.write("[widget] battery uploaded") }
         } catch {
             AppLog.write("[widget] battery upload failed: \(error)")
         }
