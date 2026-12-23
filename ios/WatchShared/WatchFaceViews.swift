@@ -162,12 +162,7 @@ struct AIWideFace: View {
                     Text(verbatim: "\(String(localized: "每週")) \(Int(week.rounded()))%")
                 }
                 Spacer(minLength: 2)
-                if g.didReset || g.reset != nil {
-                    Image(systemName: "arrow.clockwise").font(.system(size: 9, weight: .bold))
-                    CountdownText(until: g.reset, didReset: g.didReset, now: now, alignment: .trailing)
-                        .monospacedDigit()
-                        .frame(maxWidth: 66, alignment: .trailing)
-                }
+                if let r = resetLine(g) { r.monospacedDigit().multilineTextAlignment(.trailing) }
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(Palette.muted)
@@ -175,6 +170,17 @@ struct AIWideFace: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension AIWideFace {
+    /// "↻ 3:23:53" (a live timer under a day), "↻ 6天18時" or "已重置".
+    private func resetLine(_ g: Gauge) -> Text? {
+        if g.didReset { return Text("已重置") }
+        guard let r = g.reset, r > now else { return nil }
+        let mark = Text(Image(systemName: "arrow.clockwise")) + Text(verbatim: " ")
+        if r.timeIntervalSince(now) < 24 * 3600 { return mark + Text(timerInterval: now...r, countsDown: true, showsHours: true) }
+        return Countdown.text(until: r, now: now).map { mark + Text(verbatim: $0) }
     }
 }
 

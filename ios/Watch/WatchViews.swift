@@ -79,7 +79,7 @@ struct WatchOverview: View {
 
     var body: some View {
         let batteries = model.batteries(at: now).filter { $0.percent != nil }
-        let ais = model.state?.watchAIs(now: now) ?? []
+        let ais = model.state?.watchTopAIs(now: now) ?? []
         VStack(spacing: 6) {
             section("電量", page: .battery, empty: batteries.isEmpty) {
                 BatteryRowFace(batteries: Array(batteries.prefix(4)))
@@ -105,6 +105,8 @@ struct WatchOverview: View {
             }
         }
         .padding(.horizontal, 4)
+        .padding(.bottom, 10)
+        .ignoresSafeArea(edges: .bottom)
         .navigationTitle(Text("總覽"))
         .containerBackground(Palette.page, for: .tabView)
     }
