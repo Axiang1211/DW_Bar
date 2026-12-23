@@ -3,7 +3,7 @@
 :root {
   --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --line: #2f2758; --track: #3a3070; --tile: #2a2252;
   --accent: #f8a628; --accent-fg: #32226b;
-  --ok: #2fb86e; --warn: #f8a628; --saver: #ffd60a; --saver-text: #ffd60a; --crit: #ee5a47; --weekly: #8c7cf0;
+  --ok: #2fb86e; --warn: #f8a628; --crit: #ee5a47; --weekly: #8c7cf0;
   --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC", system-ui, sans-serif;
   --font-num: "Plus Jakarta Sans", ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --op: 1;

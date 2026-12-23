@@ -1,7 +1,7 @@
 // AirPods pop-up (2.0.4, Windows): slides up above the taskbar when AirPods connect, with the
 // pair, the case and their batteries, drawn for the exact model (art: src/podsart.js).
 // Closes itself after a few seconds; the pointer on the card holds it; × closes it at once.
-import { $, invoke, listen, setLang, localizePage, t } from "./common.js";
+import { $, invoke, listen, setLang, localizePage, level, t } from "./common.js";
 import { DEFS, ART } from "./podsart.js";
 
 const SHOW_MS = 6500;
@@ -17,7 +17,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 /** The art set for a model key from the app ("unknown" draws the plain AirPods 4 shape). */
 const artFor = (model) => ART[model] || { ...ART.airpods4, accent: "#8C7CF0", accent2: "#F8A628", flair: "glow", title: "AirPods" };
 
-const levelColor = (v) => (v <= 10 ? "#EE5A47" : v <= 20 ? "#F8A628" : "#2FB86E");
+/** The same steps as every other battery (`level` in common.js). */
+const levelColor = (v) => ({ ok: "#2FB86E", warn: "#F8A628", crit: "#EE5A47" })[level(v)];
 
 /** One ring with its number and label; `value` null shows "—". */
 function ring(cx, value, charging, label) {

@@ -391,7 +391,7 @@
 "顯示圖示" = "Show icon";
 "顯示名稱" = "Show name";
 "顯示數值" = "Show value";
-"自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置一律是黃色。" = "Auto: a countdown keeps its own colour; AI and batteries change colour with what is left. A device in Low Power Mode is always yellow.";
+"自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置 20% 以上是橘黃色，19% 以下是紅色。" = "Auto: a countdown keeps its own colour; AI and batteries change colour with what is left. A device in Low Power Mode is orange from 20% and red at 19% and below.";
 "刪除這一格" = "Delete this cell";
 "格子" = "Cell";
 "第一個" = "The first one";

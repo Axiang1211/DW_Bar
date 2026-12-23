@@ -375,7 +375,7 @@ function cellForm(cols) {
     (styles.length ? field(t("樣式"), seg("cell.style", style, styles.map((k) => [k, STYLE_NAME[k]]))) : "") +
     `<div class="wf-grid">${field(t("寬（格）"), `<input type="number" data-cell="w" min="1" max="${cols}" value="${Math.min(cols, Math.max(1, c.w || 1))}" />`)}${field(t("高（格）"), `<input type="number" data-cell="h" min="1" max="4" value="${Math.min(4, Math.max(1, c.h || 1))}" />`)}</div>` +
     field(t("標題"), `<input type="text" data-cell="label" maxlength="30" value="${esc(c.label || "")}" placeholder="${esc(cellData(c, state).name)}" />`) +
-    field(t("顏色"), `<div class="wcolors">${colorBtns}</div>`, t("自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置一律是黃色。")) +
+    field(t("顏色"), `<div class="wcolors">${colorBtns}</div>`, t("自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置 20% 以上是橘黃色，19% 以下是紅色。")) +
     `<div class="wf-in">${chk("show_icon", "圖示")}${chk("show_label", "名稱")}${chk("show_value", "數值")}</div>` +
     `<span class="wf-in"><button type="button" class="btn small" data-act="cellauto" ${c.x >= 0 && c.y >= 0 ? "" : "disabled"}>${esc(t("這一格自動排列"))}</button></span></div>`;
 }

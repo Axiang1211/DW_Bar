@@ -53,10 +53,6 @@ enum Palette {
     static let warn = fixed(0xF8A628)
     static let crit = fixed(0xEE5A47)
     static let weekly = fixed(0x8C7CF0)
-    /// A device in Low Power Mode: the yellow of iOS's own battery icon, a little deeper on
-    /// white. `saverText` is the same as text (darker in light mode so it stays readable).
-    static let saver = dynamic(0xFFD60A, 0xE5B000)
-    static let saverText = dynamic(0xFFD60A, 0xA67C00)
     static let off = dynamic(0x6B6496, 0xB8AFE3)
     static let logoBg = ringCenter
 

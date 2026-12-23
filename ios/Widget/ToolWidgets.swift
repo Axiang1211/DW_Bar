@@ -570,7 +570,7 @@ struct MixRingCell: View {
                 Text(verbatim: cell?.percentText ?? "–")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(cell?.textColor ?? Palette.text)
+                    .foregroundStyle(Palette.text)
                     .lowPowerLabel(cell?.saver ?? false, cell?.percentText ?? "–")
             }
         }
@@ -607,7 +607,7 @@ struct MixColumn: View {
                         Text(verbatim: c.percentText)
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(c.textColor)
+                            .foregroundStyle(Palette.text)
                             .lowPowerLabel(c.saver, c.percentText)
                             .fixedSize()
                     }

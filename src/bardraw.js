@@ -179,7 +179,11 @@ function deviceItem(ctx, it) {
     ring.className = it.ring ? "ring" : "ring mini";
     ring.innerHTML = deviceRingSVG(data?.percent ?? null, center, it.ring, lv);
     b.append(ring);
-    if (showNum && !ctx.vertical) b.append(pct(data.percent, lv));
+    if (showNum && !ctx.vertical) {
+      const n = pct(data.percent, lv);
+      if (!it.ring) n.classList.add("alone"); // no ring beside it: the number carries the colour
+      b.append(n);
+    }
   }
   addLabel(ctx, b, it);
   if (ctx.live) b.addEventListener("click", () => invoke("show_settings", { page: "bar" }).catch(() => {}));

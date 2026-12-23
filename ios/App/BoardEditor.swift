@@ -341,7 +341,7 @@ struct CellEditor: View {
             } header: {
                 Text("外觀")
             } footer: {
-                Text("自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置一律是黃色。")
+                Text("自動：倒數日用它自己的顏色，AI 和電量依剩餘多少變色。省電模式的裝置 20% 以上是橘黃色，19% 以下是紅色。")
             }
             Section {
                 Button("刪除這一格", role: .destructive) { remove() }

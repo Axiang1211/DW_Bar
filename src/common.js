@@ -62,10 +62,14 @@ export function level(remaining) {
 }
 
 /**
- * A device's battery level. In Low Power Mode / energy saver it is "saver" (yellow) at any
- * percent, also below 20 %. Bluetooth devices have no such mode, so they never set `low_power`.
+ * A device's battery level, the same everywhere: 50 % and up "ok" (green), 20 to 49 % "warn"
+ * (orange), 19 % and below "crit" (red). In Low Power Mode / energy saver there is no green:
+ * 20 % and up is "warn". Bluetooth devices have no such mode, so they never set `low_power`.
  */
-export const batteryLevel = (b) => (b?.percent == null ? "none" : b.low_power ? "saver" : level(b.percent));
+export function batteryLevel(b) {
+  const lv = level(b?.percent);
+  return b?.low_power && lv === "ok" ? "warn" : lv;
+}
 
 export const win = (reading, period) => reading?.windows?.find((w) => w.period === period) || null;
 /** Outer circle: the short window (5 h, else daily). Inner circle: the long one (week, else month). */

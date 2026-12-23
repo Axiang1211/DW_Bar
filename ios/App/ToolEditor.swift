@@ -323,7 +323,7 @@ struct MixFields: View {
                 Text(verbatim: cell?.percentText ?? "–")
                     .font(.subheadline.weight(.bold))
                     .monospacedDigit()
-                    .foregroundStyle(cell?.saver == true ? Palette.saverText : Palette.secondaryText)
+                    .foregroundStyle(cell.flatMap { $0.kind == .battery && $0.percent != nil ? $0.color : nil } ?? Palette.secondaryText)
                     .lowPowerLabel(cell?.saver ?? false, cell?.percentText ?? "–")
             }
         }

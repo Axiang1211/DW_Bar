@@ -26,8 +26,8 @@ struct Battery: Codable, Equatable, Sendable {
     /// Low Power Mode, or Windows' energy saver (2.0.8). Older versions don't send it: nil.
     var low_power: Bool? = nil
 
-    /// Shown in yellow at any percent, also below 20 %.
     var isSaving: Bool { low_power == true }
+    var level: Level { Level(battery: Double(percent), saving: isSaving) }
 }
 
 /// A Bluetooth device connected to a computer, or (2.0.7) to an iPhone or iPad. `percent` is nil
@@ -335,6 +335,13 @@ enum Level: String, Sendable {
     init(remaining: Double?) {
         guard let r = remaining else { self = .none; return }
         self = r >= 50 ? .ok : r >= 20 ? .warn : .crit
+    }
+
+    /// A device's battery, the same everywhere: 50 % and up green, 20 to 49 % orange, 19 % and
+    /// below red. In Low Power Mode there is no green: 20 % and up is orange.
+    init(battery percent: Double?, saving: Bool) {
+        let level = Level(remaining: percent)
+        self = saving && level == .ok ? .warn : level
     }
 }
 
