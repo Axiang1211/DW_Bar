@@ -114,9 +114,7 @@ struct WatchBatteryEntryView: View {
             case .accessoryRectangular:
                 if pinned != nil { BatteryWideFace(battery: one) } else { BatteryRowFace(batteries: all.filter { $0.percent != nil }) }
             case .accessoryCorner:
-                CornerFace(value: one.percent.map(Double.init), color: one.color, name: one.name, missing: String(localized: "斷線")) {
-                    Image(systemName: one.symbol)
-                }
+                CornerFace(value: one.percent.map(Double.init), color: one.color, name: one.short, missing: String(localized: "斷線"))
             case .accessoryInline:
                 Label {
                     Text(verbatim: "\(one.name) \(one.percent.map { "\($0)%" } ?? String(localized: "斷線"))")
@@ -161,9 +159,7 @@ struct WatchAIEntryView: View {
             case .accessoryRectangular:
                 AIWideFace(slice: one, now: entry.date)
             case .accessoryCorner:
-                CornerFace(value: g.effective, color: Palette.color(g.level), name: one.groupShort ?? one.name) {
-                    AgentLogo(agent: one.agent.agent).frame(width: 20, height: 20)
-                }
+                CornerFace(value: g.effective, color: Palette.color(g.level), name: one.groupShort ?? one.entry.agent.name)
             case .accessoryInline:
                 Text(verbatim: "\(one.groupShort ?? one.name) \(g.effective.map { "\(Int($0.rounded()))%" } ?? "–")")
             default:
@@ -205,36 +201,35 @@ struct WatchBothEntryView: View {
 
 // MARK: - Shared pieces
 
-/// A corner of the face, like the system's own battery there: the number large along the edge, and
-/// under it a bar that is filled as far as there is left, starting at the device's or AI's symbol.
-struct CornerFace<Icon: View>: View {
+/// A corner of the face: what it is and how much is left in one line along the edge ("滑鼠 45%"),
+/// and under it a bar that is filled as far as there is left.
+struct CornerFace: View {
     var value: Double?
     var color: Color
+    /// Short: there is room for about ten letters.
     var name: String
     /// What it says when there is no number.
     var missing = "–"
-    @ViewBuilder var icon: () -> Icon
 
     var body: some View {
-        let number = value.map { "\(Int($0.rounded()))%" }
-        Text(verbatim: number ?? missing)
-            .font(.system(size: 20, weight: .bold, design: .rounded))
+        let line = "\(name) \(value.map { "\(Int($0.rounded()))%" } ?? missing)"
+        Text(verbatim: line)
+            .font(.system(size: size(line), weight: .bold, design: .rounded))
             .foregroundStyle(Palette.text)
             .widgetCurvesContent()
             .widgetLabel {
-                SwiftUI.Gauge(value: max(0, min(100, value ?? 0)), in: 0...100) {
-                    Text(verbatim: name)
-                } currentValueLabel: {
-                    Text(verbatim: number ?? "–")
-                } minimumValueLabel: {
-                    AnyView(icon())
-                } maximumValueLabel: {
-                    AnyView(EmptyView())
-                }
-                .gaugeStyle(.accessoryLinearCapacity)
-                .tint(color)
+                // A Gauge is drawn here as a full bar with a dot on it, whatever its style; only a
+                // ProgressView is filled up to the value.
+                ProgressView(value: max(0, min(100, value ?? 0)), total: 100)
+                    .tint(color)
             }
-            .accessibilityLabel(Text(verbatim: "\(name) \(number ?? missing)"))
+            .accessibilityLabel(Text(verbatim: line))
+    }
+
+    /// The edge is only so long, and curved text is cut off instead of shrunk.
+    private func size(_ line: String) -> CGFloat {
+        let width = line.unicodeScalars.reduce(0.0) { $0 + ($1.value > 0x2E80 ? 1.8 : 1) }
+        return width <= 8 ? 19 : width <= 11 ? 16 : 13
     }
 }
 
