@@ -159,7 +159,7 @@ struct WatchAIEntryView: View {
             case .accessoryRectangular:
                 AIWideFace(slice: one, now: entry.date)
             case .accessoryCorner:
-                CornerFace(value: g.effective, color: Palette.color(g.level), name: one.groupShort ?? one.entry.agent.name)
+                CornerFace(value: g.effective, color: Palette.color(g.level), name: one.short)
             case .accessoryInline:
                 Text(verbatim: "\(one.groupShort ?? one.name) \(g.effective.map { "\(Int($0.rounded()))%" } ?? "–")")
             default:
@@ -201,35 +201,32 @@ struct WatchBothEntryView: View {
 
 // MARK: - Shared pieces
 
-/// A corner of the face: what it is and how much is left in one line along the edge ("滑鼠 45%"),
-/// and under it a bar that is filled as far as there is left.
+/// A corner of the face: the percentage, large along the edge, and under it a bar that starts with
+/// what it is (滑鼠, Claude) and is filled as far as there is left.
 struct CornerFace: View {
     var value: Double?
     var color: Color
-    /// Short: there is room for about ten letters.
+    /// Short: it shares the edge with the bar.
     var name: String
     /// What it says when there is no number.
     var missing = "–"
 
     var body: some View {
-        let line = "\(name) \(value.map { "\(Int($0.rounded()))%" } ?? missing)"
-        Text(verbatim: line)
-            .font(.system(size: size(line), weight: .bold, design: .rounded))
+        let number = value.map { "\(Int($0.rounded()))%" } ?? missing
+        // Only about five letters fit here, so nothing but the number: longer text is cut off.
+        Text(verbatim: number)
+            .font(.system(size: 20, weight: .bold, design: .rounded))
             .foregroundStyle(Palette.text)
             .widgetCurvesContent()
             .widgetLabel {
                 // A Gauge is drawn here as a full bar with a dot on it, whatever its style; only a
                 // ProgressView is filled up to the value.
-                ProgressView(value: max(0, min(100, value ?? 0)), total: 100)
-                    .tint(color)
+                ProgressView(value: max(0, min(100, value ?? 0)), total: 100) {
+                    Text(verbatim: name)
+                }
+                .tint(color)
             }
-            .accessibilityLabel(Text(verbatim: line))
-    }
-
-    /// The edge is only so long, and curved text is cut off instead of shrunk.
-    private func size(_ line: String) -> CGFloat {
-        let width = line.unicodeScalars.reduce(0.0) { $0 + ($1.value > 0x2E80 ? 1.8 : 1) }
-        return width <= 8 ? 19 : width <= 11 ? 16 : 13
+            .accessibilityLabel(Text(verbatim: "\(name) \(number)"))
     }
 }
 

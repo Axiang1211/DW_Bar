@@ -20,8 +20,8 @@ struct FaceCircle<Icon: View>: View {
                         icon().frame(width: s * 0.27, height: s * 0.27)
                         if charging { ChargingBolt(size: s * 0.15) }
                     }
-                    BigPercent(value: percent, size: s * 0.31)
-                        .frame(maxWidth: s * 0.7)
+                    // Three digits have to stay clear of the ring.
+                    BigPercent(value: percent, size: s * ((percent ?? 0) >= 99.5 ? 0.25 : 0.31))
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }
