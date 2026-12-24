@@ -17,7 +17,7 @@ struct VCorner: View {
         case "A": big.widgetLabel { ProgressView(value: 0.45).tint(.orange) }
         case "B": disc.widgetLabel { ProgressView(value: 0.45) { Text(verbatim: "45%") }.tint(.orange) }
         case "C": disc.widgetLabel { Text(verbatim: "滑鼠 45%") }
-        case "D": big.widgetLabel { SwiftUI.Gauge(value: 0.45) { Text("x") } currentValueLabel: { Text("45") } minimumValueLabel: { Image(systemName: "computermouse") } maximumValueLabel: { Text("") }.gaugeStyle(.accessoryLinearCapacity).tint(.orange) }
+        case "D": big.widgetLabel { SwiftUI.Gauge(value: 0.45) { Text("x") } currentValueLabel: { Text("45") } minimumValueLabel: { AnyView(Image(systemName: "computermouse")) } maximumValueLabel: { AnyView(EmptyView()) }.gaugeStyle(.accessoryLinearCapacity).tint(.orange) }
         case "E": disc.widgetLabel { SwiftUI.Gauge(value: 0.45) { Text(verbatim: "45%") }.gaugeStyle(.accessoryLinearCapacity).tint(.orange) }
         case "F": big.widgetLabel { Text(verbatim: "MX Master 3S") }
         case "G": Text(verbatim: "滑鼠 45%").font(.system(size: 18, weight: .bold)).widgetCurvesContent().widgetLabel { ProgressView(value: 0.45).tint(.orange) }

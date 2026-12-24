@@ -1,6 +1,6 @@
 # Preview only. MODE = before | after | nike
 for i in 1 2 3; do command -v xcodegen >/dev/null && break; brew install xcodegen >/dev/null && break; sleep 10; done
-if [ "$MODE" = before ]; then git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD -- ios/WatchWidget ios/WatchShared ios/Shared; rm -f ios/WatchWidget/Variants.swift; fi
+if [ "$MODE" = before ]; then git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD -- ios/WatchWidget ios/WatchShared ios/Shared; git checkout -q FETCH_HEAD -- ios/Watch 2>/dev/null; rm -f ios/WatchWidget/Variants.swift; sed -i "" "s/if phase != .signedIn { WidgetCenter/if true { WidgetCenter/; s/            phase = .demo/            WidgetCenter.shared.invalidateConfigurationRecommendations(); phase = .demo/" ios/Watch/DWBarWatchApp.swift; fi
 python3 - <<'P'
 p='ios/Shared/WidgetFeed.swift'; s=open(p).read()
 s=s.replace('''        let store = CloudStore.shared
@@ -24,7 +24,7 @@ xcrun simctl spawn "$D" defaults write -g AppleLanguages -array zh-Hant; xcrun s
 xcrun simctl install "$D" "$W"
 xcrun simctl launch "$D" $ID -dwgallery ai -dwdemo YES; sleep 18
 G=$(xcrun simctl get_app_container "$D" $ID groups | awk '{print $2}' | head -1); (cd "$G/logos" && sips -g pixelWidth *.png | grep -B1 pixel)
-xcrun simctl launch --terminate-running-process "$D" $ID -dwdemo YES; sleep 8
+xcrun simctl launch --terminate-running-process "$D" $ID -dwdemo YES; sleep 14
 mkdir -p /tmp/ui; chmod 777 /tmp/ui
 k=0
 state() { # name force spec
