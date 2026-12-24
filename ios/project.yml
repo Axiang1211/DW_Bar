@@ -167,3 +167,21 @@ targets:
       path: WatchWidget/DWBarWatchWidget.entitlements
       properties:
         com.apple.security.application-groups: [group.app.dwbar]
+  DWBarWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [WatchUITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.dwbar.ios.watchuitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: DWBarWatch
+        TARGETED_DEVICE_FAMILY: "4"
+    dependencies:
+      - target: DWBarWatch
+schemes:
+  WatchUI:
+    build:
+      targets: {DWBarWatch: all, DWBarWatchUITests: [test]}
+    test:
+      targets: [DWBarWatchUITests]
