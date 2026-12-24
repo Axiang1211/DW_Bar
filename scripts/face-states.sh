@@ -1,7 +1,7 @@
 # Preview only. MODE = before | after | nike
 for i in 1 2 3; do command -v xcodegen >/dev/null && break; brew install xcodegen >/dev/null && break; sleep 10; done
-if [ "$MODE" = before ]; then git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD -- ios/WatchWidget ios/WatchShared ios/Shared; git checkout -q FETCH_HEAD -- ios/Watch 2>/dev/null; rm -f ios/WatchWidget/Variants.swift; sed -i "" "s/if phase != .signedIn { WidgetCenter/if true { WidgetCenter/; s/            phase = .demo/            WidgetCenter.shared.invalidateConfigurationRecommendations(); phase = .demo/" ios/Watch/DWBarWatchApp.swift; fi
-[ "$MODE" = after ] && { rm ios/WatchWidget/Variants.swift; sed -i '' '/^        VW[A-H]()$/d' ios/WatchWidget/WatchWidgets.swift; }
+if [ "$MODE" = before ]; then git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD -- ios/WatchWidget ios/WatchShared ios/Shared; git checkout -q FETCH_HEAD -- ios/Watch 2>/dev/null; sed -i "" "s/if phase != .signedIn { WidgetCenter/if true { WidgetCenter/; s/            phase = .demo/            WidgetCenter.shared.invalidateConfigurationRecommendations(); phase = .demo/" ios/Watch/DWBarWatchApp.swift; fi
+echo "JOB $MODE $STATE"
 python3 - <<'P'
 p='ios/Shared/WidgetFeed.swift'; s=open(p).read()
 s=s.replace('''        let store = CloudStore.shared
@@ -33,25 +33,19 @@ state() { # name force spec
   xcrun simctl shutdown "$D"; python3 scripts/faces.py "$DATA" "$3"
   xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b >/dev/null; sleep ${WAIT:-22}
   k=$((k+1)); xcrun simctl io "$D" screenshot "/tmp/ui/$(printf %02d $k)-$1.png" >/dev/null 2>&1; }
-A='電量最低|最快用完|ThinkPad|Claude'
-if [ "$MODE" = nike ]; then
-  echo "Health and Fitness|Nike Hybrid" > /tmp/ui-face.txt
-  (cd ios && xcodebuild test-without-building -project DWBar.xcodeproj -scheme WatchUI -derivedDataPath dd -destination "id=$D" > /tmp/test.log 2>&1); grep -E "GROUP|error:|Test Case|label:.*[Nn]ike" /tmp/test.log | cut -c1-200 | tail -40
-  for f in "$DATA"/Library/NanoTimeKit/CollectionStores/GlobalStores/LibraryFaces/Faces/*/face.json; do echo "== face"; cat "$f"; echo; done
-  plutil -p "$DATA"/Library/NanoTimeKit/CollectionStores/GlobalStores/LibraryFaces/manifest.plist
-  open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$D"; sleep 12
-  for m in Device Features Debug I/O; do echo "MENU $m"; osascript -e "tell application \"System Events\" to tell process \"Simulator\" to get name of every menu item of menu 1 of menu bar item \"$m\" of menu bar 1" 2>&1; done
-else
-  I='{"face":"infograph","slots":{"top left":"電量最低的裝置","top right":"最快用完的 AI","bottom left":"ThinkPad","bottom right":"Claude"}}'
-  S='{"face":"shiba","slots":{"top":"電量最低的裝置","center":"Claude","bottom":"電量＋AI"}}'
-  state info-demo demo "$I"; state shiba-demo demo "$S"
-  if [ "$MODE" = variants ]; then
-    state var1 demo '{"face":"infograph","slots":{"top left":"VA","top right":"VB","bottom left":"VC","bottom right":"VD"}}'
-    state var2 demo '{"face":"infograph","slots":{"top left":"VE","top right":"VF","bottom left":"VG","bottom right":"VH"}}'
-    grep -o "nothing" /dev/null
-  fi
-  [ "$MODE" = variants ] || { state info-signedout signedout "$I"; state shiba-signedout signedout "$S"; state info-waiting waiting "$I"; WAIT=12 state info-hang hang "$I"; WAIT=12 state shiba-hang hang "$S"; }
-  xcrun simctl spawn "$D" log show --last 9m --style compact --info --debug --predicate 'subsystem == "com.apple.chrono"' 2>/dev/null | grep -iE "archiv.*(fail|large)|too large" | cut -c1-360 | sort -u -k6 | head -20
+for i in $(seq 1 25); do n=$(ls -d "$DATA"/Library/NanoTimeKit/ComplicationCollectionStores/GlobalStores/WidgetComplications/ComplicationDescriptors/app.dwbar.ios.watchkitapp/* 2>/dev/null | wc -l); [ "$n" -gt 8 ] && break; sleep 3; done; echo "choices $n"
+I='{"face":"infograph","slots":{"top left":"電量最低的裝置","top right":"最快用完的 AI","bottom left":"ThinkPad","bottom right":"Claude"}}'
+I2='{"face":"infograph","slots":{"top left":"iPhone","top right":"Apple Watch","bottom left":"Antigravity","bottom right":"Codex"}}'
+S='{"face":"shiba","slots":{"top":"電量最低的裝置","center":"Claude","bottom":"電量＋AI"}}'
+S2='{"face":"shiba","slots":{"top":"最快用完的 AI","center":"iPhone","bottom":"電量最低的裝置"}}'
+S3='{"face":"shiba","slots":{"top":"iPad","center":"Codex","bottom":"Claude"}}'
+F=$STATE; [ "$F" = demo ] || WAIT=14
+state info $F "$I"; state shiba $F "$S"
+if [ "$F" = demo ]; then state info2 $F "$I2"; state shiba2 $F "$S2"; state shiba3 $F "$S3"
+  open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$D"; sleep 15
+  for m in Device Features Debug; do echo "MENU $m"; osascript -e "tell application \"System Events\" to tell process \"Simulator\" to get name of every menu item of menu 1 of menu bar item \"$m\" of menu bar 1" 2>&1; done
+  for m in Device Features Debug; do osascript -e "tell application \"System Events\" to tell process \"Simulator\" to click (first menu item of menu 1 of menu bar item \"$m\" of menu bar 1 whose name contains \"Always\")" 2>&1; done
+  sleep 5; xcrun simctl io "$D" screenshot /tmp/ui/90-aod-shiba.png
 fi
 for f in $(ls ~/Library/Logs/DiagnosticReports/DWBarWatch*.ips 2>/dev/null | head -2); do echo "== crash $f"; python3 - "$f" <<'P'
 import sys,json

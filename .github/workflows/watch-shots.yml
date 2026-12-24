@@ -12,9 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [after, variants]
+        mode: [after]
+        state: [demo, signedout, waiting, hang]
+        include:
+          - {mode: before, state: demo}
+          - {mode: before, state: signedout}
     env:
       MODE: ${{ matrix.mode }}
+      STATE: ${{ matrix.state }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
