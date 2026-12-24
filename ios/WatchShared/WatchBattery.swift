@@ -107,6 +107,15 @@ extension Names {
     }
 }
 
+extension AISlice {
+    /// For the corners of the face: "Claude", and for Antigravity's two groups "AG Claude", "AG Gemini".
+    var short: String {
+        guard let groupShort else { return entry.agent.name }
+        let mark = entry.agent.agent == "antigravity" ? "AG" : entry.agent.name
+        return "\(mark) \(groupShort.split(separator: "/").first.map(String.init) ?? groupShort)"
+    }
+}
+
 /// Where a tap on a complication or widget leads.
 enum WatchPage: String, Hashable, Sendable {
     case overview, battery, ai

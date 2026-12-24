@@ -301,17 +301,25 @@ struct PlanChip: View {
 /// DW Bar's mark on the lavender plate (rounded square, radius about 28%).
 struct LogoPlate: View {
     var size: CGFloat
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
+        #if os(watchOS)
+        // One colour: the plate would hide the mark, so only a hint of it stays.
+        let plain = renderingMode.isOneColor
+        #else
+        let plain = false
+        #endif
         // The full mark is 512 px: too big for the small widgets (see LogoStore.image).
         Image(size <= 40 ? "DWLogoMarkSmall" : "DWLogoMark")
-            .renderingMode(.original)
+            .renderingMode(plain ? .template : .original)
             .resizable()
             .fullColorInWidgets()
             .scaledToFit()
+            .foregroundStyle(.white)
             .padding(size * 0.14)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(Palette.lavender))
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(plain ? .white.opacity(0.18) : Palette.lavender))
             .accessibilityHidden(true)
     }
 }
