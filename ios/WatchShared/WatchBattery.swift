@@ -108,12 +108,9 @@ extension Names {
 }
 
 extension AISlice {
-    /// For the corners of the face: "Claude", and for Antigravity's two groups "AG Claude", "AG Gemini".
-    var short: String {
-        guard let groupShort else { return entry.agent.name }
-        let mark = entry.agent.agent == "antigravity" ? "AG" : entry.agent.name
-        return "\(mark) \(groupShort.split(separator: "/").first.map(String.init) ?? groupShort)"
-    }
+    /// For the corners of the face, where about six letters fit. Never the model group alone:
+    /// Antigravity's "Claude" is not the Claude account.
+    var short: String { entry.agent.agent == "antigravity" ? "Antig." : entry.agent.name }
 }
 
 /// Where a tap on a complication or widget leads.
