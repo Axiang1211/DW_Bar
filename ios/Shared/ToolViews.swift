@@ -54,17 +54,7 @@ struct MixCell: Identifiable {
 }
 
 enum MixResolver {
-    static func bluetoothSymbol(_ kind: String?) -> String {
-        switch kind {
-        case "headphones": return "headphones"
-        case "mouse": return "computermouse"
-        case "keyboard": return "keyboard"
-        case "trackpad": return "rectangle.and.hand.point.up.left"
-        case "gamepad": return "gamecontroller"
-        case "phone": return "iphone"
-        default: return "dot.radiowaves.left.and.right"
-        }
-    }
+    static func bluetoothSymbol(_ kind: String?) -> String { Names.bluetoothSymbol(kind) }
 
     /// What each entry shows now. `thisDevice` is this iPhone's id on the account; its battery
     /// comes from `localBattery` when given (the app), else from what it last uploaded.

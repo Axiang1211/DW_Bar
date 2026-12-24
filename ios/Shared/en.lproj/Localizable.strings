@@ -422,3 +422,24 @@
 
 /* 省電模式的裝置 (2.0.8) */
 "省電模式" = "Low Power Mode";
+
+/* Apple Watch (2.0.9) */
+"AI 還剩多少額度，點一下打開 AI 頁。" = "How much each AI has left. Tap to open the AI page.";
+"一眼看完電量和最快用完的 AI，點一下打開總覽。" = "Batteries and the AIs that run out first, in one look. Tap to open the overview.";
+"在 iPhone 打開 DW Bar 登入，再按連接。" = "Open DW Bar on your iPhone and sign in, then tap Connect.";
+"手錶、手機、電腦和藍牙裝置的電量，點一下打開電量頁。" = "Batteries of your watch, phone, computers and Bluetooth devices. Tap to open the battery page.";
+"找不到 iPhone。把 iPhone 放在旁邊並解鎖，再按連接。" = "iPhone not found. Keep it nearby and unlocked, then tap Connect.";
+"最快用完的 AI" = "The AI that runs out first";
+"正在連接 iPhone…" = "Connecting to iPhone…";
+"請更新 iPhone 上的 DW Bar" = "Please update DW Bar on your iPhone";
+"連接 iPhone" = "Connect iPhone";
+"選擇顯示哪個 AI 的剩餘額度。" = "Choose which AI's remaining limit to show.";
+"選擇顯示哪個裝置的電量。" = "Choose which device's battery to show.";
+"還沒有資料" = "No data yet";
+"電量最低的裝置" = "Lowest battery";
+"電量＋AI" = "Battery + AI";
+"點一下連接 iPhone 上的 DW Bar" = "Tap to connect to DW Bar on your iPhone";
+"在 iPhone 的 Watch App 安裝 DW Bar，再到手錶上打開一次，它會自動登入。" = "Install DW Bar from the Watch app on your iPhone, then open it once on the watch. It signs in by itself.";
+"長按錶面 →「編輯」→ 滑到「複雜功能」，點一個位置，選 DW Bar 的「電量」或「AI 用量」。" = "Touch and hold the watch face → Edit → swipe to Complications, tap a spot, and pick DW Bar's Battery or AI usage.";
+"智慧型疊放：在錶面往上滑，長按 →「＋」，選 DW Bar 的「電量＋AI」。" = "Smart Stack: swipe up on the watch face, touch and hold → +, and pick DW Bar's Battery + AI.";
+"錶面上的數字大約每 15 到 60 分鐘更新一次，由 watchOS 決定；點一下打開就是最新的。" = "Numbers on the watch face update about every 15 to 60 minutes; watchOS decides. Tap to open the app for the latest.";

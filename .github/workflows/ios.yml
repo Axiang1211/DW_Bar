@@ -31,6 +31,10 @@ on:
         description: "Upload to TestFlight"
         type: boolean
         default: true
+      install_watchos:
+        description: "Mac mini: download Xcode's watchOS platform if it is missing (several GB, once)"
+        type: boolean
+        default: false
 
 # Concurrency is per job: a new push cancels an older compile check, but never a running
 # TestFlight upload (cancelling it mid-way can leave a half-processed build behind).
@@ -97,6 +101,21 @@ jobs:
           echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
           echo "Using $best ($bestv)"
           DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
+
+      # The iPhone app carries the Apple Watch app since 2.0.9, and Xcode builds for watchOS only
+      # with that platform installed. It is a separate download, so it happens only when asked for.
+      - name: watchOS platform
+        env:
+          INSTALL: ${{ inputs.install_watchos }}
+        run: |
+          if xcrun simctl list runtimes | grep -q "^watchOS"; then
+            xcrun simctl list runtimes | grep "^watchOS"
+          elif [ "$INSTALL" = "true" ]; then
+            xcodebuild -downloadPlatform watchOS
+          else
+            echo "::error::Xcode's watchOS platform is not installed on this Mac. Run this workflow again with install_watchos, or install it in Xcode → Settings → Components."
+            exit 1
+          fi
 
       - name: Check secrets
         env:

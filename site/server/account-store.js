@@ -152,6 +152,14 @@ export class AccountStore {
     return { ok: true, session, refresh };
   }
 
+  /** Only an iPhone may sign in a watch, and never under the id of a device that isn't a watch. */
+  mayAddWatch(claims, device) {
+    if (device.os !== 'watchos') return false;
+    if (this.row('SELECT os FROM sessions WHERE id = ?', claims.s)?.os !== 'ios') return false;
+    const known = this.row('SELECT os FROM devices WHERE id = ?', device.id) ?? this.row('SELECT os FROM sessions WHERE device = ?', device.id);
+    return !known || known.os === 'watchos';
+  }
+
   upsertDevice({ id, name, os, kind }, now) {
     this.run(
       `INSERT INTO devices (id, name, os, kind, updated, active) VALUES (?, ?, ?, ?, ?, ?)

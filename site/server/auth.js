@@ -6,6 +6,7 @@
 //   POST /api/auth/apple      native Sign in with Apple (iOS, audience app.dwbar.ios)
 //   POST /api/auth/exchange   one-time code → tokens
 //   POST /api/auth/refresh    refresh token → new tokens (rotation; reuse revokes the session, except a replay of the just-rotated token within 60 s, which is refused but kept)
+//   POST /api/auth/companion  (Bearer, an iPhone's) { device } → tokens for the Apple Watch paired with it (2.0.9)
 //   POST /api/auth/signout    (Bearer) → 204
 //   GET  /api/auth/config     which sign-in methods are set up (extra, optional for clients)
 //   GET / DELETE /api/account, DELETE / PUT /api/devices/<id>, GET /api/state   (Bearer)
@@ -244,6 +245,19 @@ async function authApi(request, env, action) {
     if (error) return error;
     await box(env, claims.a).signOut(claims);
     return empty();
+  }
+
+  if (action === 'companion') {
+    const { claims, error } = await bearer(request, env);
+    if (error) return error;
+    const { body, error: bad } = await readJson(request);
+    if (bad) return bad;
+    const dev = parseDevice(body.device);
+    if (!dev.ok) return json({ error: dev.error }, 400);
+    const r = await box(env, claims.a).companion(claims, dev.device);
+    if (r.ok) return tokens(env, r);
+    if (r.error === 'signed_out' || r.error === 'no_account') return signedOut();
+    return json({ error: r.error }, r.error === 'forbidden' ? 403 : 409);
   }
 
   const { body, error } = await readJson(request);
