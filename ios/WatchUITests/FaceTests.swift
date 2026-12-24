@@ -57,7 +57,7 @@ final class FaceTests: XCTestCase {
         for i in 0..<10 {
             let b = face.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'DW Bar'")).firstMatch
             if b.exists, b.frame.midY > 50, b.frame.midY < 210 { b.tap(); sleep(3); break }
-            XCUIDevice.shared.rotateDigitalCrown(delta: 0.5); usleep(900_000); if i % 3 == 0 { shot("apps\(i)") }
+            XCUIDevice.shared.rotateDigitalCrown(delta: 0.15); usleep(900_000); if i % 3 == 0 { shot("apps\(i)") }
         }
         shot("dwbar"); dump("dwbar")
         at(0.5, 0.45).tap(); sleep(3); shot("picked"); dump("picked")

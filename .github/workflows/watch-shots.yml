@@ -14,8 +14,7 @@ jobs:
       matrix:
         include:
           - {mode: after, state: demo}
-          - {mode: after, state: demo, type: Apple-Watch-SE-40mm-2nd-generation}
-          - {mode: after, state: signedout}
+          - {mode: after, state: demo, type: small}
           - {mode: editor, state: none}
     env:
       MODE: ${{ matrix.mode }}

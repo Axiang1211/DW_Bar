@@ -16,7 +16,10 @@ s=s.replace('''        let store = CloudStore.shared
 P
 RT=$(xcrun simctl list runtimes | grep "^watchOS" | tail -1 | sed 's/.* - //')
 xcrun simctl list devicetypes | grep -i "watch" | sed "s/.*SimDeviceType.//" | tr "\n" " "
-D=$(xcrun simctl create w com.apple.CoreSimulator.SimDeviceType.${TYPE:-Apple-Watch-Series-10-46mm} "$RT")
+D=""
+if [ "$TYPE" = small ]; then
+  for t in $(xcrun simctl list devicetypes | grep -E "\((40|41|42)mm\)" | sed 's/.*(com/com/; s/)$//' | tail -r); do D=$(xcrun simctl create w "$t" "$RT" 2>/dev/null) && { echo "SMALL $t"; case "$t" in *40mm*|*42mm*) break;; esac; }; done
+else D=$(xcrun simctl create w com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-10-46mm "$RT"); fi
 xcrun simctl boot "$D"; DATA=$(xcrun simctl getenv "$D" HOME)
 (xcrun simctl bootstatus "$D" -b >/dev/null) & B=$!
 (cd ios && xcodegen generate >/dev/null && xcodebuild build-for-testing -project DWBar.xcodeproj -scheme WatchUI -configuration Debug -derivedDataPath dd -destination 'generic/platform=watchOS Simulator' CODE_SIGN_IDENTITY=- > build.log 2>&1) || { grep -E "error:" ios/build.log | sort -u; tail -5 ios/build.log; exit 1; }
