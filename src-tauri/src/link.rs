@@ -37,7 +37,7 @@ pub fn start(app: &AppHandle) {
                 if app.state::<AppState>().inner.lock().unwrap().quitting {
                     break;
                 }
-                if link::wanted() {
+                if link::wanted(crate::widgets::now_ms()) {
                     let now = status(&app);
                     // A minute without news still gets a write: the time in it says DW Bar is running.
                     if !written.as_ref().is_some_and(|w| w.same(&now) && now.at - w.at < 60_000) {
@@ -45,6 +45,7 @@ pub fn start(app: &AppHandle) {
                         written = Some(now);
                     }
                 } else {
+                    link::remove(); // also what an earlier run left behind
                     written = None;
                 }
                 std::thread::sleep(Duration::from_secs(5));
@@ -60,7 +61,10 @@ fn status(app: &AppHandle) -> Status {
     // As long as the panel itself keeps a number after failed reads (keep_good_readings).
     let max_age = (3 * s.config.refresh_minutes as i64 * 60).max(900);
     let ai = TRACKER.lock().unwrap().get_or_insert_with(Tracker::default).read(&s.quotas, max_age, now);
-    Status { v: 1, at: crate::widgets::now_ms(), fullscreen: s.fullscreen, ai, peek: *LAST.lock().unwrap() }
+    let at = crate::widgets::now_ms();
+    // Where the panel is only matters just after it opened.
+    let peek = LAST.lock().unwrap().filter(|p| at - p.at < 60_000);
+    Status { v: 1, at, fullscreen: s.fullscreen, ai, peek }
 }
 
 fn save(status: &Status) {
@@ -78,6 +82,9 @@ fn tell(app: &AppHandle, at: Rect) {
 
 /// `dwbar://peek`.
 pub fn peek(app: &AppHandle) {
+    if !link::wanted(crate::widgets::now_ms()) {
+        return; // the link is switched off
+    }
     let Some(win) = app.get_webview_window(PANEL) else { return };
     if win.is_visible().unwrap_or(false) {
         // Already open: leave it as it is.

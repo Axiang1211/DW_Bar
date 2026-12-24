@@ -60,7 +60,7 @@
 | 小工具（2.0.3） | 六種：倒數日、電量｜AI、QR／條碼方案、世界時鐘、番茄鐘、年度進度。可分類、拖曳排序；登入 DW Bar 帳號後 Windows、Mac、iPhone 共用同一份清單（存在 `widgets.json`），「只存在這台電腦」的項目不會上傳。 |
 | QR／條碼方案 | 網址、文字、Wi-Fi、聯絡人 QR Code，以及 Code 128、EAN-13 條碼，DW Bar 自己產生（不用外部服務）；可複製圖片，點工作列上的區塊就跳出大圖。 |
 | 工作列小工具區塊 | 「工作列內容」可加入小工具（倒數日、QR／條碼、時鐘、番茄鐘、年度進度）和膠囊內的分隔線 ｜。點番茄鐘開始／暫停，其他的跳出詳細內容。 |
-| DeskD 聯動（Windows） | 同一台電腦裝了桌寵 DeskD、而且它開著「看看其他 App」時，把每個 AI 剩幾 % 和重置時間寫到 `%USERPROFILE%\.dreamsworld\dwbar.json`（沒有帳號、方案和餘額）。DeskD 用 `dwbar://peek` 請 DW Bar 打開用量面板，不搶鍵盤，沒人碰就 15 秒後自己收起。 |
+| DeskD 聯動（Windows） | 同一台電腦裝了桌寵 DeskD、而且它開著「App 之間的聯動」時，把每個 AI 剩幾 % 和重置時間寫到 `%USERPROFILE%\.dreamsworld\dwbar.json`（沒有帳號、方案和餘額，也不留昨天以前的）。DeskD 每分鐘更新同資料夾的 `deskd.json`；關掉聯動、結束或移除 DeskD 後，DW Bar 就停寫並刪掉自己的檔案。DeskD 用 `dwbar://peek` 請 DW Bar 打開用量面板，不搶鍵盤，沒人碰就 15 秒後自己收起。 |
 | 桌面浮動小卡 | 小工具頁按「放到桌面」：一張放在桌面最底層的小卡，可拖曳、鎖定位置、調大小和透明度。 |
 
 沒有桌面 App、命令列工具，也沒有連結帳號的 AI 不會出現在工作列。設定存在 `%LOCALAPPDATA%\DWBar\config.json`（小工具在同一個資料夾的 `widgets.json`），紀錄在 `%LOCALAPPDATA%\DWBar\logs\`。

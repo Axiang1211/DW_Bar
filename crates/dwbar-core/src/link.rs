@@ -1,15 +1,20 @@
 //! What DW Bar tells DeskD (the desktop pet) on the same computer: only how much each AI has left.
 //!
-//! DeskD keeps a folder in the user's home, `.dreamsworld`, while its 「看看其他 App」 switch is
-//! on. DW Bar writes `dwbar.json` there, and writes nothing when the folder does not exist. The
+//! While its 「App 之間的聯動」 switch is on, DeskD renews a permit every minute: `deskd.json` in
+//! `.dreamsworld` in the user's home. With a permit DW Bar writes `dwbar.json` beside it. When the
+//! switch is off, or the permit is missing or old (DeskD quit or was removed), DW Bar stops and
+//! deletes its own file; it does not matter whether the folder itself is gone. The
 //! file holds AI names, remaining percentages and reset times: no plan, account or balance.
 //! (Not `%LOCALAPPDATA%`: Windows gives every Store app a private copy of it.)
 use crate::{
     layout::Rect,
     quota::{Period, Reading, Window},
 };
-use serde::Serialize;
-use std::{collections::HashMap, path::PathBuf};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 /// DeskD opens this address to have the usage panel shown for a moment.
 pub const SCHEME: &str = "dwbar";
@@ -94,6 +99,8 @@ impl Tracker {
                 if before.is_some_and(|b| b < 20) && ai.left >= 80 {
                     self.refilled.insert(q.agent.clone(), now);
                 }
+                // Nothing older than yesterday leaves DW Bar.
+                self.refilled.retain(|_, t| now - *t < 86_400);
                 ai.refilled_at = self.refilled.get(&q.agent).copied();
                 Some(ai)
             })
@@ -127,14 +134,39 @@ fn dir() -> Option<PathBuf> {
     Some(PathBuf::from(home).join(".dreamsworld"))
 }
 
-/// DeskD is here and wants to know.
-pub fn wanted() -> bool {
-    dir().is_some_and(|d| d.is_dir())
+/// DeskD renews its permit every minute; one older than this (ms) no longer counts.
+const PERMIT_LASTS: u64 = 150_000;
+
+#[derive(Deserialize)]
+struct Permit {
+    at: i64,
+    share: bool,
+}
+
+/// Unreadable, old or switched off: no.
+fn permitted(dir: &Path, now: i64) -> bool {
+    std::fs::read(dir.join("deskd.json"))
+        .ok()
+        .and_then(|text| serde_json::from_slice::<Permit>(&text).ok())
+        .is_some_and(|p| p.share && now.abs_diff(p.at) <= PERMIT_LASTS)
+}
+
+/// DeskD is running and its link is switched on (`now` in Unix ms).
+pub fn wanted(now: i64) -> bool {
+    dir().is_some_and(|d| permitted(&d, now))
+}
+
+/// Writes with a permit, clears without one.
+pub fn write(status: &Status) -> std::io::Result<()> {
+    dir().map_or(Ok(()), |d| write_in(&d, status))
 }
 
 /// Written beside the file and renamed, so DeskD never reads half of it.
-pub fn write(status: &Status) -> std::io::Result<()> {
-    let Some(dir) = dir().filter(|d| d.is_dir()) else { return Ok(()) };
+fn write_in(dir: &Path, status: &Status) -> std::io::Result<()> {
+    if !permitted(dir, status.at) {
+        clear(dir);
+        return Ok(());
+    }
     let tmp = dir.join("dwbar.json.tmp");
     std::fs::write(&tmp, serde_json::to_vec(status)?)?;
     std::fs::rename(tmp, dir.join("dwbar.json"))
@@ -142,7 +174,14 @@ pub fn write(status: &Status) -> std::io::Result<()> {
 
 pub fn remove() {
     if let Some(dir) = dir() {
-        let _ = std::fs::remove_file(dir.join("dwbar.json"));
+        clear(&dir);
+    }
+}
+
+/// Only DW Bar's own files.
+fn clear(dir: &Path) {
+    for name in ["dwbar.json", "dwbar.json.tmp"] {
+        let _ = std::fs::remove_file(dir.join(name));
     }
 }
 
@@ -211,5 +250,63 @@ mod tests {
         let ai = Tracker::default().read(&[q], 600, NOW);
         let text = serde_json::to_string(&Status { v: 1, at: 1, fullscreen: false, ai, peek: None }).unwrap();
         assert!(!text.contains("Pro") && !text.contains('@'), "{text}");
+    }
+
+    /// A folder of its own for each test, with the permit as DeskD writes it.
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("dwbar-link-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+    fn permit(dir: &Path, at: i64, share: bool) {
+        std::fs::write(dir.join("deskd.json"), format!(r#"{{"v":1,"at":{at},"share":{share}}}"#)).unwrap();
+    }
+    fn status(at: i64) -> Status {
+        Status { v: 1, at, fullscreen: false, ai: vec![], peek: None }
+    }
+
+    #[test]
+    fn stops_and_clears_when_the_link_is_switched_off() {
+        let dir = folder("off");
+        permit(&dir, 1_000_000, true);
+        write_in(&dir, &status(1_000_000)).unwrap();
+        assert!(dir.join("dwbar.json").exists());
+        // Switched off, but the folder could not be deleted: something else is in it.
+        std::fs::write(dir.join("copyc.json"), "{}").unwrap();
+        permit(&dir, 1_005_000, false);
+        write_in(&dir, &status(1_005_000)).unwrap();
+        assert!(!dir.join("dwbar.json").exists() && dir.join("copyc.json").exists());
+        // No permit at all is a no as well.
+        std::fs::remove_file(dir.join("deskd.json")).unwrap();
+        write_in(&dir, &status(1_010_000)).unwrap();
+        assert!(!dir.join("dwbar.json").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn stays_silent_after_a_restart_and_when_deskd_is_gone() {
+        let dir = folder("restart");
+        std::fs::write(dir.join("dwbar.json"), "{}").unwrap(); // left by a crash
+        permit(&dir, 1_000_000, true);
+        assert!(permitted(&dir, 1_150_000));
+        assert!(!permitted(&dir, 1_150_001)); // DeskD was removed: its last permit runs out
+        write_in(&dir, &status(2_000_000)).unwrap();
+        assert!(!dir.join("dwbar.json").exists());
+        std::fs::write(dir.join("deskd.json"), "{").unwrap();
+        assert!(!permitted(&dir, 1_000_000));
+        assert!(!permitted(&dir.join("missing"), 1_000_000));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn forgets_a_refill_after_a_day() {
+        let mut t = Tracker::default();
+        let mut q = reading(vec![window(Period::FiveHour, 92.0, None)]);
+        t.read(&[q.clone()], 600, NOW);
+        q.windows = vec![window(Period::FiveHour, 0.0, None)];
+        assert_eq!(t.read(&[q.clone()], 600, NOW)[0].refilled_at, Some(NOW));
+        q.updated = NOW + 86_400;
+        assert_eq!(t.read(&[q], 600, NOW + 86_400)[0].refilled_at, None);
     }
 }
