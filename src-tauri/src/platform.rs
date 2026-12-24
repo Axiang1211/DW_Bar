@@ -314,6 +314,13 @@ pub fn show_panel(app: &AppHandle, w_logical: f64, h_logical: f64) {
         let gap = (10.0 * scale).round() as i32;
         let rect = layout::place_tip(&anchor, &screen, side, gap, w, h);
         embed::place(hwnd, rect, None);
+        // DeskD is having a look: on the screen, but the keyboard stays where it was.
+        if crate::link::peeking() {
+            let first = !win.is_visible().unwrap_or(false);
+            embed::set_visible(hwnd, true);
+            crate::link::shown(app, rect, first);
+            return;
+        }
     }
     #[cfg(not(any(windows, feature = "lint-win")))]
     {
@@ -335,6 +342,11 @@ pub fn show_panel(app: &AppHandle, w_logical: f64, h_logical: f64) {
 pub fn hide_panel(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(crate::PANEL) {
         let _ = win.hide();
+        // Shown for DeskD, the window library never knew it was visible and skips the hide.
+        #[cfg(any(windows, feature = "lint-win"))]
+        if let Some(hwnd) = hwnd_of(&win) {
+            dwbar_core::win::embed::set_visible(hwnd, false);
+        }
     }
 }
 

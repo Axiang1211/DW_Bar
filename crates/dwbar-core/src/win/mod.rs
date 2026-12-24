@@ -8,6 +8,7 @@ pub mod backdrop;
 pub mod embed;
 pub mod fullscreen;
 pub mod job;
+pub mod protocol;
 pub mod taskbar;
 pub mod watcher;
 

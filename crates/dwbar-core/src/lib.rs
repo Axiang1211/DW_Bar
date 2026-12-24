@@ -7,6 +7,7 @@
 //! * [`log`]     – tiny rotating diagnostics log
 //! * [`cloud`]   – DW Bar account: sign-in, upload, other devices
 //! * [`report`]  – error reports
+//! * [`link`]    – what DeskD (the desktop pet) may know: how much each AI has left
 //! * [`widgets`] – 小工具 (2.0.3): the synced widget list, merge, countdown / progress math
 //! * [`pods`]    – AirPods / Beats: left / right / case batteries from their Bluetooth broadcast (2.0.4)
 
@@ -16,6 +17,7 @@ pub mod cloud;
 pub mod config;
 pub mod devices;
 pub mod layout;
+pub mod link;
 pub mod locate;
 pub mod log;
 pub mod pods;
