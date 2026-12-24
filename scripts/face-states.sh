@@ -15,7 +15,8 @@ s=s.replace('''        let store = CloudStore.shared
         guard Auth''',1); open(p,'w').write(s)
 P
 RT=$(xcrun simctl list runtimes | grep "^watchOS" | tail -1 | sed 's/.* - //')
-D=$(xcrun simctl create w com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-10-46mm "$RT")
+xcrun simctl list devicetypes | grep -i "watch" | sed "s/.*SimDeviceType.//" | tr "\n" " "
+D=$(xcrun simctl create w com.apple.CoreSimulator.SimDeviceType.${TYPE:-Apple-Watch-Series-10-46mm} "$RT")
 xcrun simctl boot "$D"; DATA=$(xcrun simctl getenv "$D" HOME)
 (xcrun simctl bootstatus "$D" -b >/dev/null) & B=$!
 (cd ios && xcodegen generate >/dev/null && xcodebuild build-for-testing -project DWBar.xcodeproj -scheme WatchUI -configuration Debug -derivedDataPath dd -destination 'generic/platform=watchOS Simulator' CODE_SIGN_IDENTITY=- > build.log 2>&1) || { grep -E "error:" ios/build.log | sort -u; tail -5 ios/build.log; exit 1; }
@@ -39,13 +40,10 @@ I2='{"face":"infograph","slots":{"top left":"iPhone","top right":"Apple Watch","
 S='{"face":"shiba","slots":{"top":"電量最低的裝置","center":"Claude","bottom":"電量＋AI"}}'
 S2='{"face":"shiba","slots":{"top":"最快用完的 AI","center":"iPhone","bottom":"電量最低的裝置"}}'
 S3='{"face":"shiba","slots":{"top":"iPad","center":"Codex","bottom":"Claude"}}'
+if [ "$MODE" = editor ]; then echo "Data Rich|Infograph" > /tmp/ui-face.txt; (cd ios && xcodebuild test-without-building -project DWBar.xcodeproj -scheme WatchUI -derivedDataPath dd -destination "id=$D" > /tmp/test.log 2>&1); grep -E "error:|Test Case" /tmp/test.log | cut -c1-200; STATE=none; fi
 F=$STATE; [ "$F" = demo ] || WAIT=14
-state info $F "$I"; state shiba $F "$S"
+[ "$F" = none ] || { state info $F "$I"; state shiba $F "$S"; }
 if [ "$F" = demo ]; then state info2 $F "$I2"; state shiba2 $F "$S2"; state shiba3 $F "$S3"
-  open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$D"; sleep 15
-  for m in Device Features Debug; do echo "MENU $m"; osascript -e "tell application \"System Events\" to tell process \"Simulator\" to get name of every menu item of menu 1 of menu bar item \"$m\" of menu bar 1" 2>&1; done
-  for m in Device Features Debug; do osascript -e "tell application \"System Events\" to tell process \"Simulator\" to click (first menu item of menu 1 of menu bar item \"$m\" of menu bar 1 whose name contains \"Always\")" 2>&1; done
-  sleep 5; xcrun simctl io "$D" screenshot /tmp/ui/90-aod-shiba.png
 fi
 for f in $(ls ~/Library/Logs/DiagnosticReports/DWBarWatch*.ips 2>/dev/null | head -2); do echo "== crash $f"; python3 - "$f" <<'P'
 import sys,json

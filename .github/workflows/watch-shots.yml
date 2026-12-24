@@ -12,14 +12,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [after]
-        state: [demo, signedout, waiting, hang]
         include:
-          - {mode: before, state: demo}
-          - {mode: before, state: signedout}
+          - {mode: after, state: demo}
+          - {mode: after, state: demo, type: Apple-Watch-SE-40mm-2nd-generation}
+          - {mode: after, state: signedout}
+          - {mode: editor, state: none}
     env:
       MODE: ${{ matrix.mode }}
       STATE: ${{ matrix.state }}
+      TYPE: ${{ matrix.type }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
