@@ -46,6 +46,18 @@ extension CloudState {
         return out
     }
 
+    /// A pinned one: also while it can't be read (斷線), with its own name and symbol.
+    func watchBattery(id: String, in all: [WatchBattery]) -> WatchBattery {
+        if let b = all.first(where: { $0.id == id }) { return b }
+        if let d = devices.first(where: { "dev:\($0.id)" == id }) {
+            return WatchBattery(id: id, name: d.name, symbol: Names.deviceSymbol(d))
+        }
+        if let b = devices.lazy.flatMap({ $0.snapshot?.bluetooth ?? [] }).first(where: { $0.id == id }) {
+            return WatchBattery(id: id, name: b.name, symbol: Names.bluetoothSymbol(b.kind))
+        }
+        return WatchBattery(id: id, name: String(localized: "已移除的裝置"), symbol: "questionmark")
+    }
+
     /// AIs with a number, the one that runs out first at the front.
     func watchAIs(now: Date) -> [AISlice] {
         slices().filter { $0.remaining(at: now) != nil }

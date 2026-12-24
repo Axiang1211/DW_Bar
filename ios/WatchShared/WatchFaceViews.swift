@@ -247,7 +247,14 @@ struct FaceMessage: View {
                 Spacer(minLength: 0)
             }
         } else {
-            LogoPlate(size: 32)
+            VStack(spacing: 1) {
+                LogoPlate(size: 24)
+                Text(text)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
         }
     }
 }

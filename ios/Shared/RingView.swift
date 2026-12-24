@@ -108,6 +108,7 @@ extension WidgetRenderingMode {
 /// The AI's icon on a round disc.
 struct AgentLogo: View {
     var agent: String
+    @Environment(\.displayScale) private var scale
     #if os(watchOS)
     @Environment(\.widgetRenderingMode) private var renderingMode
     private var disc: Color { renderingMode.isOneColor ? .white.opacity(0.15) : Palette.logoBg }
@@ -120,7 +121,7 @@ struct AgentLogo: View {
             let d = min(geo.size.width, geo.size.height)
             ZStack {
                 Circle().fill(disc)
-                if let img = LogoStore.image(agent) {
+                if let img = LogoStore.image(agent, pixels: d * scale) {
                     Image(uiImage: img)
                         .resizable()
                         .interpolation(.high)
@@ -299,7 +300,8 @@ struct LogoPlate: View {
     var size: CGFloat
 
     var body: some View {
-        Image("DWLogoMark")
+        // The full mark is 512 px: too big for the small widgets (see LogoStore.image).
+        Image(size <= 40 ? "DWLogoMarkSmall" : "DWLogoMark")
             .renderingMode(.original)
             .resizable()
             .fullColorInWidgets()
