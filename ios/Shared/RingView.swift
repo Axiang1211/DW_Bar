@@ -112,8 +112,11 @@ struct AgentLogo: View {
     #if os(watchOS)
     @Environment(\.widgetRenderingMode) private var renderingMode
     private var disc: Color { renderingMode.isOneColor ? .white.opacity(0.15) : Palette.logoBg }
+    /// One colour: only the drawing in the icon, not its background.
+    private var glyphOnly: Bool { renderingMode.isOneColor }
     #else
     private var disc: Color { Palette.logoBg }
+    private var glyphOnly: Bool { false }
     #endif
 
     var body: some View {
@@ -121,7 +124,7 @@ struct AgentLogo: View {
             let d = min(geo.size.width, geo.size.height)
             ZStack {
                 Circle().fill(disc)
-                if let img = LogoStore.image(agent, pixels: d * scale) {
+                if let img = glyphOnly ? LogoStore.glyph(agent, pixels: d * scale) : LogoStore.image(agent, pixels: d * scale) {
                     Image(uiImage: img)
                         .resizable()
                         .interpolation(.high)

@@ -72,6 +72,7 @@ final class WatchModel: ObservableObject {
             state = store.cachedState
             lastFetch = store.lastFetch
         } else if store.isDemo {
+            if phase != .demo { WidgetCenter.shared.invalidateConfigurationRecommendations() }
             phase = .demo
             state = .watchDemo()
             lastFetch = Date()
@@ -120,6 +121,11 @@ final class WatchModel: ObservableObject {
         }
     }
 
+    /// Everything that can be pinned to the face.
+    private static func choices(_ s: CloudState) -> Set<String> {
+        Set(s.devices.map { "\($0.id) \($0.name)" } + s.devices.flatMap { $0.snapshot?.bluetooth.map(\.id) ?? [] } + s.slices().map(\.id))
+    }
+
     func refresh() async {
         battery = DeviceUploader.battery()
         guard phase == .signedIn, !loading else { return }
@@ -132,11 +138,15 @@ final class WatchModel: ObservableObject {
         }
         do {
             let s = try await API.state(timeout: 12)
+            let choices = Self.choices(s)
+            let newChoices = choices != state.map(Self.choices)
             state = s
             lastFetch = Date()
             error = nil
             store.save(state: s)
             CloudStore.reloadWidgets()
+            // The face editor lists the devices and AIs it was last told about.
+            if newChoices { WidgetCenter.shared.invalidateConfigurationRecommendations() }
             let agents = Array(Set(s.devices.flatMap { $0.snapshot?.agents.map(\.agent) ?? [] }))
             Task {
                 if await LogoStore.shared.prefetch(agents) {
