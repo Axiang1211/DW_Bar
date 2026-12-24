@@ -1,17 +1,19 @@
-# DW Bar for iPhone: the app and its home / lock screen widgets.
+# DW Bar for iPhone: the app and its home / lock screen widgets, and the Apple Watch app with its
+# complications (2.0.9), which installs together with the iPhone app.
 # Generate the Xcode project with XcodeGen:  brew install xcodegen && cd ios && xcodegen
-# Then open DWBar.xcodeproj, pick your Team under Signing & Capabilities for both targets.
+# Then open DWBar.xcodeproj, pick your Team under Signing & Capabilities for every target.
 # CI (.github/workflows/ios.yml) passes the team and build number on the command line.
 name: DWBar
 options:
   bundleIdPrefix: app.dwbar
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
   developmentLanguage: zh-Hant
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "2.0.8"
+    MARKETING_VERSION: "2.0.9"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
@@ -71,6 +73,8 @@ targets:
         com.apple.developer.applesignin: [Default]
     dependencies:
       - target: DWBarWidget
+      # Embedded in the iPhone app (Watch/), so one TestFlight build carries both.
+      - target: DWBarWatch
     scheme: {}
   DWBarWidget:
     type: app-extension
@@ -94,5 +98,72 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
       path: Widget/DWBarWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.dwbar]
+  # Apple Watch: the app (one target, no separate WatchKit extension) and its widget extension.
+  # Their bundle ids must start with the iPhone app's.
+  DWBarWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - WatchShared
+      - path: Shared
+        excludes: &watchSkips
+          - Board.swift
+          - BoardViews.swift
+          - CodeImage.swift
+          - ToolViews.swift
+          - Widgets.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.dwbar.ios.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: DW Bar
+        CFBundleDevelopmentRegion: zh-Hant
+        CFBundleLocalizations: [zh-Hant, zh-Hans, en]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: app.dwbar.ios
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Watch/DWBarWatch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.dwbar]
+    dependencies:
+      - target: DWBarWatchWidget
+    scheme: {}
+  DWBarWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - WatchWidget
+      - WatchShared
+      - path: Shared
+        excludes: *watchSkips
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.dwbar.ios.watchkitapp.widget
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: DW Bar
+        CFBundleDevelopmentRegion: zh-Hant
+        CFBundleLocalizations: [zh-Hant, zh-Hans, en]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: WatchWidget/DWBarWatchWidget.entitlements
       properties:
         com.apple.security.application-groups: [group.app.dwbar]

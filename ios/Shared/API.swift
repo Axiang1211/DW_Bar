@@ -25,18 +25,28 @@ enum APIError: LocalizedError, Equatable {
     }
 }
 
+/// What this app runs on, as the server knows it. A watch is a "phone" there too, so older
+/// versions of DW Bar still show its battery.
+enum ThisPlatform {
+    #if os(watchOS)
+    static let os = "watchos"
+    #else
+    static let os = "ios"
+    #endif
+}
+
 /// This device as the server knows it (sign-in).
 struct DeviceHello: Encodable, Sendable {
     var id: String
     var name: String
-    var os = "ios"
+    var os = ThisPlatform.os
     var kind = "phone"
 }
 
 /// `PUT /api/devices/<id>`
 struct DeviceUpload: Encodable, Sendable {
     var name: String
-    var os = "ios"
+    var os = ThisPlatform.os
     var kind = "phone"
     var app_version: String
     var snapshot: DeviceSnapshot
@@ -164,6 +174,13 @@ enum API {
         let (data, status) = try await send("POST", "api/auth/exchange", body: try json(Body(code: code, device: device)))
         try check(status, data, path: "api/auth/exchange")
         return try decode(TokenResponse.self, data)
+    }
+
+    /// `POST /api/auth/companion`: this iPhone signs in the Apple Watch paired with it. Returns
+    /// the server's answer as it is (a `TokenResponse`), to hand to the watch.
+    static func companion(device: DeviceHello) async throws -> Data {
+        struct Body: Encodable { var device: DeviceHello }
+        return try await authed("POST", "api/auth/companion", body: try json(Body(device: device)), timeout: 15)
     }
 
     static func refresh(token: String) async throws -> TokenResponse {
