@@ -108,11 +108,15 @@ extension WidgetRenderingMode {
 /// The AI's icon on a round disc.
 struct AgentLogo: View {
     var agent: String
+    @Environment(\.displayScale) private var scale
     #if os(watchOS)
     @Environment(\.widgetRenderingMode) private var renderingMode
     private var disc: Color { renderingMode.isOneColor ? .white.opacity(0.15) : Palette.logoBg }
+    /// One colour: only the drawing in the icon, not its background.
+    private var glyphOnly: Bool { renderingMode.isOneColor }
     #else
     private var disc: Color { Palette.logoBg }
+    private var glyphOnly: Bool { false }
     #endif
 
     var body: some View {
@@ -120,7 +124,7 @@ struct AgentLogo: View {
             let d = min(geo.size.width, geo.size.height)
             ZStack {
                 Circle().fill(disc)
-                if let img = LogoStore.image(agent) {
+                if let img = glyphOnly ? LogoStore.glyph(agent, pixels: d * scale) : LogoStore.image(agent, pixels: d * scale) {
                     Image(uiImage: img)
                         .resizable()
                         .interpolation(.high)
@@ -297,16 +301,25 @@ struct PlanChip: View {
 /// DW Bar's mark on the lavender plate (rounded square, radius about 28%).
 struct LogoPlate: View {
     var size: CGFloat
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        Image("DWLogoMark")
-            .renderingMode(.original)
+        #if os(watchOS)
+        // One colour: the plate would hide the mark, so only a hint of it stays.
+        let plain = renderingMode.isOneColor
+        #else
+        let plain = false
+        #endif
+        // The full mark is 512 px: too big for the small widgets (see LogoStore.image).
+        Image(size <= 40 ? "DWLogoMarkSmall" : "DWLogoMark")
+            .renderingMode(plain ? .template : .original)
             .resizable()
             .fullColorInWidgets()
             .scaledToFit()
+            .foregroundStyle(.white)
             .padding(size * 0.14)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(Palette.lavender))
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(plain ? .white.opacity(0.18) : Palette.lavender))
             .accessibilityHidden(true)
     }
 }

@@ -20,12 +20,8 @@ struct FaceCircle<Icon: View>: View {
                         icon().frame(width: s * 0.27, height: s * 0.27)
                         if charging { ChargingBolt(size: s * 0.15) }
                     }
-                    Text(verbatim: percent.map { "\(Int($0.rounded()))" } ?? "–")
-                        .font(.system(size: s * 0.32, weight: .heavy, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.text)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
+                    // Three digits have to stay clear of the ring.
+                    BigPercent(value: percent, size: s * ((percent ?? 0) >= 99.5 ? 0.25 : 0.31))
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }
@@ -247,7 +243,14 @@ struct FaceMessage: View {
                 Spacer(minLength: 0)
             }
         } else {
-            LogoPlate(size: 32)
+            VStack(spacing: 1) {
+                LogoPlate(size: 24)
+                Text(text)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
         }
     }
 }

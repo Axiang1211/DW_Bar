@@ -443,3 +443,12 @@
 "長按錶面 →「編輯」→ 滑到「複雜功能」，點一個位置，選 DW Bar 的「電量」或「AI 用量」。" = "Touch and hold the watch face → Edit → swipe to Complications, tap a spot, and pick DW Bar's Battery or AI usage.";
 "智慧型疊放：在錶面往上滑，長按 →「＋」，選 DW Bar 的「電量＋AI」。" = "Smart Stack: swipe up on the watch face, touch and hold → +, and pick DW Bar's Battery + AI.";
 "錶面上的數字大約每 15 到 60 分鐘更新一次，由 watchOS 決定；點一下打開就是最新的。" = "Numbers on the watch face update about every 15 to 60 minutes; watchOS decides. Tap to open the app for the latest.";
+
+/* 錶面組件 (2.0.10) */
+"載入中" = "Loading";
+"載入中…" = "Loading…";
+"請登入" = "Sign in";
+"沒資料" = "No data";
+"還沒有資料，點一下更新" = "No data yet. Tap to update.";
+"手錶" = "Watch";
+"筆電" = "Laptop";
