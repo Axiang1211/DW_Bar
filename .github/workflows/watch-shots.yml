@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [before, after, nike]
+        mode: [after, variants]
     env:
       MODE: ${{ matrix.mode }}
     steps:

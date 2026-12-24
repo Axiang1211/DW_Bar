@@ -25,16 +25,51 @@ struct VCorner: View {
         }
     }
 }
-struct VW: Widget {
-    var v = "A"
-    init() {}
-    init(_ v: String) { self.v = v }
+struct VWA: Widget {
     var body: some WidgetConfiguration {
-        let v = v
-        return StaticConfiguration(kind: "DWV\(v)", provider: VProvider()) { _ in VCorner(v: v).containerBackground(.black, for: .widget) }
-            .configurationDisplayName("V\(v)").supportedFamilies([.accessoryCorner])
+        StaticConfiguration(kind: "DWVA", provider: VProvider()) { _ in VCorner(v: "A").containerBackground(.black, for: .widget) }
+            .configurationDisplayName("VA").supportedFamilies([.accessoryCorner])
     }
 }
-struct VBundle: WidgetBundle {
-    var body: some Widget { VW("A"); VW("B"); VW("C"); VW("D"); VW("E"); VW("F"); VW("G"); VW("H") }
+struct VWB: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "DWVB", provider: VProvider()) { _ in VCorner(v: "B").containerBackground(.black, for: .widget) }
+            .configurationDisplayName("VB").supportedFamilies([.accessoryCorner])
+    }
+}
+struct VWC: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "DWVC", provider: VProvider()) { _ in VCorner(v: "C").containerBackground(.black, for: .widget) }
+            .configurationDisplayName("VC").supportedFamilies([.accessoryCorner])
+    }
+}
+struct VWD: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "DWVD", provider: VProvider()) { _ in VCorner(v: "D").containerBackground(.black, for: .widget) }
+            .configurationDisplayName("VD").supportedFamilies([.accessoryCorner])
+    }
+}
+struct VWE: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "DWVE", provider: VProvider()) { _ in VCorner(v: "E").containerBackground(.black, for: .widget) }
+            .configurationDisplayName("VE").supportedFamilies([.accessoryCorner])
+    }
+}
+struct VWF: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "DWVF", provider: VProvider()) { _ in VCorner(v: "F").containerBackground(.black, for: .widget) }
+            .configurationDisplayName("VF").supportedFamilies([.accessoryCorner])
+    }
+}
+struct VWG: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "DWVG", provider: VProvider()) { _ in VCorner(v: "G").containerBackground(.black, for: .widget) }
+            .configurationDisplayName("VG").supportedFamilies([.accessoryCorner])
+    }
+}
+struct VWH: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "DWVH", provider: VProvider()) { _ in VCorner(v: "H").containerBackground(.black, for: .widget) }
+            .configurationDisplayName("VH").supportedFamilies([.accessoryCorner])
+    }
 }

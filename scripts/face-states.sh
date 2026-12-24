@@ -1,6 +1,7 @@
 # Preview only. MODE = before | after | nike
 for i in 1 2 3; do command -v xcodegen >/dev/null && break; brew install xcodegen >/dev/null && break; sleep 10; done
 if [ "$MODE" = before ]; then git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD -- ios/WatchWidget ios/WatchShared ios/Shared; git checkout -q FETCH_HEAD -- ios/Watch 2>/dev/null; rm -f ios/WatchWidget/Variants.swift; sed -i "" "s/if phase != .signedIn { WidgetCenter/if true { WidgetCenter/; s/            phase = .demo/            WidgetCenter.shared.invalidateConfigurationRecommendations(); phase = .demo/" ios/Watch/DWBarWatchApp.swift; fi
+[ "$MODE" = after ] && { rm ios/WatchWidget/Variants.swift; sed -i '' '/^        VW[A-H]()$/d' ios/WatchWidget/WatchWidgets.swift; }
 python3 - <<'P'
 p='ios/Shared/WidgetFeed.swift'; s=open(p).read()
 s=s.replace('''        let store = CloudStore.shared
@@ -38,18 +39,28 @@ if [ "$MODE" = nike ]; then
   (cd ios && xcodebuild test-without-building -project DWBar.xcodeproj -scheme WatchUI -derivedDataPath dd -destination "id=$D" > /tmp/test.log 2>&1); grep -E "GROUP|error:|Test Case|label:.*[Nn]ike" /tmp/test.log | cut -c1-200 | tail -40
   for f in "$DATA"/Library/NanoTimeKit/CollectionStores/GlobalStores/LibraryFaces/Faces/*/face.json; do echo "== face"; cat "$f"; echo; done
   plutil -p "$DATA"/Library/NanoTimeKit/CollectionStores/GlobalStores/LibraryFaces/manifest.plist
-  open -a Simulator --args -CurrentDeviceUDID "$D"; sleep 12
+  open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$D"; sleep 12
   for m in Device Features Debug I/O; do echo "MENU $m"; osascript -e "tell application \"System Events\" to tell process \"Simulator\" to get name of every menu item of menu 1 of menu bar item \"$m\" of menu bar 1" 2>&1; done
 else
   I='{"face":"infograph","slots":{"top left":"電量最低的裝置","top right":"最快用完的 AI","bottom left":"ThinkPad","bottom right":"Claude"}}'
   S='{"face":"shiba","slots":{"top":"電量最低的裝置","center":"Claude","bottom":"電量＋AI"}}'
   state info-demo demo "$I"; state shiba-demo demo "$S"
-  if [ "$MODE" = after ]; then
+  if [ "$MODE" = variants ]; then
     state var1 demo '{"face":"infograph","slots":{"top left":"VA","top right":"VB","bottom left":"VC","bottom right":"VD"}}'
     state var2 demo '{"face":"infograph","slots":{"top left":"VE","top right":"VF","bottom left":"VG","bottom right":"VH"}}'
     grep -o "nothing" /dev/null
   fi
-  state info-signedout signedout "$I"; state shiba-signedout signedout "$S"
+  [ "$MODE" = variants ] || { state info-signedout signedout "$I"; state shiba-signedout signedout "$S"; state info-waiting waiting "$I"; WAIT=12 state info-hang hang "$I"; WAIT=12 state shiba-hang hang "$S"; }
   xcrun simctl spawn "$D" log show --last 9m --style compact --info --debug --predicate 'subsystem == "com.apple.chrono"' 2>/dev/null | grep -iE "archiv.*(fail|large)|too large" | cut -c1-360 | sort -u -k6 | head -20
 fi
+for f in $(ls ~/Library/Logs/DiagnosticReports/DWBarWatch*.ips 2>/dev/null | head -2); do echo "== crash $f"; python3 - "$f" <<'P'
+import sys,json
+t=open(sys.argv[1]).read().split('\n',1)[1]; j=json.loads(t)
+print(j.get('exception'),j.get('termination'),j.get('asi'))
+im=j['usedImages']
+for th in j['threads']:
+    if th.get('triggered'):
+        for f in th['frames'][:24]: print(im[f['imageIndex']].get('name'),f.get('symbol'),f.get('sourceFile'),f.get('sourceLine'))
+P
+done
 for f in /tmp/ui/*.png; do sips -s format jpeg -s formatOptions 85 "$f" --out "${f%.png}.jpg" >/dev/null; [ "$MODE" = nike ] && sips -Z 260 "${f%.png}.jpg" >/dev/null; echo "IMG-BEGIN $(basename "${f%.png}")"; base64 -i "${f%.png}.jpg" | fold -w 1000; echo "IMG-END"; done
