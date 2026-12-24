@@ -40,10 +40,20 @@ enum WidgetLoader {
         guard Auth.shared.hasSession else {
             return store.isDemo ? .ready(.sample, fetched: Date(), error: nil, demo: true) : .signedOut
         }
+        #if os(watchOS)
+        // The face keeps the grey stand-in up until this returns, and a watch's connection can be
+        // slow: what the app or another complication read a moment ago is good enough.
+        if network, let at = store.lastFetch, abs(at.timeIntervalSinceNow) < watchReuse, let cached = store.cachedState {
+            return .ready(cached, fetched: at, error: nil, demo: false)
+        }
+        let limits = (upload: 5.0, state: 8.0)
+        #else
+        let limits = (upload: 8.0, state: 12.0)
+        #endif
         if network {
-            await uploadThisDevice()
+            await uploadThisDevice(timeout: limits.upload)
             do {
-                let s = try await API.state(timeout: 12)
+                let s = try await API.state(timeout: limits.state)
                 store.save(state: s)
                 return .ready(s, fetched: Date(), error: nil, demo: false)
             } catch APIError.signedOut {
@@ -66,14 +76,17 @@ enum WidgetLoader {
     /// uploads this device's battery then: the other devices stay current with the app closed.
     /// Reloads come every 15 minutes at best, so a 20-minute gap makes it every 30 minutes, and
     /// several widgets that reload together send one upload. Low Power Mode turned on or off goes sooner.
-    private static func uploadThisDevice() async {
+    private static func uploadThisDevice(timeout: TimeInterval) async {
         do {
             let gap = DeviceUploader.savingChanged ? DeviceUploader.serverGap : 20 * 60
-            if try await DeviceUploader.upload(gap: gap, timeout: 8) { AppLog.write("[widget] battery uploaded") }
+            if try await DeviceUploader.upload(gap: gap, timeout: timeout) { AppLog.write("[widget] battery uploaded") }
         } catch {
             AppLog.write("[widget] battery upload failed: \(error)")
         }
     }
+
+    /// How old a reading a watch complication takes over without asking the server again.
+    static let watchReuse: TimeInterval = 5 * 60
 
     /// The gallery and placeholders: sample numbers.
     static var sample: WidgetFeed { .ready(.sample, fetched: Date(), error: nil, demo: true) }

@@ -32,6 +32,19 @@ actor LogoStore {
         return UIImage(contentsOfFile: url.path)
     }
 
+    /// The cached icon no larger than `pixels` on a side. WidgetKit throws a whole widget away (it
+    /// stays blank, or on its placeholder) when its images add up to more than 1.44 times the
+    /// widget's own pixels. A corner of the watch face is 34 pt: the saved 96 px icon is too big there.
+    nonisolated static func image(_ agent: String, pixels: CGFloat) -> UIImage? {
+        guard let url = file(agent), let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(16, Int(pixels.rounded(.up))),
+            kCGImageSourceCreateThumbnailWithTransform: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary).map { UIImage(cgImage: $0) }
+    }
+
     /// How long to wait before trying an icon again after every source failed.
     static let retryAfterFailure: TimeInterval = 24 * 3600
 
