@@ -45,6 +45,34 @@ actor LogoStore {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary).map { UIImage(cgImage: $0) }
     }
 
+    /// The icon's drawing alone, in white, for places the system paints in one colour (a tinted watch
+    /// face): there only opacity counts, and an icon with a solid background is a blank disc.
+    nonisolated static func glyph(_ agent: String, pixels: CGFloat) -> UIImage? {
+        guard let cg = image(agent, pixels: pixels)?.cgImage else { return nil }
+        let w = cg.width, h = cg.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: CGImage? = px.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return nil }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            let p = raw.bindMemory(to: UInt8.self)
+            // The background: what is just inside the middle of the top edge.
+            let edge = (max(1, h / 16) * w + w / 2) * 4
+            guard p[edge + 3] > 200 else { return ctx.makeImage() } // see-through already
+            let bg = (Int(p[edge]), Int(p[edge + 1]), Int(p[edge + 2]))
+            func far(_ i: Int) -> Int { abs(Int(p[i]) - bg.0) + abs(Int(p[i + 1]) - bg.1) + abs(Int(p[i + 2]) - bg.2) }
+            var most = 1
+            for i in stride(from: 0, to: w * h * 4, by: 4) where p[i + 3] > 250 { most = max(most, far(i)) }
+            for i in stride(from: 0, to: w * h * 4, by: 4) {
+                let a = p[i + 3] > 250 ? UInt8(min(255, far(i) * 255 / most)) : 0
+                p[i] = a; p[i + 1] = a; p[i + 2] = a; p[i + 3] = a
+            }
+            return ctx.makeImage()
+        }
+        return drawn.map { UIImage(cgImage: $0) }
+    }
+
     /// How long to wait before trying an icon again after every source failed.
     static let retryAfterFailure: TimeInterval = 24 * 3600
 

@@ -228,9 +228,9 @@ struct CornerFace<Icon: View>: View {
                 } currentValueLabel: {
                     Text(verbatim: number ?? "–")
                 } minimumValueLabel: {
-                    icon()
+                    AnyView(icon())
                 } maximumValueLabel: {
-                    Text(verbatim: "")
+                    AnyView(EmptyView())
                 }
                 .gaugeStyle(.accessoryLinearCapacity)
                 .tint(color)
