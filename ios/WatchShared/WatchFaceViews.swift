@@ -20,12 +20,8 @@ struct FaceCircle<Icon: View>: View {
                         icon().frame(width: s * 0.27, height: s * 0.27)
                         if charging { ChargingBolt(size: s * 0.15) }
                     }
-                    Text(verbatim: percent.map { "\(Int($0.rounded()))" } ?? "–")
-                        .font(.system(size: s * 0.32, weight: .heavy, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.text)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
+                    BigPercent(value: percent, size: s * 0.31)
+                        .frame(maxWidth: s * 0.7)
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }

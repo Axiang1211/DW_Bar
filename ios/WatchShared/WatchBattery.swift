@@ -6,6 +6,8 @@ struct WatchBattery: Identifiable, Equatable, Sendable {
     /// "dev:<device id>" or "bt:…" (the server's Bluetooth ids already start that way).
     var id: String
     var name: String
+    /// What kind of device it is, for the corners of the face: 滑鼠, 筆電, iPhone.
+    var short: String
     var symbol: String
     /// nil = 斷線: the last reading is too old to show.
     var percent: Int?
@@ -32,14 +34,14 @@ extension CloudState {
             let here = d.id == thisId
             guard let b = (here ? mine : nil) ?? d.snapshot?.battery else { continue }
             let fresh = (here && mine != nil) || d.hasFreshBattery(at: now)
-            out.append(WatchBattery(id: "dev:\(d.id)", name: d.name, symbol: Names.deviceSymbol(d),
+            out.append(WatchBattery(id: "dev:\(d.id)", name: d.name, short: Names.deviceKind(d), symbol: Names.deviceSymbol(d),
                                     percent: fresh ? b.percent : nil, charging: fresh && b.charging,
                                     saving: b.isSaving, updated: d.updatedDate))
         }
         let online = Set(devices.filter { $0.isOnline(at: now) }.map(\.id))
         for item in bluetooth(now: now) where online.contains(item.sourceId) {
             guard let p = item.device.percent else { continue }
-            out.append(WatchBattery(id: item.id, name: item.device.name, symbol: Names.bluetoothSymbol(item.device.kind),
+            out.append(WatchBattery(id: item.id, name: item.device.name, short: Names.bluetoothShort(item.device), symbol: Names.bluetoothSymbol(item.device.kind),
                                     percent: p, charging: item.device.charging == true,
                                     updated: devices.first { $0.id == item.sourceId }?.updatedDate))
         }
@@ -50,12 +52,12 @@ extension CloudState {
     func watchBattery(id: String, in all: [WatchBattery]) -> WatchBattery {
         if let b = all.first(where: { $0.id == id }) { return b }
         if let d = devices.first(where: { "dev:\($0.id)" == id }) {
-            return WatchBattery(id: id, name: d.name, symbol: Names.deviceSymbol(d))
+            return WatchBattery(id: id, name: d.name, short: Names.deviceKind(d), symbol: Names.deviceSymbol(d))
         }
         if let b = devices.lazy.flatMap({ $0.snapshot?.bluetooth ?? [] }).first(where: { $0.id == id }) {
-            return WatchBattery(id: id, name: b.name, symbol: Names.bluetoothSymbol(b.kind))
+            return WatchBattery(id: id, name: b.name, short: Names.bluetoothShort(b), symbol: Names.bluetoothSymbol(b.kind))
         }
-        return WatchBattery(id: id, name: String(localized: "已移除的裝置"), symbol: "questionmark")
+        return WatchBattery(id: id, name: String(localized: "已移除的裝置"), short: "–", symbol: "questionmark")
     }
 
     /// AIs with a number, the one that runs out first at the front.
@@ -88,6 +90,20 @@ extension Array where Element == WatchBattery {
     /// The ones that matter first for a small space: lowest battery first, without the offline ones.
     var lowestFirst: [WatchBattery] {
         filter { $0.percent != nil }.sorted { ($0.percent ?? 101) < ($1.percent ?? 101) }
+    }
+}
+
+extension Names {
+    /// One short word for a device (a computer that reports a battery is a laptop).
+    static func deviceKind(_ d: DeviceInfo) -> String {
+        if d.isWatch { return String(localized: "手錶") }
+        if !d.isComputer { return d.isPad ? "iPad" : "iPhone" }
+        return d.os == "macos" ? "Mac" : String(localized: "筆電")
+    }
+
+    /// One short word for a Bluetooth device; its own name when the kind isn't known.
+    static func bluetoothShort(_ b: BluetoothDevice) -> String {
+        bluetoothSymbol(b.kind) == bluetoothSymbol(nil) ? b.name : bluetoothKind(b.kind)
     }
 }
 
