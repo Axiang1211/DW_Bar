@@ -7,6 +7,7 @@ struct DWBarWatchWidgets: WidgetBundle {
         WatchBothWidget()
         WatchBatteryWidget()
         WatchAIWidget()
+        VBundle().body
     }
 }
 

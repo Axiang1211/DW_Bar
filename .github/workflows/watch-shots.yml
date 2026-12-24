@@ -12,10 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        face: ["Data Rich|Infograph", "Health and Fitness|Nike"]
+        mode: [before, after, nike]
     env:
-      FACE: ${{ matrix.face }}
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
-      - run: bash scripts/face-explore.sh
+      - run: bash scripts/face-states.sh
