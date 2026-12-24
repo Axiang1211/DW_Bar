@@ -3,10 +3,11 @@
 #
 # Actions → Local build → Run workflow, tick Mac and / or Windows. The builds come out as
 # artifacts on the run page: the Mac DMG, and on Windows only the Microsoft Store package
-# (DW-Bar.msixbundle) — Windows is offered through the Store only, so no .exe or .msi is
-# built. Tick "release" (with Mac) to also publish the Mac build as the GitHub release the
-# website downloads from, with latest.json for Mac app updates. Nothing is uploaded to any
-# store.
+# (DW-Bar.msixbundle) — Windows is offered through the Store only, so no .exe or .msi goes
+# to users. Tick "trial" (with Windows) for an installer to test on the owner's own computer
+# before the Store upload; it is a separate artifact and never part of a release. Tick
+# "release" (with Mac) to also publish the Mac build as the GitHub release the website
+# downloads from, with latest.json for Mac app updates. Nothing is uploaded to any store.
 #
 # The repository is public, so these jobs only run when the repository owner starts them by
 # hand from main — never on a push or a pull request. Keep "Require approval for all external
@@ -27,6 +28,10 @@ on:
         description: "Windows（在 Windows 筆電上建置，筆電要開著）"
         type: boolean
         default: true
+      trial:
+        description: "也做 Windows 試裝版，上架前自己測試用（需要勾 Windows）"
+        type: boolean
+        default: false
       release:
         description: "發布 Mac 版到官網（GitHub Release，需要勾 Mac）"
         type: boolean
@@ -222,6 +227,26 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           path: out/*
+
+      # The Store package can't be installed before the Store has signed it.
+      - name: Trial installer (x64, unsigned)
+        if: inputs.trial
+        shell: pwsh
+        run: |
+          '{"bundle":{"createUpdaterArtifacts":false}}' | Set-Content trial.json -Encoding utf8
+          npx tauri build --bundles nsis --config trial.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force trial | Out-Null
+          Copy-Item (Get-ChildItem "target/release/bundle/nsis/*_${version}_*.exe" | Select-Object -First 1).FullName "trial/DW-Bar-$version-trial.exe"
+          Get-ChildItem trial | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        if: inputs.trial
+        with:
+          name: DW-Bar-windows-trial
+          if-no-files-found: error
+          retention-days: 7
+          path: trial/*
 
   # Publish the GitHub release the website downloads from (releases/latest/download/…):
   # the Mac DMG plus the Mac update files and latest.json for the app updater. Windows is
