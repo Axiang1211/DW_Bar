@@ -66,7 +66,8 @@
       <li><b>Computers before 2.1.0, with automatic reports on</b>: the error log is sent automatically if you choose “No thanks”, close the window or don’t answer.</li>
       <li><b>What an automatic report contains</b>: the same as “Contents” below, but without your email address or a description. From 2.1.0 on, your computer user name is removed from file paths first; earlier versions don’t do this, so the log may contain your user name.</li>
       <li><b>iPhone / iPad</b>: nothing is sent automatically. A report is uploaded only when you use “Report a problem” and send it yourself. The email field may already be filled in with your account’s email address; delete it if you don’t want to include it.</li>
-      <li><b>Contents</b>: platform, DW Bar version, operating system version, a random device ID, the error type, code and message, DW Bar’s log (app events and AI usage percentages; no passwords, tokens, cookies or conversations), and, if you choose, a short description and your email address so we can reply.</li>
+      <li><b>Contents</b>: platform, DW Bar version, operating system version, a device ID, the error type, code and message, DW Bar’s log (app events and AI usage percentages; no passwords, tokens, cookies or conversations), and, if you choose, a short description and your email address so we can reply.</li>
+      <li><b>Device ID</b>: it is generated at random and contains no name or hardware serial number, but it comes from the same device ID that account sync uses (computers send its first 16 characters, iPhone and iPad a hash of it). So if the device is signed in to a DW Bar account, we can technically match a report to that account, even when no email address is attached.</li>
       <li><b>Handling</b>: each report is stored on our server and a notification email is sent to the developer through Cloudflare Email Routing. Only a hash of the sender’s IP address is kept, to limit how often reports can be sent.</li>
       <li><b>What becomes public</b>: after reviewing a problem, the developer can publish its title, platform, version, number of reports and status on the <a href="/en/issues/">known issues</a> page. Logs, descriptions, email addresses and device IDs are never published.</li>
       <li><b>Retention</b>: reports are deleted automatically after 90 days. Email us if you want yours deleted sooner.</li>
@@ -81,9 +82,9 @@
     <h2>8. Deleting your data</h2>
     <ul>
       <li>In DW Bar, open Settings → AI accounts → <b>Clear sign-in data</b> to sign out of every AI account and delete the saved sign-in data.</li>
-      <li>In the iPhone / iPad app, “Sign out of DeepSeek” (Settings → DeepSeek), or signing out of or deleting your DW Bar account in the app, deletes the DeepSeek API key and balance on that device. Sign out before you delete the app, because iOS may keep a key in the Keychain after an app is deleted.</li>
+      <li>In the iPhone / iPad app, “Sign out of DeepSeek” (Settings → DeepSeek), or signing out of or deleting your DW Bar account in the app, deletes the DeepSeek API key and balance on that device.</li>
       <li>Signing out of your DW Bar account deletes the data this device uploaded, while widgets stay in the account; “Delete account” deletes the whole DW Bar account and every device’s data at once (section 4).</li>
-      <li>After uninstalling, you can delete the <code>%LOCALAPPDATA%\DWBar</code> and <code>%LOCALAPPDATA%\app.dwbar.desktop</code> folders to remove everything. The Microsoft Store version is removed completely when you uninstall it. Deleting the iPhone / iPad app removes its data from the device.</li>
+      <li>After uninstalling, you can delete the <code>%LOCALAPPDATA%\DWBar</code> and <code>%LOCALAPPDATA%\app.dwbar.desktop</code> folders to remove everything. The Microsoft Store version is removed completely when you uninstall it. Deleting the iPhone / iPad app removes the data it keeps on the device, but iOS may keep the DW Bar sign-in tokens and the DeepSeek API key in the Keychain. Sign out of your DW Bar account in the app before you delete it, and both are deleted.</li>
       <li>To have error reports or other data deleted sooner, email us.</li>
     </ul>
 
