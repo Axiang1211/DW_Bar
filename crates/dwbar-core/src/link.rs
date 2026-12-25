@@ -5,6 +5,10 @@
 //! switch is off, or the permit is missing or old (DeskD quit or was removed), DW Bar stops and
 //! deletes its own file; it does not matter whether the folder itself is gone. The
 //! file holds AI names, remaining percentages and reset times: no plan, account or balance.
+//!
+//! While the panel is up for DeskD, `peek` keeps saying where it and its close button really are.
+//! DeskD's character walks there and writes `press` into `deskd.json`; DW Bar then presses that
+//! very button. Not while the user is on the panel, and not when the panel was theirs already.
 //! (Not `%LOCALAPPDATA%`: Windows gives every Store app a private copy of it.)
 use crate::{
     layout::Rect,
@@ -38,20 +42,38 @@ pub struct Ai {
     pub refilled_at: Option<i64>,
 }
 
-/// Where the usage panel is on the screen, in physical px, since `at` (Unix ms).
+/// A box on the screen, in physical px.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-pub struct Peek {
-    pub at: i64,
+pub struct Spot {
     pub x: i32,
     pub y: i32,
     pub w: i32,
     pub h: i32,
 }
 
-impl Peek {
-    pub fn new(at: i64, r: Rect) -> Self {
-        Self { at, x: r.left, y: r.top, w: r.width(), h: r.height() }
+impl From<Rect> for Spot {
+    fn from(r: Rect) -> Self {
+        Self { x: r.left, y: r.top, w: r.width(), h: r.height() }
     }
+}
+
+/// The usage panel, opened for DeskD at `at` (Unix ms), as it is now.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Peek {
+    pub at: i64,
+    #[serde(flatten)]
+    pub panel: Spot,
+    /// Its close button.
+    pub close: Option<Spot>,
+    pub open: bool,
+    /// The user is using it, or had it open before: DeskD leaves it alone.
+    pub hands: bool,
+}
+
+/// A box inside a window at `origin` (logical px) → on the screen.
+pub fn on_screen([x, y, w, h]: [f64; 4], origin: (i32, i32), scale: f64) -> Spot {
+    let px = |v: f64| (v * scale).round() as i32;
+    Spot { x: origin.0 + px(x), y: origin.1 + px(y), w: px(w), h: px(h) }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -62,6 +84,8 @@ pub struct Status {
     /// A game, a film or a presentation covers the screen.
     pub fullscreen: bool,
     pub ai: Vec<Ai>,
+    /// The capsule: a click on it opens the panel, so that is where DeskD's character goes.
+    pub door: Option<Spot>,
     pub peek: Option<Peek>,
 }
 
@@ -141,14 +165,46 @@ const PERMIT_LASTS: u64 = 150_000;
 struct Permit {
     at: i64,
     share: bool,
+    /// This DeskD comes back to press the close button.
+    #[serde(default)]
+    closes: bool,
+    #[serde(default)]
+    press: Option<Press>,
 }
 
-/// Unreadable, old or switched off: no.
-fn permitted(dir: &Path, now: i64) -> bool {
+/// Whose close button DeskD pressed, and when.
+#[derive(Deserialize)]
+struct Press {
+    app: String,
+    at: i64,
+}
+
+/// Unreadable, old or switched off: none.
+fn permit(dir: &Path, now: i64) -> Option<Permit> {
     std::fs::read(dir.join("deskd.json"))
         .ok()
         .and_then(|text| serde_json::from_slice::<Permit>(&text).ok())
-        .is_some_and(|p| p.share && now.abs_diff(p.at) <= PERMIT_LASTS)
+        .filter(|p| p.share && now.abs_diff(p.at) <= PERMIT_LASTS)
+}
+
+fn permitted(dir: &Path, now: i64) -> bool {
+    permit(dir, now).is_some()
+}
+
+/// How long the panel stays by itself (ms): longer when DeskD comes to close it, so it gets there.
+pub fn stay(now: i64) -> u64 {
+    dir().map_or(0, |d| stay_in(&d, now))
+}
+fn stay_in(dir: &Path, now: i64) -> u64 {
+    if permit(dir, now).is_some_and(|p| p.closes) { 32_000 } else { 15_000 }
+}
+
+/// DeskD pressed the close button of the panel opened at `since`.
+pub fn pressed(now: i64, since: i64) -> bool {
+    dir().is_some_and(|d| pressed_in(&d, now, since))
+}
+fn pressed_in(dir: &Path, now: i64, since: i64) -> bool {
+    permit(dir, now).and_then(|p| p.press).is_some_and(|p| p.app == "dwbar" && p.at >= since)
 }
 
 /// DeskD is running and its link is switched on (`now` in Unix ms).
@@ -248,7 +304,7 @@ mod tests {
     fn tells_no_plan_or_account() {
         let q = reading(vec![window(Period::FiveHour, 10.0, None)]);
         let ai = Tracker::default().read(&[q], 600, NOW);
-        let text = serde_json::to_string(&Status { v: 1, at: 1, fullscreen: false, ai, peek: None }).unwrap();
+        let text = serde_json::to_string(&Status { v: 1, at: 1, fullscreen: false, ai, door: None, peek: None }).unwrap();
         assert!(!text.contains("Pro") && !text.contains('@'), "{text}");
     }
 
@@ -263,7 +319,7 @@ mod tests {
         std::fs::write(dir.join("deskd.json"), format!(r#"{{"v":1,"at":{at},"share":{share}}}"#)).unwrap();
     }
     fn status(at: i64) -> Status {
-        Status { v: 1, at, fullscreen: false, ai: vec![], peek: None }
+        Status { v: 1, at, fullscreen: false, ai: vec![], door: None, peek: None }
     }
 
     #[test]
@@ -297,6 +353,32 @@ mod tests {
         assert!(!permitted(&dir, 1_000_000));
         assert!(!permitted(&dir.join("missing"), 1_000_000));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn presses_only_its_own_button_of_this_panel() {
+        let dir = folder("press");
+        let say = |extra: &str| std::fs::write(dir.join("deskd.json"), format!(r#"{{"v":1,"at":1000000,"share":true{extra}}}"#)).unwrap();
+        say(""); // an older DeskD
+        assert!(!pressed_in(&dir, 1_000_000, 0));
+        assert_eq!(stay_in(&dir, 1_000_000), 15_000);
+        say(r#","closes":true,"press":{"app":"dwbar","at":1000500}"#);
+        assert_eq!(stay_in(&dir, 1_000_000), 32_000);
+        assert!(pressed_in(&dir, 1_000_600, 1_000_200));
+        assert!(!pressed_in(&dir, 1_000_600, 1_000_501)); // that was the last panel
+        say(r#","press":{"app":"copyc","at":1000500}"#);
+        assert!(!pressed_in(&dir, 1_000_600, 0));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_older_deskd_still_finds_the_panel() {
+        let button = on_screen([326.0, 30.0, 30.0, 30.0], (-1920, 100), 1.5);
+        assert_eq!((button.x, button.y, button.w, button.h), (-1431, 145, 45, 45));
+        let peek = Peek { at: 7, panel: Spot { x: 1, y: 2, w: 3, h: 4 }, close: Some(button), open: true, hands: false };
+        let v = serde_json::to_value(peek).unwrap();
+        assert_eq!((v["at"].as_i64(), v["x"].as_i64(), v["h"].as_i64()), (Some(7), Some(1), Some(4)));
+        assert_eq!(v["close"]["x"], -1431);
     }
 
     #[test]

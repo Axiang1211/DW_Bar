@@ -318,7 +318,7 @@ pub fn show_panel(app: &AppHandle, w_logical: f64, h_logical: f64) {
         if crate::link::peeking() {
             let first = !win.is_visible().unwrap_or(false);
             embed::set_visible(hwnd, true);
-            crate::link::shown(app, rect, first);
+            crate::link::shown(app, first);
             return;
         }
     }

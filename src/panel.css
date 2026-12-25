@@ -48,6 +48,8 @@ html, body { margin: 0; background: transparent; overflow: hidden; font: 13px/1.
 .pill-btn.spin svg { animation: spin 0.9s linear infinite; }
 .icon-btn { width: 30px; height: 30px; border: 0; border-radius: 9px; background: none; color: var(--fg-2); display: grid; place-items: center; cursor: pointer; }
 .icon-btn:hover { background: var(--card); color: var(--fg); }
+.icon-btn { transition: transform 0.12s ease; }
+.icon-btn:active, .icon-btn.down { background: var(--track); color: var(--fg); transform: scale(0.84); }
 .icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

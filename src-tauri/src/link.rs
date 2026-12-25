@@ -1,5 +1,6 @@
 //! DeskD on the same computer: keep `dwbar.json` current (see `dwbar_core::link`), and show the
-//! usage panel for a moment when DeskD asks (`dwbar://peek`), without taking the keyboard.
+//! usage panel for a moment when DeskD asks (`dwbar://peek`), without taking the keyboard, and
+//! press its close button when DeskD's character does.
 //! Windows only for now.
 use dwbar_core::{layout::Rect, link::{self, Peek, Status, Tracker}};
 use std::{sync::Mutex, time::Duration};
@@ -12,8 +13,12 @@ static PEEKING: Mutex<bool> = Mutex::new(false);
 static LAST: Mutex<Option<Peek>> = Mutex::new(None);
 static TRACKER: Mutex<Option<Tracker>> = Mutex::new(None);
 
-/// How long the panel stays when it is left alone.
-const STAY: Duration = Duration::from_secs(15);
+/// The panel's close button inside its window (logical px), as the page last said.
+static CLOSE: Mutex<Option<[f64; 4]>> = Mutex::new(None);
+
+pub fn set_close(button: Option<[f64; 4]>) {
+    *CLOSE.lock().unwrap() = button;
+}
 
 pub fn peeking() -> bool {
     *PEEKING.lock().unwrap()
@@ -61,10 +66,11 @@ fn status(app: &AppHandle) -> Status {
     // As long as the panel itself keeps a number after failed reads (keep_good_readings).
     let max_age = (3 * s.config.refresh_minutes as i64 * 60).max(900);
     let ai = TRACKER.lock().unwrap().get_or_insert_with(Tracker::default).read(&s.quotas, max_age, now);
+    let door = s.placement.capsule.map(Into::into);
     let at = crate::widgets::now_ms();
     // Where the panel is only matters just after it opened.
     let peek = LAST.lock().unwrap().filter(|p| at - p.at < 60_000);
-    Status { v: 1, at, fullscreen: s.fullscreen, ai, peek }
+    Status { v: 1, at, fullscreen: s.fullscreen, ai, door, peek }
 }
 
 fn save(status: &Status) {
@@ -73,11 +79,19 @@ fn save(status: &Status) {
     }
 }
 
-/// Tell DeskD where the panel is, so it can walk up to it.
-fn tell(app: &AppHandle, at: Rect) {
-    *LAST.lock().unwrap() = Some(Peek::new(crate::widgets::now_ms(), at));
-    let app = app.clone();
-    crate::off_ui_thread(move || save(&status(&app)));
+/// Tell DeskD where the panel and its close button are, so it can walk up to them.
+fn tell(app: &AppHandle, peek: Peek) {
+    if LAST.lock().unwrap().replace(peek) != Some(peek) {
+        save(&status(app));
+    }
+}
+
+/// The panel as it is on the screen now.
+fn look(app: &AppHandle, at: i64, hands: bool) -> Option<Peek> {
+    let win = app.get_webview_window(PANEL)?;
+    let r = rect(app)?;
+    let close = (*CLOSE.lock().unwrap()).zip(win.scale_factor().ok()).map(|(b, scale)| link::on_screen(b, (r.left, r.top), scale));
+    Some(Peek { at, panel: r.into(), close, open: true, hands })
 }
 
 /// `dwbar://peek`.
@@ -87,10 +101,13 @@ pub fn peek(app: &AppHandle) {
     }
     let Some(win) = app.get_webview_window(PANEL) else { return };
     if win.is_visible().unwrap_or(false) {
-        // Already open: leave it as it is.
-        if let Some(r) = rect(app) {
-            tell(app, r);
-        }
+        // Already open: it is the user's, leave it as it is.
+        let app = app.clone();
+        crate::off_ui_thread(move || {
+            if let Some(p) = look(&app, crate::widgets::now_ms(), true) {
+                tell(&app, p);
+            }
+        });
         return;
     }
     *PEEKING.lock().unwrap() = true;
@@ -98,43 +115,63 @@ pub fn peek(app: &AppHandle) {
 }
 
 /// `platform::show_panel` put the panel on the screen for DeskD.
-pub fn shown(app: &AppHandle, at: Rect, first: bool) {
+pub fn shown(app: &AppHandle, first: bool) {
     if !first {
         return; // only redrawn
     }
-    tell(app, at);
     let app = app.clone();
     crate::off_ui_thread(move || watch(&app));
 }
 
-/// Put the panel away again, unless the user starts using it.
+/// Keep DeskD up to date, press the button for it, and put the panel away by itself if nobody
+/// comes, unless the user starts using it.
 fn watch(app: &AppHandle) {
-    const STEP: Duration = Duration::from_millis(250);
+    const STEP: Duration = Duration::from_millis(100);
+    let now = crate::widgets::now_ms;
+    let at = now();
+    let stay = Duration::from_millis(link::stay(at));
     let cursor = || app.cursor_position().ok().map(|p| (p.x as i32, p.y as i32));
     let start = cursor();
     let mut quiet = Duration::ZERO;
-    while quiet < STAY {
+    let mut asked = false;
+    let over = |app: &AppHandle| {
+        // The panel is gone, or the user's now.
+        end_peek();
+        let last = *LAST.lock().unwrap();
+        if let Some(p) = last {
+            let open = app.get_webview_window(PANEL).is_some_and(|w| w.is_visible().unwrap_or(false));
+            tell(app, Peek { open, hands: open, ..p });
+        }
+    };
+    while quiet < stay {
         std::thread::sleep(STEP);
         quiet += STEP;
         let Some(win) = app.get_webview_window(PANEL) else { return };
-        if !peeking() || !win.is_visible().unwrap_or(false) {
-            end_peek();
-            return;
-        }
-        if win.is_focused().unwrap_or(false) {
-            end_peek(); // clicked: it now closes the way it always does
-            return;
+        if !peeking() || !win.is_visible().unwrap_or(false) || win.is_focused().unwrap_or(false) {
+            return over(app); // closed, or clicked: it now closes the way it always does
         }
         // The pointer moved onto the panel: someone is reading it.
-        let at = cursor();
-        if at != start && at.zip(rect(app)).is_some_and(|((x, y), r)| x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
-            quiet = quiet.min(STAY - Duration::from_secs(3));
+        let at_now = cursor();
+        let hands = at_now != start && at_now.zip(rect(app)).is_some_and(|((x, y), r)| x >= r.left && x < r.right && y >= r.top && y < r.bottom);
+        if hands {
+            quiet = quiet.min(stay - Duration::from_secs(3));
+        }
+        if let Some(p) = look(app, at, hands) {
+            tell(app, p);
+        }
+        if !asked && !hands && link::pressed(now(), at) {
+            asked = true;
+            let _ = app.emit_to(PANEL, "panel-press-close", ());
         }
     }
     end_peek();
     let _ = app.emit_to(PANEL, "panel-close", ());
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || crate::platform::hide_panel(&app2));
+    let last = *LAST.lock().unwrap();
+    if let Some(p) = last {
+        tell(app, Peek { open: false, ..p });
+    }
 }
 
 fn rect(app: &AppHandle) -> Option<Rect> {
