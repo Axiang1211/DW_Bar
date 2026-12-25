@@ -344,11 +344,12 @@ enum BoardResolver {
             if c?.offline == true { value = String(localized: "斷線") }
             else if full { value = String(localized: "插電") }
             else if let pct { value = "\(Int(pct.rounded()))" }
+            else if let balance = c?.agent?.balanceText { value = balance }
             return BoardCellData(name: c?.name ?? type.title, fraction: pct.map { $0 / 100 }, value: value,
                                  unit: pct == nil || full || c?.offline == true ? "" : "%", color: (saver ? nil : own) ?? c?.color ?? Palette.off,
                                  symbol: type == .ai ? "sparkles" : (c?.symbol ?? type.symbol),
                                  agent: type == .ai ? cell.agent : nil, charging: c?.charging ?? false,
-                                 offline: c?.offline ?? false, saver: saver, missing: pct == nil && c?.offline != true)
+                                 offline: c?.offline ?? false, saver: saver, missing: pct == nil && c?.offline != true && c?.agent?.balanceText == nil)
         case .clock:
             let it = item(cell, kind: .clock, doc: doc)
             let zones = (it?.zones.isEmpty == false ? it?.zones : nil) ?? [ClockZone(tz: TimeZone.current.identifier, label: "")]

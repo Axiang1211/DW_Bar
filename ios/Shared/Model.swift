@@ -91,8 +91,11 @@ struct Agent: Codable, Equatable, Identifiable, Sendable {
     /// Salted hash of the AI account's email (api.md); nil when the computer doesn't know it.
     var account: String?
     var windows: [UsageWindow]
+    /// Paid credit left ("¥110.00"), for an AI without limits that this device reads itself
+    /// (`PhoneAI`). It never goes to the server: computers don't send it, and it isn't uploaded.
+    var balance: String? = nil
 
-    enum CodingKeys: String, CodingKey { case agent, name, ok, plan, notice, updated, account, windows }
+    enum CodingKeys: String, CodingKey { case agent, name, ok, plan, notice, updated, account, windows, balance }
 
     var id: String { agent }
 
@@ -113,6 +116,7 @@ extension Agent {
         updated = try? c.decodeIfPresent(Int.self, forKey: .updated)
         account = try? c.decodeIfPresent(String.self, forKey: .account)
         windows = (try? c.decodeIfPresent(Lossy<UsageWindow>.self, forKey: .windows))?.items ?? []
+        balance = try? c.decodeIfPresent(String.self, forKey: .balance)
     }
 }
 
@@ -316,6 +320,9 @@ extension Agent {
 
     /// The window drawn as the thin purple bar: the long one, when there is also a short one.
     var weeklyWindow: UsageWindow? { shortWindow != nil ? longWindow : nil }
+
+    /// What to show instead of a percentage: the credit left, for an AI that has no limits.
+    var balanceText: String? { ok && windows.isEmpty ? balance : nil }
 
     /// Any other windows the computer sent (shown as extra thin bars, so nothing is hidden).
     var otherWindows: [UsageWindow] {

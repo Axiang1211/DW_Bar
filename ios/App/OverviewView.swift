@@ -208,9 +208,13 @@ struct AIRow: View {
                     }
                 }
                 Spacer(minLength: 6)
-                PercentLabel(value: g.main, color: g.blocked ? Palette.muted : Palette.color(g.level))
+                PercentLabel(value: g.main, color: g.blocked ? Palette.muted : Palette.color(g.level), instead: a.balanceText)
             }
-            if a.ok {
+            if a.balanceText != nil {
+                Text(verbatim: a.notice ?? String(localized: "API 餘額"))
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+            } else if a.ok {
                 bars(a, g)
                 if g.blocked {
                     Text("每週額度已用完，要等每週重置後才能再用")
@@ -275,6 +279,15 @@ struct EmptyUsageCard: View {
                 .font(.subheadline)
                 .foregroundStyle(Palette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+            if model.phase == .signedIn {
+                NavigationLink {
+                    DeepSeekView()
+                } label: {
+                    Label("在這台裝置登入 DeepSeek", systemImage: "key")
+                        .font(.subheadline.weight(.bold))
+                }
+                .padding(.top, 4)
+            }
             if model.loading {
                 ProgressView()
             }

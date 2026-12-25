@@ -30,7 +30,7 @@ extension CloudState {
 enum WidgetLoader {
     /// The state the AI and computer pickers list: the saved one, or the demo's.
     static func knownState() -> CloudState? {
-        if Auth.shared.hasSession { return CloudStore.shared.cachedState }
+        if Auth.shared.hasSession { return CloudStore.shared.cachedState.map { PhoneAI.apply(to: $0) } }
         return CloudStore.shared.isDemo ? .sample : nil
     }
 
@@ -51,23 +51,29 @@ enum WidgetLoader {
         let limits = (upload: 8.0, state: 12.0)
         #endif
         if network {
+            #if !os(watchOS)
+            async let own: Bool = PhoneAI.refresh(gap: 14 * 60, timeout: limits.upload)
+            #endif
             await uploadThisDevice(timeout: limits.upload)
+            #if !os(watchOS)
+            _ = await own
+            #endif
             do {
                 let s = try await API.state(timeout: limits.state)
                 store.save(state: s)
-                return .ready(s, fetched: Date(), error: nil, demo: false)
+                return .ready(PhoneAI.apply(to: s), fetched: Date(), error: nil, demo: false)
             } catch APIError.signedOut {
                 return .signedOut
             } catch {
                 AppLog.write("[widget] refresh failed: \(error)")
                 if let cached = store.cachedState {
-                    return .ready(cached, fetched: store.lastFetch, error: error.localizedDescription, demo: false)
+                    return .ready(PhoneAI.apply(to: cached), fetched: store.lastFetch, error: error.localizedDescription, demo: false)
                 }
                 return .waiting(error.localizedDescription)
             }
         }
         if let cached = store.cachedState {
-            return .ready(cached, fetched: store.lastFetch, error: nil, demo: false)
+            return .ready(PhoneAI.apply(to: cached), fetched: store.lastFetch, error: nil, demo: false)
         }
         return .waiting(nil)
     }

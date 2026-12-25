@@ -48,6 +48,11 @@ final class AppModel: ObservableObject {
     @Published var tab: Tab = .overview
     @Published private(set) var session: Session? = nil
     @Published private(set) var state: CloudState? = nil
+    /// What the server sent, without the AIs this device reads itself (`PhoneAI` adds those).
+    private var serverState: CloudState?
+    /// DeepSeek as this device last read it, when it is linked here.
+    @Published private(set) var deepSeek: Agent? = nil
+    @Published private(set) var deepSeekLinked = false
     @Published private(set) var lastFetch: Date? = nil
     @Published private(set) var loading = false
     /// The last refresh failed (older numbers may still be shown).
@@ -83,7 +88,10 @@ final class AppModel: ObservableObject {
         session = s
         if s != nil {
             phase = .signedIn
-            state = store.cachedState
+            serverState = store.cachedState
+            deepSeekLinked = PhoneAI.deepSeekKey != nil
+            deepSeek = PhoneAI.reading
+            state = serverState.map { PhoneAI.apply(to: $0) }
             lastFetch = store.lastFetch
         } else if store.isDemo {
             phase = .demo
@@ -220,6 +228,7 @@ final class AppModel: ObservableObject {
         AppLog.write("[auth] signed in with \(method)")
         store.isDemo = false
         session = s
+        serverState = nil
         state = nil
         lastFetch = nil
         error = nil
@@ -227,6 +236,7 @@ final class AppModel: ObservableObject {
         DeviceUploader.reset()
         localBluetooth = []
         phase = .signedIn
+        showPhoneAI()
         CloudStore.reloadWidgets()
         Task { await self.foreground() }
     }
@@ -281,6 +291,41 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: AIs signed in to on this device
+
+    /// Show what this device last read next to what the server sent.
+    private func showPhoneAI() {
+        deepSeekLinked = PhoneAI.deepSeekKey != nil
+        deepSeek = PhoneAI.reading
+        if phase == .signedIn, let s = serverState { state = PhoneAI.apply(to: s) }
+    }
+
+    private func readPhoneAI(gap: TimeInterval) async {
+        guard phase == .signedIn, await PhoneAI.refresh(gap: gap) else { return }
+        showPhoneAI()
+    }
+
+    /// 連結 DeepSeek: the key is checked with DeepSeek first and kept only when it works.
+    /// Returns nil when it does, else what went wrong.
+    func linkDeepSeek(_ key: String) async -> String? {
+        guard phase == .signedIn else { return nil }
+        do {
+            try await PhoneAI.linkDeepSeek(key)
+            showPhoneAI()
+            CloudStore.reloadWidgets()
+            Task { await LogoStore.shared.prefetch(["deepseek"]) }
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    func unlinkDeepSeek() {
+        PhoneAI.unlink()
+        showPhoneAI()
+        CloudStore.reloadWidgets()
+    }
+
     /// How often the open app reads and syncs again. The server takes one upload per device
     /// every 20 seconds.
     private static let liveInterval: TimeInterval = 30
@@ -298,11 +343,20 @@ final class AppModel: ObservableObject {
                 guard !Task.isCancelled, let self else { return }
                 guard self.phase == .signedIn else { continue }
                 await self.readBluetooth()
+                await self.readPhoneAI(gap: 5 * 60)
                 // Nothing changed for a while: still tell the others this device is online.
                 if DeviceUploader.wait(gap: 5 * 60) <= 0 { await self.uploadThisDevice() }
                 await self.refreshQuietly()
             }
         }
+    }
+
+    /// A new state from the server, with this device's own readings added.
+    private func show(_ s: CloudState) {
+        serverState = s
+        state = PhoneAI.apply(to: s)
+        lastFetch = Date()
+        error = nil
     }
 
     /// The state again, without the spinner or an error message (the next round is close).
@@ -311,9 +365,7 @@ final class AppModel: ObservableObject {
         do {
             let s = try await API.state()
             guard phase == .signedIn else { return }
-            state = s
-            lastFetch = Date()
-            error = nil
+            show(s)
             store.save(state: s)
             PhoneLink.shared.push(gap: 5 * 60)
         } catch APIError.signedOut {
@@ -424,6 +476,7 @@ final class AppModel: ObservableObject {
         guard !loading else { return }
         // The 小工具 list syncs alongside (its own request).
         Task { await self.widgets.pull() }
+        Task { await self.readPhoneAI(gap: 20) }
         loading = true
         defer { loading = false }
         do {
@@ -435,9 +488,7 @@ final class AppModel: ObservableObject {
                 try await Task.sleep(nanoseconds: 1_500_000_000)
                 s = try await API.state()
             }
-            state = s
-            lastFetch = Date()
-            error = nil
+            show(s)
             store.save(state: s)
             CloudStore.reloadWidgets()
             PhoneLink.shared.push()
@@ -478,7 +529,9 @@ final class AppModel: ObservableObject {
         localBluetooth = []
         BackgroundSync.schedule() // nothing to upload any more: cancels it
         session = nil
+        serverState = nil
         state = nil
+        showPhoneAI()
         lastFetch = nil
         accountDevices = nil
         error = nil
@@ -500,6 +553,7 @@ final class AppModel: ObservableObject {
         } catch {
             AppLog.write("[auth] sign-out request failed: \(error)")
         }
+        PhoneAI.unlink()
         Auth.shared.signOutLocally()
         AppLog.write("[auth] signed out")
         resetToSignIn()
@@ -513,6 +567,7 @@ final class AppModel: ObservableObject {
         do {
             try await API.deleteAccount()
             widgets.clearAccountCopy()
+            PhoneAI.unlink()
             Auth.shared.signOutLocally()
             AppLog.write("[auth] account deleted")
             resetToSignIn()

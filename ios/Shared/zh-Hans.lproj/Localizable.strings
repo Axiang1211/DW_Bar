@@ -452,3 +452,32 @@
 "還沒有資料，點一下更新" = "还没有数据，点一下更新";
 "手錶" = "手表";
 "筆電" = "笔记本";
+
+/* DeepSeek 直接讀取 (2.1.0) */
+"在這台裝置登入 AI" = "在这台设备登录 AI";
+"用你的 API key 直接讀 DeepSeek 的餘額，不用開電腦。其他 AI 由電腦同步。" = "用你的 API key 直接读取 DeepSeek 的余额，不用开电脑。其他 AI 由电脑同步。";
+"在這台裝置登入 DeepSeek" = "在这台设备登录 DeepSeek";
+"API 餘額" = "API 余额";
+"未登入" = "未登录";
+"已登入" = "已登录";
+"登入" = "登录";
+"登出 DeepSeek" = "退出 DeepSeek";
+"登出 DeepSeek？" = "退出 DeepSeek？";
+"API key 會從這台裝置刪除。不再使用的話，也請到 DeepSeek 網站刪掉那把 key。" = "API key 会从这台设备删除。不再使用的话，也请到 DeepSeek 网站删掉那把 key。";
+"更新時間" = "更新时间";
+"餘額只顯示在這台裝置的 App 和小工具，不會上傳，其他裝置和 Apple Watch 看不到。" = "余额只显示在这台设备的 App 和小组件，不会上传，其他设备和 Apple Watch 看不到。";
+"管理 API key" = "管理 API key";
+"怎麼登入" = "怎么登录";
+"打開 DeepSeek 的 API key 頁面並登入。" = "打开 DeepSeek 的 API key 页面并登录。";
+"打開 DeepSeek 網站" = "打开 DeepSeek 网站";
+"建立一把新的 key，名稱可以填 DW Bar，然後複製。" = "创建一把新的 key，名称可以填 DW Bar，然后复制。";
+"回到這裡貼上，按「登入」。" = "回到这里粘贴，点“登录”。";
+"key 只存在這台裝置的鑰匙圈，只會傳給 DeepSeek 查餘額，不會傳到 DW Bar 的伺服器。拿到這把 key 的人可以花你的餘額，請不要傳給別人。" = "key 只存在这台设备的钥匙串，只会发给 DeepSeek 查余额，不会发到 DW Bar 的服务器。拿到这把 key 的人可以花你的余额，请不要发给别人。";
+"這看起來不是 DeepSeek 的 API key，請整串複製再貼上" = "这看起来不是 DeepSeek 的 API key，请整串复制再粘贴";
+"DeepSeek 不接受這把 API key，請檢查或建立新的" = "DeepSeek 不接受这把 API key，请检查或创建新的";
+"DeepSeek 現在很忙，請稍後再試" = "DeepSeek 现在很忙，请稍后再试";
+"連不上 DeepSeek，請檢查網路" = "连不上 DeepSeek，请检查网络";
+"DeepSeek 的回應無法讀取，請更新 App" = "DeepSeek 的响应无法读取，请更新 App";
+"無法把 API key 存到這台裝置，請再試一次" = "无法把 API key 存到这台设备，请再试一次";
+"DeepSeek 不接受這把 API key 了，請到「設定 → DeepSeek」重新登入" = "DeepSeek 不再接受这把 API key，请到“设置 → DeepSeek”重新登录";
+"餘額不足，DeepSeek API 暫時不能用" = "余额不足，DeepSeek API 暂时不能用";

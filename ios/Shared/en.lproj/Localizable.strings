@@ -452,3 +452,32 @@
 "還沒有資料，點一下更新" = "No data yet. Tap to update.";
 "手錶" = "Watch";
 "筆電" = "Laptop";
+
+/* DeepSeek 直接讀取 (2.1.0) */
+"在這台裝置登入 AI" = "Sign in to an AI on this device";
+"用你的 API key 直接讀 DeepSeek 的餘額，不用開電腦。其他 AI 由電腦同步。" = "Reads your DeepSeek balance with your API key, no computer needed. The other AIs sync from your computer.";
+"在這台裝置登入 DeepSeek" = "Sign in to DeepSeek on this device";
+"API 餘額" = "API balance";
+"未登入" = "Not signed in";
+"已登入" = "Signed in";
+"登入" = "Sign in";
+"登出 DeepSeek" = "Sign out of DeepSeek";
+"登出 DeepSeek？" = "Sign out of DeepSeek?";
+"API key 會從這台裝置刪除。不再使用的話，也請到 DeepSeek 網站刪掉那把 key。" = "The API key is deleted from this device. If you no longer need it, delete the key on DeepSeek's website too.";
+"更新時間" = "Updated";
+"餘額只顯示在這台裝置的 App 和小工具，不會上傳，其他裝置和 Apple Watch 看不到。" = "The balance shows only in the app and widgets on this device. It isn't uploaded, so your other devices and Apple Watch don't see it.";
+"管理 API key" = "Manage API keys";
+"怎麼登入" = "How to sign in";
+"打開 DeepSeek 的 API key 頁面並登入。" = "Open DeepSeek's API key page and sign in.";
+"打開 DeepSeek 網站" = "Open DeepSeek's website";
+"建立一把新的 key，名稱可以填 DW Bar，然後複製。" = "Create a new key (you can name it DW Bar) and copy it.";
+"回到這裡貼上，按「登入」。" = "Come back, paste it here and tap Sign in.";
+"key 只存在這台裝置的鑰匙圈，只會傳給 DeepSeek 查餘額，不會傳到 DW Bar 的伺服器。拿到這把 key 的人可以花你的餘額，請不要傳給別人。" = "The key stays in this device's Keychain and is sent only to DeepSeek to read your balance, never to DW Bar's server. Anyone who has this key can spend your balance, so don't share it.";
+"這看起來不是 DeepSeek 的 API key，請整串複製再貼上" = "This doesn't look like a DeepSeek API key. Copy the whole key and paste it again.";
+"DeepSeek 不接受這把 API key，請檢查或建立新的" = "DeepSeek didn't accept this API key. Check it or create a new one.";
+"DeepSeek 現在很忙，請稍後再試" = "DeepSeek is busy right now. Try again later.";
+"連不上 DeepSeek，請檢查網路" = "Can't reach DeepSeek. Check your connection.";
+"DeepSeek 的回應無法讀取，請更新 App" = "DeepSeek's answer can't be read. Update the app.";
+"無法把 API key 存到這台裝置，請再試一次" = "Couldn't save the API key on this device. Try again.";
+"DeepSeek 不接受這把 API key 了，請到「設定 → DeepSeek」重新登入" = "DeepSeek no longer accepts this API key. Sign in again in Settings → DeepSeek.";
+"餘額不足，DeepSeek API 暫時不能用" = "Balance too low: the DeepSeek API is paused.";

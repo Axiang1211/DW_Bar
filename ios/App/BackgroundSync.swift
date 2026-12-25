@@ -31,6 +31,7 @@ enum BackgroundSync {
     static func run(_ reason: String) async {
         guard Auth.shared.hasSession else { return }
         await PhoneReading.refresh(foreground: false)
+        if await PhoneAI.refresh(gap: 14 * 60, timeout: 8) { CloudStore.reloadWidgets() }
         do {
             let sent = try await DeviceUploader.upload(timeout: 12)
             AppLog.write("[bg] \(reason): \(sent ? "uploaded" : "too soon")")
