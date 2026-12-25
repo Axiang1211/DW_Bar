@@ -8,14 +8,14 @@
   --line: rgba(255, 255, 255, 0.16); --card: rgba(255, 255, 255, 0.08); --track: rgba(255, 255, 255, 0.18);
   --tile: rgba(255, 255, 255, 0.14); --ring-center: rgba(255, 255, 255, 0.06);
   --ok: #2fb86e; --warn: #f8a628; --crit: #ee5a47; --weekly: #8c7cf0;
-  --pill-line: rgba(255, 255, 255, 0.16);
+  --pill-line: rgba(255, 255, 255, 0.16); --line-ink: brightness(1);
 }
 :root[data-material][data-ink="dark"], .mp-scope[data-material][data-ink="dark"] {
   --fg: #241a52; --fg-2: rgba(36, 26, 82, 0.74); --fg-3: rgba(36, 26, 82, 0.52);
   --line: rgba(36, 26, 82, 0.13); --card: rgba(255, 255, 255, 0.42); --track: rgba(36, 26, 82, 0.14);
   --tile: rgba(255, 255, 255, 0.5); --ring-center: rgba(255, 255, 255, 0.35);
   --ok: #2fb86e; --warn: #f8a628; --crit: #ee5a47; --weekly: #8c7cf0;
-  --pill-line: rgba(36, 26, 82, 0.12);
+  --pill-line: rgba(36, 26, 82, 0.12); --line-ink: brightness(0);
 }
 
 /* ── frosted glass (毛玻璃): the OS blurs the desktop; a thin tint (--m-tint) on top ── */

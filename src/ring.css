@@ -16,25 +16,34 @@
   pointer-events: none;
 }
 .ring .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-:root { --logo-bg: #18122f; --ring-center: #18122f; --neon: #5ee0ff; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --logo-bg: #f5f3fd; --ring-center: #f5f3fd; --neon: #6a4dff; } }
-:root[data-theme="light"] { --logo-bg: #f5f3fd; --ring-center: #f5f3fd; --neon: #6a4dff; }
-:root[data-theme="dark"] { --logo-bg: #18122f; --ring-center: #18122f; --neon: #5ee0ff; }
+:root { --logo-bg: #18122f; --ring-center: #18122f; --neon: #5ee0ff; --line-ink: brightness(1); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --logo-bg: #f5f3fd; --ring-center: #f5f3fd; --neon: #6a4dff; --line-ink: brightness(0); } }
+:root[data-theme="light"] { --logo-bg: #f5f3fd; --ring-center: #f5f3fd; --neon: #6a4dff; --line-ink: brightness(0); }
+:root[data-theme="dark"] { --logo-bg: #18122f; --ring-center: #18122f; --neon: #5ee0ff; --line-ink: brightness(1); }
 
-/* 極簡線條：black & white, high contrast */
-[data-icons="mono"] .ring .logo img { filter: grayscale(1) contrast(1.35) brightness(1.05); }
+/* The styles below apply wherever an AI's icon is drawn: rings, usage cards, 小工具 cards and
+   the 組合看板 (widget.css). */
+/* 極簡線條：only the mark, in one colour. The icon's own background goes away (the filters are
+   in common.js; which one depends on the picture, `data-line`). --line-ink: white or dark. */
+[data-icons="mono"] .logo { background: transparent; }
+[data-icons="mono"] .logo img { filter: url(#dw-line-clear) var(--line-ink); }
+[data-icons="mono"] .logo img[data-line="dim"] { filter: url(#dw-line-dim) var(--line-ink); }
+[data-icons="mono"] .logo img[data-line="bright"] { filter: url(#dw-line-bright) var(--line-ink); }
+[data-icons="mono"] .logo img[data-line="coral"] { filter: url(#dw-line-coral) var(--line-ink); }
+/* The letter under a logo shows only when the logo can't load. */
+.mono.under { display: none; }
 /* 賽博霓虹：glow on a dark disc */
-[data-icons="neon"] .ring .logo { background: #0b0a12; box-shadow: 0 0 0 1px color-mix(in srgb, var(--neon) 55%, transparent), 0 0 8px color-mix(in srgb, var(--neon) 60%, transparent); }
-[data-icons="neon"] .ring .logo img { filter: saturate(1.6) drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 4px var(--neon)); }
+[data-icons="neon"] .logo { background: #0b0a12; box-shadow: 0 0 0 1px color-mix(in srgb, var(--neon) 55%, transparent), 0 0 8px color-mix(in srgb, var(--neon) 60%, transparent); }
+[data-icons="neon"] .logo img { filter: saturate(1.6) drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 4px var(--neon)); }
 /* 毛玻璃浮雕：frosted disc with a highlight */
-[data-icons="acrylic"] .ring .logo { background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(6px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 2px rgba(0, 0, 0, 0.25); }
-[data-icons="acrylic"] .ring .logo::after {
+[data-icons="acrylic"] .logo { background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(6px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 2px rgba(0, 0, 0, 0.25); }
+[data-icons="acrylic"] .logo::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
   background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 46%);
 }
-[data-icons="acrylic"] .ring .logo img { opacity: 0.92; }
+[data-icons="acrylic"] .logo img { opacity: 0.92; }
 /* 像素風：dot matrix */
-[data-icons="pixel"] .ring .logo img { filter: url(#dw-px) contrast(1.2); image-rendering: pixelated; }
+[data-icons="pixel"] .logo img { filter: url(#dw-px) contrast(1.2); image-rendering: pixelated; }
 
 /* DW Bar's own mark keeps its colours in every style, on its lavender plate. */
 .ring .logo.own { background: #e7e2ff; box-shadow: none !important; backdrop-filter: none !important; }

@@ -1,6 +1,6 @@
 // 桌面浮動小卡 (2.0.3; 組合看板 2.0.6): one widget on the desktop. The window is `card-<id>`, the page `card.html?id=<id>`.
 // Drag to move (unless locked); hover for 鎖定 / 透明度 / 大小 / 移除 (right-click keeps them shown).
-import { $, invoke, listen, setLang, localizePage, t } from "./common.js";
+import { $, invoke, listen, applyIconStyle, setLang, localizePage, t } from "./common.js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { cardHTML, findWidget, codeOf, copyCodeImage, widgetName, boardLayout } from "./widgets.js";
 
@@ -35,6 +35,8 @@ function render() {
   if (!state) return;
   setLang(state.config.language);
   localizePage();
+  // The AI icons follow 外觀 → 圖示風格; the card itself is always the night card.
+  applyIconStyle(state.config.icon_style);
   const w = findWidget(state, id);
   if (!w) return; // the app closes this window
   const c = cfg();

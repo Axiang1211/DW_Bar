@@ -123,17 +123,23 @@ const R_CTR = 25.5;
  * Each AI's own icon, loaded at runtime from its official site (the same icon its
  * browser tab shows). Nothing is bundled with DW Bar; if every source fails the ring
  * keeps its monogram.
+ *
+ * The second value is how 極簡線條 finds the mark in that picture (the `dw-line-…` filters
+ * below). Some sites serve the bare mark, others a mark on a filled square, and only the
+ * mark may stay: "clear" = see-through background, "dim" = dark mark on a light square,
+ * "bright" = light mark on a dark square, "coral" = white mark on Claude's orange.
  */
 const LOGOS = {
-  claude: ["https://claude.ai/apple-touch-icon.png", "https://claude.ai/favicon.ico"],
-  codex: ["https://chatgpt.com/apple-touch-icon.png", "https://chatgpt.com/favicon.ico", "https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128"],
-  gemini: ["https://gemini.google.com/favicon.ico", "https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64"],
-  antigravity: ["https://antigravity.google/favicon.ico", "https://www.google.com/s2/favicons?domain=antigravity.google&sz=64"],
-  cursor: ["https://cursor.com/apple-touch-icon.png", "https://cursor.com/favicon.ico"],
-  windsurf: ["https://windsurf.com/apple-touch-icon.png", "https://windsurf.com/favicon.ico"],
-  deepseek: ["https://www.deepseek.com/favicon.ico", "https://chat.deepseek.com/favicon.svg"],
-  dw: ["/logo.png"],
+  claude: [["https://claude.ai/apple-touch-icon.png", "coral"], ["https://claude.ai/favicon.ico", "clear"]],
+  codex: [["https://chatgpt.com/apple-touch-icon.png", "dim"], ["https://chatgpt.com/favicon.ico", "dim"], ["https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128", "dim"]],
+  gemini: [["https://gemini.google.com/favicon.ico", "clear"], ["https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64", "clear"]],
+  antigravity: [["https://antigravity.google/favicon.ico", "clear"], ["https://www.google.com/s2/favicons?domain=antigravity.google&sz=64", "clear"]],
+  cursor: [["https://cursor.com/apple-touch-icon.png", "bright"], ["https://cursor.com/favicon.ico", "bright"]],
+  windsurf: [["https://windsurf.com/apple-touch-icon.png", "dim"], ["https://windsurf.com/favicon.ico", "dim"]],
+  deepseek: [["https://www.deepseek.com/favicon.ico", "clear"], ["https://chat.deepseek.com/favicon.svg", "clear"]],
+  dw: [["/logo.png", "clear"]],
 };
+const LINE = new Map(Object.values(LOGOS).flat());
 const badLogos = new Set();
 
 // <img> errors don't bubble, but they do pass the document in the capture phase.
@@ -146,13 +152,25 @@ document.addEventListener(
     const next = (img.dataset.alt || "").split("|").filter((u) => u && !badLogos.has(u));
     if (next.length) {
       img.dataset.alt = next.slice(1).join("|");
+      img.dataset.line = LINE.get(next[0]) || "clear";
       img.src = next[0];
     } else {
-      img.parentElement?.remove();
+      // No picture: its letter underneath comes back.
+      const box = img.parentElement;
+      box?.previousElementSibling?.querySelector(".mono.under")?.classList.remove("under");
+      box?.remove();
     }
   },
   true,
 );
+
+// Line style: `dw-line-…` keep the mark (in white; ring.css turns it dark on light themes) and
+// make the icon's own background see-through. The last matrix row is the opacity: how far the
+// pixel is from that background. The pictures come from other sites, so the page can't read
+// their pixels; a filter can still work on them.
+const lineFilter = (name, alpha) => `<filter id="dw-line-${name}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  ${alpha}"/>
+      <feComposite operator="in" in2="SourceGraphic"/></filter>`;
 
 // Pixel style: an SVG filter that turns the icon into a coarse dot matrix.
 if (!document.getElementById("dw-defs")) {
@@ -164,7 +182,11 @@ if (!document.getElementById("dw-defs")) {
   defs.innerHTML = `<filter id="dw-px" x="0" y="0">
       <feFlood x="1" y="1" height="1" width="1"/><feComposite width="3" height="3"/>
       <feTile result="grid"/><feComposite in="SourceGraphic" in2="grid" operator="in"/>
-      <feMorphology operator="dilate" radius="1"/></filter>`;
+      <feMorphology operator="dilate" radius="1"/></filter>
+    ${lineFilter("clear", "0 0 0 0 1")}
+    ${lineFilter("dim", "-0.266 -0.894 -0.09 0 1.15")}
+    ${lineFilter("bright", "0.266 0.894 0.09 0 -0.15")}
+    ${lineFilter("coral", "0 0 1.9 0 -0.7")}`;
   (document.body || document.documentElement).append(defs);
 }
 
@@ -174,10 +196,10 @@ export function applyIconStyle(style) {
 }
 
 function logoHTML(agent) {
-  const urls = (LOGOS[agent] || []).filter((u) => !badLogos.has(u));
+  const urls = (LOGOS[agent] || []).map(([u]) => u).filter((u) => !badLogos.has(u));
   if (!urls.length) return "";
   return `<span class="logo${agent === "dw" ? " own" : ""}"><img class="logo-img" alt="" draggable="false" referrerpolicy="no-referrer"
-    src="${urls[0]}" data-alt="${urls.slice(1).join("|")}"></span>`;
+    src="${urls[0]}" data-line="${LINE.get(urls[0])}" data-alt="${urls.slice(1).join("|")}"></span>`;
 }
 
 /** A custom picture (自訂工作列), kept in its own colours. Only data: URLs are used. */
@@ -189,6 +211,8 @@ export function imageHTML(src) {
 /**
  * The middle of a ring: `icon` is "auto" (official logo over its letter), "letter",
  * "custom" (`image`) or "none". Returns [letter shown in the SVG?, HTML laid over it].
+ * A letter under a logo ("under") stays hidden unless the logo can't load: the line style
+ * and see-through icons would let it show.
  */
 function center(agent, { icon = "auto", image = "" } = {}) {
   if (icon === "letter") return [true, ""];
@@ -197,11 +221,16 @@ function center(agent, { icon = "auto", image = "" } = {}) {
   return [true, logoHTML(agent)];
 }
 
+/** The letter in the middle of a ring (a 100×100 box). */
+function monogram(agent, under) {
+  const mono = AGENTS[agent]?.mono || agent.slice(0, 1).toUpperCase();
+  return `<text class="mono${mono.length > 1 ? " mono-2" : ""}${under ? " under" : ""}" x="50" y="50" dominant-baseline="central" text-anchor="middle">${mono}</text>`;
+}
+
 /** Just the AI's logo (with its letter underneath as a fallback), for the battery style. */
 export function logoOnly(agent, opts) {
-  const mono = AGENTS[agent]?.mono || agent.slice(0, 1).toUpperCase();
   const [letter, over] = center(agent, opts);
-  const text = letter ? `<text class="mono${mono.length > 1 ? " mono-2" : ""}" x="50" y="50" dominant-baseline="central" text-anchor="middle">${mono}</text>` : "";
+  const text = letter ? monogram(agent, !!over) : "";
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="mini-bg" cx="50" cy="50" r="50"/>
     ${text}</svg>${over}`;
 }
@@ -265,14 +294,12 @@ export function computerOnly(os, charging = false) {
 /** An AI's ring. `opts` (自訂工作列): { icon, image } for the picture in the middle. */
 export function ringSVG(agent, reading, opts) {
   const [letter, over] = center(agent, opts);
-  return ringOnly(agent, reading, letter) + over;
+  return ringOnly(reading, letter ? monogram(agent, !!over) : "") + over;
 }
 
-function ringOnly(agent, reading, letter = true) {
+function ringOnly(reading, label) {
   const g = gauge(reading);
   const off = (v) => (v == null ? 100 : 100 - v);
-  const mono = AGENTS[agent]?.mono || agent.slice(0, 1).toUpperCase();
-  const label = !letter ? "" : `<text class="mono${mono.length > 1 ? " mono-2" : ""}" x="50" y="50" dominant-baseline="central" text-anchor="middle">${mono}</text>`;
   if (g.mode === "laps") {
     // One long window as two laps: the outer circle is the first half, the inner the second.
     const outer = Math.max(0, Math.min(100, (g.main - 50) * 2));
