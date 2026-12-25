@@ -1,11 +1,11 @@
 //! Error reports (ported from CopyC's diag_core): what a problem is, how often to ask about
 //! it, what goes to `POST {BASE}/api/report`, and the crash file a panic leaves for the
 //! next launch. The log itself is [`crate::log`] (`logs/dwbar.log`), which never holds
-//! emails ([`scrub`]).
+//! emails or the computer's user name in a path ([`scrub`]).
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 /// Log lines sent with a report.
@@ -14,15 +14,87 @@ pub const REPORT_LINES: usize = 200;
 pub const PROMPTS_PER_DAY: u32 = 2;
 /// The same problem is uploaded anonymously at most this often a day.
 pub const UPLOADS_PER_DAY: u32 = 5;
-/// No answer for this long counts as "不用".
+/// No answer for this long counts as unanswered: then the setting decides.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(10 * 60);
 
 pub fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
-/// Every word that looks like an email becomes `<email>`.
+/// What may not leave this computer in a log or a report: every word that looks like an email
+/// becomes `<email>`, and the user name in a path (`C:\\Users\\name\\…`, `/Users/name/…`) `<user>`.
 pub fn scrub(text: &str) -> String {
+    scrub_emails(&scrub_users(text, home()))
+}
+
+/// This user's home folder, e.g. `C:\\Users\\name`.
+fn home() -> Option<&'static str> {
+    static HOME: OnceLock<Option<String>> = OnceLock::new();
+    HOME.get_or_init(|| {
+        let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok()?;
+        Some(home.trim_end_matches(['\\', '/']).to_string())
+    })
+    .as_deref()
+}
+
+/// Folders whose subfolders are named after the users.
+const USER_DIRS: [&str; 2] = ["users", "home"];
+
+/// The user name in every path becomes `<user>`. `home` settles a name with spaces that ends the
+/// path; any other name is read from the path itself, so a colleague's or a build machine's
+/// path is covered too.
+fn scrub_users(text: &str, home: Option<&str>) -> String {
+    let own = home.and_then(|h| h.rsplit(['\\', '/']).next()).filter(|n| !n.is_empty());
+    let is_sep = |c: char| c == '\\' || c == '/';
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(is_sep) {
+        // `rest[at..]` starts with a separator (or a doubled one: `C:\\\\Users`).
+        let after = rest[at..].trim_start_matches(is_sep);
+        out.push_str(&rest[..rest.len() - after.len()]);
+        rest = after;
+        let Some(dir) = USER_DIRS.iter().find(|d| after.get(..d.len()).is_some_and(|w| w.eq_ignore_ascii_case(d))) else { continue };
+        let tail = &after[dir.len()..];
+        let name = tail.trim_start_matches(is_sep);
+        if name.len() == tail.len() {
+            continue; // `/users.json`, `/homebrew`
+        }
+        out.push_str(&after[..after.len() - name.len()]);
+        let len = user_len(name, own);
+        if len > 0 {
+            out.push_str("<user>");
+        }
+        rest = &name[len..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// How many bytes at the start of `text` are the user name.
+fn user_len(text: &str, own: Option<&str>) -> usize {
+    if text.starts_with("<user>") {
+        return 0; // scrubbed before (the log is scrubbed again when it is sent)
+    }
+    if let Some(own) = own {
+        let ends = |t: &str| t.chars().next().is_none_or(|c| !c.is_alphanumeric());
+        if text.get(..own.len()).is_some_and(|t| t.eq_ignore_ascii_case(own)) && ends(&text[own.len()..]) {
+            return own.len();
+        }
+    }
+    // Up to a character no user name can hold. A separator there: all of it is the name, spaces
+    // included. Otherwise the path ends with the name, and the name ends at the first space.
+    let end = text
+        .find(|c: char| c.is_control() || matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '[' | ']' | ';' | '=' | ',' | '+' | '\'' | '`' | ')'))
+        .unwrap_or(text.len());
+    if text[end..].starts_with(['\\', '/']) {
+        end
+    } else {
+        text[..end].find(char::is_whitespace).unwrap_or(end)
+    }
+}
+
+/// Every word that looks like an email becomes `<email>`.
+fn scrub_emails(text: &str) -> String {
     text.split_inclusive(|c: char| c.is_whitespace())
         .map(|word| {
             let core = word.trim_end();
@@ -64,6 +136,22 @@ impl Limiter {
         }
         entry.1 += 1;
         true
+    }
+}
+
+/// The problems answered 「不用」 today: none of them is sent by itself until tomorrow.
+#[derive(Default)]
+pub struct Refused {
+    seen: Mutex<HashMap<String, u64>>,
+}
+
+impl Refused {
+    pub fn add(&self, sig: &str, now_ms: u64) {
+        self.seen.lock().unwrap_or_else(|e| e.into_inner()).insert(sig.to_string(), now_ms / 86_400_000);
+    }
+
+    pub fn has(&self, sig: &str, now_ms: u64) -> bool {
+        self.seen.lock().unwrap_or_else(|e| e.into_inner()).get(sig) == Some(&(now_ms / 86_400_000))
     }
 }
 
@@ -157,7 +245,8 @@ pub fn payload(ctx: &Context<'_>, p: &Problem, description: &str, email: &str) -
         "device": device,
         "version": ctx.version,
         "os": ctx.os,
-        "message": p.message,
+        // Again: a crash file may come from a version that kept the user name.
+        "message": scrub(&p.message),
         "log": log,
         "description": description,
         "email": email.trim(),
@@ -242,6 +331,57 @@ mod tests {
         assert_eq!(scrub("price @ 5"), "price @ 5");
         assert_eq!(scrub("user@localhost"), "user@localhost");
         assert_eq!(scrub("no email here\nnext"), "no email here\nnext");
+    }
+
+    #[test]
+    fn user_names_are_scrubbed() {
+        let win = Some(r"C:\Users\Kim Lee");
+        let u = |t: &str| scrub_users(t, win);
+        // This user's own folder, also with a space at the end of the path.
+        assert_eq!(u(r"open C:\Users\Kim Lee\AppData\x.json failed"), r"open C:\Users\<user>\AppData\x.json failed");
+        assert_eq!(u(r"cwd C:\Users\Kim Lee not found"), r"cwd C:\Users\<user> not found");
+        assert_eq!(u(r"c:\users\kim lee\a"), r"c:\users\<user>\a");
+        assert_eq!(u("C:/Users/Kim Lee/a"), "C:/Users/<user>/a");
+        // Anyone else's: with spaces, not Latin, a short name, doubled separators, a URL.
+        assert_eq!(u(r"C:\Users\Mary Ann Lee\.cargo\registry"), r"C:\Users\<user>\.cargo\registry");
+        assert_eq!(u(r"D:\Users\小明\桌面"), r"D:\Users\<user>\桌面");
+        assert_eq!(u(r"C:\Users\ROBERT~1\AppData"), r"C:\Users\<user>\AppData");
+        assert_eq!(u(r#""C:\\Users\\bob\\a""#), r#""C:\\Users\\<user>\\a""#);
+        assert_eq!(u("file:///C:/Users/bob/x (/home/ann/y)"), "file:///C:/Users/<user>/x (/home/<user>/y)");
+        assert_eq!(u(r"C:\Users\bob failed: C:\Users\ann\x"), r"C:\Users\<user> failed: C:\Users\<user>\x");
+        assert_eq!(u("(/Users/bob) and '/Users/ann'"), "(/Users/<user>) and '/Users/<user>'");
+        // A name that only starts like this user's.
+        assert_eq!(scrub_users("/Users/bobby/x /Users/bob", Some("/Users/bob")), "/Users/<user>/x /Users/<user>");
+        // Everything else stays, and doing it twice changes nothing.
+        for t in [r"C:\Program Files\DW Bar\a", "/opt/homebrew/bin", "/api/users.json", "users / home", "50/50", "", "/Users/", "C:\\"] {
+            assert_eq!(u(t), t);
+        }
+        let once = u(r"C:\Users\Kim Lee\a and /Users/bob");
+        assert_eq!(u(&once), once);
+        assert_eq!(scrub_users("/Users/bob/x", None), "/Users/<user>/x");
+        // Together with the emails.
+        assert_eq!(scrub(r"a@b.co at C:\Users\bob\x"), r"<email> at C:\Users\<user>\x");
+    }
+
+    #[test]
+    fn a_no_lasts_for_the_day() {
+        let r = Refused::default();
+        let day = 20_000 * 86_400_000;
+        assert!(!r.has("sync|sync.upload", day));
+        r.add("sync|sync.upload", day);
+        assert!(r.has("sync|sync.upload", day + 5));
+        assert!(!r.has("crash|panic.1", day + 5));
+        assert!(!r.has("sync|sync.upload", day + 86_400_000));
+    }
+
+    #[test]
+    fn an_old_crash_file_is_scrubbed_when_sent() {
+        let ctx = Context { platform: "windows", device: "0123456789abcdef", version: "2.1.0", os: "Windows 11", lang: "en" };
+        let mut p = Problem::new("crash", "panic.1", "", r"[app] C:\Users\bob\x".into());
+        p.message = r"boom (C:\Users\bob\.cargo\a.rs:1)".into();
+        let v: serde_json::Value = serde_json::from_slice(&payload(&ctx, &p, "", "")).unwrap();
+        assert_eq!(v["message"], r"boom (C:\Users\<user>\.cargo\a.rs:1)");
+        assert_eq!(v["log"], r"[app] C:\Users\<user>\x");
     }
 
     #[test]

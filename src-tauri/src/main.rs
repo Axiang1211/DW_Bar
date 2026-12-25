@@ -628,8 +628,8 @@ async fn report_send(app: AppHandle, id: u64, description: String, with_email: b
 }
 
 #[tauri::command]
-fn report_dismiss(app: AppHandle, id: u64) {
-    report::dismiss(&app, id);
+fn report_dismiss(id: u64) {
+    report::dismiss(id);
 }
 
 /// 回報問題 on the diagnostics page.
@@ -960,6 +960,10 @@ fn main() {
                 if window.label().starts_with(cards::PREFIX) {
                     cards::moved(window, *pos);
                 }
+            }
+            // Closed with its X, the report window was answered 「不用」.
+            if matches!(event, WindowEvent::Destroyed) && window.label() == report::REPORT {
+                report::closed();
             }
         })
         .setup(|app| {

@@ -1,13 +1,15 @@
 //! Error reports (the desktop flow of CopyC, shared parts in `dwbar_core::report`):
-//! - The log is `logs/dwbar.log` (no emails, no usage numbers of other people).
+//! - The log is `logs/dwbar.log` (no emails, no user name in a path, no usage numbers of other people).
 //! - When something goes wrong, a small window asks 「要回報這個問題嗎？」; 回報 sends it with an
 //!   optional description (and the account email only when the user ticks it).
-//! - No answer in 10 minutes, 不用, or the same problem asked about twice today: when
-//!   「自動上傳錯誤報告」 is on it is sent anonymously, otherwise not at all.
+//! - 不用, or closing the window: nothing is sent, and the same problem isn't sent by itself for
+//!   the rest of the day either.
+//! - No answer in 10 minutes, or the same problem asked about twice today: when
+//!   「自動上傳錯誤報告」 is on it is sent without the email, otherwise not at all.
 //! - A panic is saved to `logs/crash.json` and asked about on the next launch.
 use crate::state::AppState;
 use dwbar_core::log;
-use dwbar_core::report::{self as core, Limiter, Problem, REPORT_LINES};
+use dwbar_core::report::{self as core, Limiter, Problem, Refused, REPORT_LINES};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{
@@ -20,8 +22,11 @@ pub const REPORT: &str = "report";
 
 static ASK: LazyLock<Limiter> = LazyLock::new(|| Limiter::new(core::PROMPTS_PER_DAY));
 static UPLOADS: LazyLock<Limiter> = LazyLock::new(|| Limiter::new(core::UPLOADS_PER_DAY));
+static REFUSED: LazyLock<Refused> = LazyLock::new(Refused::default);
 static PENDING: LazyLock<Mutex<HashMap<u64, Problem>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static NEXT: AtomicU64 = AtomicU64::new(1);
+/// The problem the report window shows (0 = by hand, or no window).
+static SHOWN: AtomicU64 = AtomicU64::new(0);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
 /// First thing in `main`: a panic leaves `crash.json` for the next launch.
@@ -57,7 +62,7 @@ pub fn error(kind: &str, code: &str, message: &str) {
 fn handle(problem: Problem) {
     let Some(app) = APP.get() else { return };
     if !ASK.allow(&problem.sig(), core::now_ms()) {
-        decline(app, problem);
+        unanswered(app, problem);
         return;
     }
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -68,15 +73,16 @@ fn handle(problem: Problem) {
         std::thread::sleep(core::ANSWER_WAIT);
         let left = PENDING.lock().unwrap().remove(&id);
         if let Some(problem) = left {
-            decline(&app, problem);
+            unanswered(&app, problem);
         }
     });
 }
 
-/// Not reported by hand: send it anonymously when the setting is on.
-fn decline(app: &AppHandle, problem: Problem) {
+/// Nobody said yes or no: send it without the email when the setting is on, unless the same
+/// problem was answered 「不用」 today.
+fn unanswered(app: &AppHandle, problem: Problem) {
     let auto = app.state::<AppState>().inner.lock().unwrap().config.auto_report;
-    if !auto || !UPLOADS.allow(&problem.sig(), core::now_ms()) {
+    if !auto || REFUSED.has(&problem.sig(), core::now_ms()) || !UPLOADS.allow(&problem.sig(), core::now_ms()) {
         return;
     }
     let app = app.clone();
@@ -138,6 +144,7 @@ pub struct Pending {
 
 /// What the report window shows for `id`.
 pub fn pending(id: u64) -> Pending {
+    SHOWN.store(id, Ordering::Relaxed);
     let email = crate::cloud::account_email();
     match PENDING.lock().unwrap().get(&id) {
         Some(p) => Pending { id, kind: p.kind.clone(), message: p.message.clone(), email },
@@ -156,10 +163,14 @@ pub async fn send(app: &AppHandle, id: u64, description: String, with_email: boo
     upload(app, &problem, &description, &email).await
 }
 
-/// 不用.
-pub fn dismiss(app: &AppHandle, id: u64) {
-    let left = PENDING.lock().unwrap().remove(&id);
-    if let Some(problem) = left {
-        decline(app, problem);
+/// 不用: nothing is sent.
+pub fn dismiss(id: u64) {
+    if let Some(problem) = PENDING.lock().unwrap().remove(&id) {
+        REFUSED.add(&problem.sig(), core::now_ms());
     }
+}
+
+/// The report window is gone. Closed without an answer, it counts as 不用.
+pub fn closed() {
+    dismiss(SHOWN.swap(0, Ordering::Relaxed));
 }
