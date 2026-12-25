@@ -15,7 +15,7 @@
   <main class="legal"><div class="wrap">
     <p class="updated" style="margin:0 0 6px"><a href="/privacy">繁體中文</a> · <a href="/zh-cn/privacy">简体中文</a> · <a href="/en/privacy">English</a></p>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: December 25, 2026</p>
+    <p class="updated">Last updated: December 23, 2026</p>
     <p>This policy explains how DW Bar, the desktop app for Windows and macOS made by Dreamsworld (“we”), the DW Bar app for iPhone and iPad, and this website, dwbar.app.dreamsworld.top, handle your data. In short: <b>without a DW Bar account, your data stays on your devices. If you sign in with Google or Apple, each device uploads its AI usage, battery level and Bluetooth device batteries to our server so your other signed-in devices can show them. Unlike the old pairing, this data is not end-to-end encrypted: the server can technically read it. DW Bar never uploads AI service passwords, tokens, cookies, prompts or conversations.</b></p>
 
     <h2>1. Data DW Bar keeps on your computer</h2>
@@ -23,7 +23,6 @@
       <li><b>Settings</b>: position, appearance, language, refresh interval, which AI services are linked and similar, stored in <code>%LOCALAPPDATA%\DWBar\config.json</code> (macOS: <code>~/Library/Application Support/DWBar</code>).</li>
       <li><b>Log</b>: app events and the usage percentages of each AI service, used for troubleshooting, stored next to the settings in <code>logs</code> and rotated automatically after 1 MB. The log never contains passwords, sign-in credentials or conversations.</li>
       <li><b>Sign-in data</b>: when you sign in to an AI service inside DW Bar, that website's cookies and site data are kept by the system web view (Microsoft Edge WebView2 / WebKit) in a browser folder used only by DW Bar, separate from your everyday browser.</li>
-      <li><b>DeepSeek API key (iPhone / iPad)</b>: when you sign in to DeepSeek in the app with an API key, the key is kept only in this device's Keychain, and the balance only on this device. The app sends the key only to DeepSeek (api.deepseek.com) to read your balance. Neither is uploaded to our server.</li>
       <li><b>DW Bar account</b>: if you sign in to a DW Bar account (section 4), this device keeps the sign-in tokens until you sign out.</li>
       <li>The Microsoft Store version keeps the same data in its own app storage, which Windows removes when you uninstall the app.</li>
     </ul>
@@ -75,7 +74,6 @@
     <h2>8. Deleting your data</h2>
     <ul>
       <li>In DW Bar, open Settings → AI accounts → <b>Clear sign-in data</b> to sign out of every AI account and delete the saved sign-in data.</li>
-      <li>In the iPhone / iPad app, <b>Sign out of DeepSeek</b> (Settings → DeepSeek), signing out of your DW Bar account or deleting it removes the API key and balance kept on that device.</li>
       <li>Signing out of your DW Bar account deletes the data this device uploaded; “Delete account” deletes the whole DW Bar account and every device’s data at once (section 4).</li>
       <li>After uninstalling, you can delete the <code>%LOCALAPPDATA%\DWBar</code> and <code>%LOCALAPPDATA%\app.dwbar.desktop</code> folders to remove everything. The Microsoft Store version is removed completely when you uninstall it. Deleting the iPhone / iPad app removes its data from the device.</li>
       <li>To have error reports or other data deleted sooner, email us.</li>
