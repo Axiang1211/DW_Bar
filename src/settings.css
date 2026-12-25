@@ -332,8 +332,8 @@ details summary { cursor: pointer; width: max-content; }
 .mat-body { display: grid; grid-template-columns: 250px 1fr; gap: 16px; margin-top: 14px; align-items: start; }
 .mat-prev { border-radius: 12px; padding: 18px 14px; }
 /* The default material, inside the preview, follows the settings theme. */
-.mp-scope { --glass: #120d26; --card: #1f1840; --line: #2f2758; --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --track: #3a3070; --tile: #2a2252; --chip: #2a2252; --chip-fg: #cfc9ec; --link: #f8a628; color: var(--fg); }
-.mp-scope.light { --glass: #ffffff; --card: #f7f5fe; --line: #e4e0f5; --fg: #241a52; --fg-2: #6a6390; --fg-3: #8e88b0; --track: #e7e2ff; --tile: #e7e2ff; --chip: #e7e2ff; --chip-fg: #32226b; --link: #32226b; }
+.mp-scope { --glass: #120d26; --card: #1f1840; --line: #2f2758; --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --track: #3a3070; --tile: #2a2252; --chip: #2a2252; --chip-fg: #cfc9ec; --link: #f8a628; --line-ink: brightness(1); color: var(--fg); }
+.mp-scope.light { --glass: #ffffff; --card: #f7f5fe; --line: #e4e0f5; --fg: #241a52; --fg-2: #6a6390; --fg-3: #8e88b0; --track: #e7e2ff; --tile: #e7e2ff; --chip: #e7e2ff; --chip-fg: #32226b; --link: #32226b; --line-ink: brightness(0); }
 .mp-scope[data-material] { --chip: var(--track); --chip-fg: var(--fg-2); }
 .mp-panel { background: var(--glass); border: 1px solid var(--line); border-radius: 18px; padding: 12px; box-shadow: 0 14px 30px -14px rgba(18, 13, 38, 0.6); display: grid; gap: 10px; }
 .mp-scope[data-simblur] .mp-panel { backdrop-filter: blur(16px) saturate(1.5); }
@@ -523,7 +523,7 @@ body.report { display: block; padding: 22px 24px; overflow: auto; }
 .wzone input { border: 1px solid var(--line); background: var(--field); border-radius: 10px; padding: 6px 10px; min-width: 0; font: inherit; color: var(--fg); }
 /* The preview is the desktop card itself (always the night card). */
 .wprev-card {
-  --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --line: #2f2758; --track: #3a3070; --tile: #2a2252;
+  --fg: #f3f1ff; --fg-2: #a9a2cf; --fg-3: #8079a8; --line: #2f2758; --track: #3a3070; --tile: #2a2252; --logo-bg: #18122f; --neon: #5ee0ff; --line-ink: brightness(1);
   background: rgba(31, 24, 64, 0.97); border-radius: 22px; padding: 18px 20px; color: var(--fg); box-shadow: 0 14px 34px -18px rgba(18, 13, 38, 0.7);
 }
 /* 組合看板: the preview goes above the form, as wide as the page. */

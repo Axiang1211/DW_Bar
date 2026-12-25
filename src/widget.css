@@ -23,10 +23,13 @@
 .wm li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 90px 48px; align-items: center; gap: 9px; font-size: 13px; }
 .wm li.off { opacity: 0.55; }
 .wm .wm-g, .wm-ai { width: 22px; height: 22px; }
-.wm-ai { display: grid; border-radius: 50%; overflow: hidden; position: relative; }
-.wm-ai svg { width: 100%; height: 100%; }
-.wm-ai .logo { position: absolute; inset: 0; display: grid; place-items: center; }
-.wm-ai .logo img { width: 70%; height: 70%; object-fit: contain; }
+/* An AI's icon: a round picture as in the taskbar rings, in the style picked in 外觀 → 圖示風格
+   (ring.css, `data-icons` on <html>). */
+.wm-ai, .wb-ai { display: grid; position: relative; }
+.wm-ai svg, .wb-ai svg { width: 100%; height: 100%; }
+.wm-ai .logo, .wb-ai .logo { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; overflow: hidden; }
+.wm-ai .logo img, .wb-ai .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wm-ai .mono, .wb-ai .mono { fill: var(--fg); font: 800 46px var(--font-num); }
 .wm-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wm-v { text-align: right; font: 800 12px var(--font-num); font-variant-numeric: tabular-nums; }
 .wm-v .bolt { color: var(--ok); font-size: 10px; }
@@ -78,10 +81,7 @@
 .wb-row .grow { flex: 1; }
 .wb-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; color: var(--fg); }
 .wb-icon .wglyph { width: 20px; height: 20px; }
-.wb-ai { display: grid; width: 20px; height: 20px; border-radius: 50%; overflow: hidden; position: relative; }
-.wb-ai svg { width: 100%; height: 100%; }
-.wb-ai .logo { position: absolute; inset: 0; display: grid; place-items: center; }
-.wb-ai .logo img { width: 70%; height: 70%; object-fit: contain; }
+.wb-ai { width: 20px; height: 20px; }
 .wb-bar { flex: none; width: 100%; height: 8px; }
 .wb-dots { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
 .wb-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--track); max-height: 9px; }
@@ -98,6 +98,10 @@
 .wb-cell.s-ring.wide .wb-val { font-size: 22px; }
 .wb-cell.s-number .wb-val { font-size: 30px; }
 .wb-cell.s-number.big .wb-val, .wb-cell.s-number.tall .wb-val { font-size: 48px; }
+/* One square high: name, time and date just fit, so none of them may be squeezed. */
+.wb-cell.s-digital { gap: 1px; padding-block: 6px; }
+.wb-cell.s-digital > * { flex: none; }
+.wb-cell.s-digital.big, .wb-cell.s-digital.tall { gap: 4px; }
 .wb-cell.s-digital .wb-time { font-size: 28px; }
 .wb-cell.s-digital.big .wb-time, .wb-cell.s-digital.tall .wb-time { font-size: 44px; }
 .wb-cell.s-analog { align-items: center; }
