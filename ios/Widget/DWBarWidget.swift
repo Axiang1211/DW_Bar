@@ -357,7 +357,10 @@ struct SmallNumberView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
-            QuotaBar(value: value, color: color, height: 8)
+            // A balance has no "how full": an empty bar would read as used up.
+            if slice.agent.balanceText == nil {
+                QuotaBar(value: value, color: color, height: 8)
+            }
             if q == .both, let w = slice.agent.weeklyWindow {
                 WeeklyBar(value: w.left(at: now), height: 4)
             }
@@ -448,7 +451,9 @@ struct BarListView: View {
                             WidgetPercent(value: s.remaining(options.quota, at: now), size: 12, color: s.color(options.quota, at: now), instead: s.agent.balanceText)
                                 .fixedSize()
                         }
-                        QuotaBar(value: s.remaining(options.quota, at: now), color: s.color(options.quota, at: now), height: 6)
+                        if s.agent.balanceText == nil {
+                            QuotaBar(value: s.remaining(options.quota, at: now), color: s.color(options.quota, at: now), height: 6)
+                        }
                     }
                 } else {
                     MediumBarRow(slice: s, options: options, now: now)
@@ -481,7 +486,15 @@ struct MediumBarRow: View {
             }
             .frame(width: 92, alignment: .leading)
             VStack(spacing: 2) {
-                QuotaBar(value: value, color: color, height: 8)
+                if slice.agent.balanceText != nil {
+                    Text("API 餘額")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Palette.muted)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    QuotaBar(value: value, color: color, height: 8)
+                }
                 if q == .both, let w = slice.agent.weeklyWindow {
                     WeeklyBar(value: w.left(at: now), height: 3)
                 }
@@ -612,7 +625,9 @@ struct LargeHero: View {
                 BigPercent(value: value, size: 36, color: color, instead: slice.agent.balanceText)
                     .fixedSize()
             }
-            QuotaBar(value: value, color: color, height: 10)
+            if slice.agent.balanceText == nil {
+                QuotaBar(value: value, color: color, height: 10)
+            }
             HStack {
                 ResetLabel(window: slice.window(q), now: now, style: options.reset)
                 Spacer(minLength: 4)
@@ -696,7 +711,9 @@ struct RectangularView: View {
                                 .monospacedDigit()
                                 .fixedSize()
                         }
-                        QuotaBar(value: s.remaining(q, at: now), color: .white, height: 4)
+                        if s.agent.balanceText == nil {
+                            QuotaBar(value: s.remaining(q, at: now), color: .white, height: 4)
+                        }
                     }
                 }
             }
@@ -720,7 +737,9 @@ struct RectangularView: View {
                             .fixedSize()
                             .widgetAccentable()
                     }
-                    QuotaBar(value: s.remaining(q, at: now), color: .white, height: 6)
+                    if s.agent.balanceText == nil {
+                        QuotaBar(value: s.remaining(q, at: now), color: .white, height: 6)
+                    }
                     ResetLabel(window: s.window(q), now: now, style: options.reset)
                         .font(.system(size: 11, weight: .medium))
                         .monospacedDigit()
