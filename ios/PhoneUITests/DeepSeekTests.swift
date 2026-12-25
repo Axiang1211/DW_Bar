@@ -4,6 +4,10 @@ import XCTest
 final class DeepSeekTests: XCTestCase {
     let app = XCUIApplication()
     var n = 0
+    /// A Form row reads as one element, "API 餘額, ¥110.00", so look inside labels and values.
+    var showsBalance: Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "¥110.00", "¥110.00")).firstMatch.exists
+    }
     func shot(_ name: String) {
         n += 1
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/ui/\(String(format: "%02d", n))-\(name).png"))
@@ -23,7 +27,7 @@ final class DeepSeekTests: XCTestCase {
         f.tap(); f.typeText("sk-wrong0123456789abcdef"); app.buttons["登入"].tap(); sleep(3); shot("refused")
         XCTAssertTrue(app.staticTexts["DeepSeek 不接受這把 API key，請檢查或建立新的"].exists)
         f.tap(); f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + "sk-test0123456789abcdef"); app.buttons["登入"].tap(); sleep(4); shot("linked")
-        XCTAssertTrue(app.staticTexts["¥110.00"].exists, app.debugDescription)
+        XCTAssertTrue(showsBalance, app.debugDescription)
         app.navigationBars.buttons.firstMatch.tap(); sleep(1); shot("settings-after")
         app.tabBars.buttons["總覽"].tap(); sleep(2); app.swipeUp(); sleep(1); shot("overview-after")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'DeepSeek'")).firstMatch.tap(); sleep(2); shot("detail")
@@ -32,12 +36,12 @@ final class DeepSeekTests: XCTestCase {
         launch(); sleep(6)
         app.tabBars.buttons["設定"].tap(); sleep(2)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DeepSeek'")).firstMatch.tap(); sleep(2)
-        XCTAssertTrue(app.staticTexts["¥110.00"].exists, "still linked after a restart")
+        XCTAssertTrue(showsBalance, "still linked after a restart")
         app.buttons["登出 DeepSeek"].tap(); sleep(1); shot("sign-out")
         app.buttons["登出"].firstMatch.tap(); sleep(2)
         XCTAssertTrue(app.secureTextFields.firstMatch.exists, "back to the steps")
         app.navigationBars.buttons.firstMatch.tap(); sleep(1)
         app.tabBars.buttons["總覽"].tap(); sleep(2); app.swipeUp(); sleep(1); shot("overview-signed-out")
-        XCTAssertFalse(app.staticTexts["¥110.00"].exists)
+        XCTAssertFalse(showsBalance)
     }
 }
