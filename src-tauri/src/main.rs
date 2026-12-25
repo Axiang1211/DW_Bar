@@ -745,6 +745,15 @@ async fn panel_resize(app: AppHandle, width: f64, height: f64) {
     let _ = app.run_on_main_thread(move || platform::show_panel(&app2, width, height));
 }
 
+/// Where the panel's close button is inside its window (logical px), for DeskD (see link.rs).
+#[tauri::command]
+fn panel_close_button(button: Option<[f64; 4]>) {
+    #[cfg(any(windows, feature = "lint-win"))]
+    link::set_close(button);
+    #[cfg(not(any(windows, feature = "lint-win")))]
+    let _ = button;
+}
+
 #[tauri::command]
 async fn hide_panel(app: AppHandle) {
     *PANEL_HIDDEN_AT.lock().unwrap() = Some(std::time::Instant::now());
@@ -932,6 +941,7 @@ fn main() {
             open_panel,
             panel_resize,
             hide_panel,
+            panel_close_button,
             clear_accounts,
             widgets::widgets_get,
             widgets::widgets_save,

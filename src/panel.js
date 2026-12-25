@@ -151,8 +151,29 @@ function render() {
   requestAnimationFrame(() => {
     const w = $("#wrap");
     invoke("panel_resize", { width: Math.ceil(w.offsetWidth), height: Math.ceil(w.offsetHeight) });
+    reportClose();
   });
 }
+
+/** DeskD's character comes to press the close button: say where it is in the window, without
+    the opening animation's scale. Scrolled out of sight: nowhere. */
+function reportClose() {
+  const panel = $("#panel");
+  const p = panel.getBoundingClientRect();
+  const b = $("#close").getBoundingClientRect();
+  const k = p.width / panel.offsetWidth || 1;
+  const [x, y] = [(b.left - p.left) / k, (b.top - p.top) / k];
+  const seen = open && !widgetId && p.width > 0 && y >= 0;
+  invoke("panel_close_button", { button: seen ? [panel.offsetLeft + x, panel.offsetTop + y, b.width / k, b.height / k] : null });
+}
+$("#panel").addEventListener("scroll", () => open && reportClose(), { passive: true });
+// DeskD pressed it: show it going down, then really click it.
+listen("panel-press-close", () => {
+  if (!open || widgetId) return;
+  const b = $("#close");
+  b.classList.add("down");
+  setTimeout(() => { b.classList.remove("down"); if (open) b.click(); }, 180);
+});
 
 $("#refresh").addEventListener("click", () => invoke("refresh_quotas"));
 $("#settings").addEventListener("click", () => { close(); invoke("show_settings", { page: "usage" }); });
