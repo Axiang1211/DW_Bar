@@ -49,7 +49,7 @@ struct MixCell: Identifiable {
 
     var percentText: String {
         if offline { return String(localized: "斷線") }
-        return percent.map { "\(Int($0.rounded()))%" } ?? "–"
+        return percent.map { "\(Int($0.rounded()))%" } ?? agent?.balanceText ?? "–"
     }
 }
 

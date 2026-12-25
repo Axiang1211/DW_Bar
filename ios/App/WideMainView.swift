@@ -111,14 +111,16 @@ struct SidebarAIRow: View {
                     Text(verbatim: entry.displayName)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(verbatim: g.main.map { "\(Int($0.rounded()))%" } ?? "–")
+                    Text(verbatim: g.main.map { "\(Int($0.rounded()))%" } ?? slice.agent.balanceText ?? "–")
                         .font(.subheadline.weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(g.blocked ? Palette.muted : Palette.color(g.level))
+                        .foregroundStyle(slice.agent.balanceText != nil ? Palette.text : g.blocked ? Palette.muted : Palette.color(g.level))
                         .fixedSize()
                 }
-                QuotaBar(value: slice.agent.ok ? slice.agent.primaryWindow?.left(at: now) : nil,
-                         color: Palette.color(slice.agent.barLevel(at: now)), height: 6)
+                if slice.agent.balanceText == nil {
+                    QuotaBar(value: slice.agent.ok ? slice.agent.primaryWindow?.left(at: now) : nil,
+                             color: Palette.color(slice.agent.barLevel(at: now)), height: 6)
+                }
             }
         }
         .padding(.vertical, 2)

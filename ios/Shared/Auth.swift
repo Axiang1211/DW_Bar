@@ -51,24 +51,27 @@ struct TokenResponse: Decodable, Sendable {
     var account: AccountSummary
 }
 
-/// One Keychain item that holds the session.
+/// The Keychain items the app and the widget share: the session, and (2.0.11) the AI sign-ins
+/// made on this device (`PhoneAI`).
 enum Keychain {
-    private static let service = "app.dwbar.session"
-    private static let item = "session"
+    enum Item: String {
+        case session
+        case phoneAI = "ai"
+    }
 
-    private static func query(group: Bool) -> [String: Any] {
+    private static func query(_ item: Item, group: Bool) -> [String: Any] {
         var q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: item,
+            kSecAttrService as String: "app.dwbar.\(item.rawValue)",
+            kSecAttrAccount as String: item.rawValue,
         ]
         if group { q[kSecAttrAccessGroup as String] = AppConfig.appGroup }
         return q
     }
 
-    static func load() -> Data? {
+    static func load(_ item: Item = .session) -> Data? {
         for group in [true, false] {
-            var q = query(group: group)
+            var q = query(item, group: group)
             q[kSecReturnData as String] = true
             q[kSecMatchLimit as String] = kSecMatchLimitOne
             var out: CFTypeRef?
@@ -81,9 +84,9 @@ enum Keychain {
     }
 
     @discardableResult
-    static func save(_ data: Data) -> Bool {
+    static func save(_ data: Data, as item: Item = .session) -> Bool {
         for group in [true, false] {
-            let q = query(group: group)
+            let q = query(item, group: group)
             // Readable after the first unlock, so the widget can refresh on a locked phone.
             // Never synced to iCloud and never restored to another device.
             let attrs: [String: Any] = [
@@ -105,9 +108,9 @@ enum Keychain {
         return false
     }
 
-    static func delete() {
+    static func delete(_ item: Item = .session) {
         for group in [true, false] {
-            SecItemDelete(query(group: group) as CFDictionary)
+            SecItemDelete(query(item, group: group) as CFDictionary)
         }
     }
 }

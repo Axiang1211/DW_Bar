@@ -121,12 +121,14 @@ struct PercentLabel: View {
     var value: Double?
     var color: Color
     var style: Font.TextStyle = .title2
+    /// Shown instead of "–" when there is no percentage (an AI with a balance).
+    var instead: String? = nil
 
     var body: some View {
-        Text(verbatim: value.map { "\(Int($0.rounded()))%" } ?? "–")
+        Text(verbatim: value.map { "\(Int($0.rounded()))%" } ?? instead ?? "–")
             .font(.system(style, design: .rounded).weight(.heavy))
             .monospacedDigit()
-            .foregroundStyle(value == nil ? Palette.muted : color)
+            .foregroundStyle(value == nil ? (instead == nil ? Palette.muted : Palette.text) : color)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .fixedSize(horizontal: true, vertical: false)

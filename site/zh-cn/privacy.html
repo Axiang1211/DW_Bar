@@ -15,7 +15,7 @@
   <main class="legal"><div class="wrap">
     <p class="updated" style="margin:0 0 6px"><a href="/privacy">繁體中文</a> · <a href="/zh-cn/privacy">简体中文</a> · <a href="/en/privacy">English</a></p>
     <h1>隐私政策</h1>
-    <p class="updated">最后更新：2026 年 12 月 23 日</p>
+    <p class="updated">最后更新：2026 年 12 月 25 日</p>
     <p>本政策说明 Dreamsworld 梦翔之地（以下称“我们”）提供的 Windows / macOS 程序 DW Bar、iPhone / iPad App“DW Bar”，以及本网站 dwbar.app.dreamsworld.top，如何处理你的数据。简单来说：<b>没有登录 DW Bar 账号时，数据都留在你的设备上。你选择用 Google 或 Apple 登录后，各设备的 AI 用量、电量与蓝牙设备电量会上传到我们的服务器，让你登录的其他设备看得到；这些数据不再像旧版配对那样端到端加密，服务器在技术上可以读取。DW Bar 从不上传 AI 服务的密码、令牌、Cookie、提示词或对话。</b></p>
 
     <h2>1. DW Bar 在你电脑上保存的数据</h2>
@@ -23,6 +23,7 @@
       <li><b>设置</b>：位置、外观、语言、更新频率、关联了哪些 AI 等，存放在 <code>%LOCALAPPDATA%\DWBar\config.json</code>（macOS：<code>~/Library/Application Support/DWBar</code>）。</li>
       <li><b>日志</b>：程序事件与各 AI 的额度百分比，用来排查问题，存放在设置旁的 <code>logs</code> 文件夹，超过 1 MB 会自动轮替。日志不包含密码、登录凭据或对话内容。</li>
       <li><b>登录状态</b>：你在 DW Bar 内登录 AI 服务时，该网站的 Cookie 与网站数据会由系统网页组件（Microsoft Edge WebView2 / WebKit）存放在 DW Bar 专用的浏览器文件夹中，和你平常使用的浏览器分开。</li>
+      <li><b>DeepSeek API key（iPhone / iPad）</b>：你在 App 里用 DeepSeek 的 API key 登录时，key 只存在这台设备的钥匙串，余额也只存在这台设备。App 只把 key 发给 DeepSeek（api.deepseek.com）查余额，key 和余额都不会上传到我们的服务器。</li>
       <li><b>DW Bar 账号</b>：如果你登录 DW Bar 账号（第 4 节），这台设备会保存登录用的令牌，退出登录时删除。</li>
       <li>Microsoft Store 版会把同样的数据存放在应用自己的存储空间，卸载时由 Windows 一并删除。</li>
     </ul>
@@ -74,6 +75,7 @@
     <h2>8. 删除你的数据</h2>
     <ul>
       <li>在 DW Bar 设置 →“AI 账号”点“清除登录数据”，即可退出所有 AI 账号并删除保存的登录状态。</li>
+      <li>在 iPhone / iPad App 的“设置 → DeepSeek”点“退出 DeepSeek”、退出或删除 DW Bar 账号，都会删除存在这台设备的 API key 和余额。</li>
       <li>在 DW Bar 的账号设置点“退出登录”，会删除这台设备上传到服务器的数据；点“删除账号”，会立即删除整个 DW Bar 账号与所有设备的数据（第 4 节）。</li>
       <li>卸载 DW Bar 后，可以再删除 <code>%LOCALAPPDATA%\DWBar</code> 与 <code>%LOCALAPPDATA%\app.dwbar.desktop</code> 文件夹，移除所有本机数据。Microsoft Store 版卸载时会被完全删除。删除 iPhone / iPad App 会移除设备上的数据。</li>
       <li>错误反馈或其他数据想提前删除，请来信告诉我们。</li>

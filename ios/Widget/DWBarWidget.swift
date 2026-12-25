@@ -191,12 +191,14 @@ struct WidgetPercent: View {
     var value: Double?
     var size: CGFloat
     var color: Color
+    /// Shown instead of "–" when there is no percentage (an AI with a balance).
+    var instead: String? = nil
 
     var body: some View {
-        Text(verbatim: value.map { "\(Int($0.rounded()))%" } ?? "–")
+        Text(verbatim: value.map { "\(Int($0.rounded()))%" } ?? instead ?? "–")
             .font(.system(size: size, weight: .heavy, design: .rounded))
             .monospacedDigit()
-            .foregroundStyle(value == nil ? Palette.muted : color)
+            .foregroundStyle(value == nil ? (instead == nil ? Palette.muted : Palette.text) : color)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
     }
@@ -205,6 +207,7 @@ struct WidgetPercent: View {
 extension AISlice {
     /// "Claude/GPT · 5 小時" or "5 小時".
     func caption(_ q: QuotaKind) -> String {
+        if agent.balanceText != nil { return String(localized: "API 餘額") }
         let w = window(q)?.displayName ?? ""
         if let g = groupShort { return w.isEmpty ? g : "\(g) · \(w)" }
         return w
@@ -347,7 +350,7 @@ struct SmallNumberView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            BigPercent(value: value, size: 38, color: color)
+            BigPercent(value: value, size: 38, color: color, instead: slice.agent.balanceText)
             Text(verbatim: slice.caption(q))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Palette.secondaryText)
@@ -393,7 +396,7 @@ struct SmallRingView: View {
             QuotaRing(slice: slice, quota: q, now: now)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             WidgetPercent(value: slice.remaining(q == .both ? .fiveHour : q, at: now), size: 18,
-                          color: slice.color(q == .both ? .fiveHour : q, at: now))
+                          color: slice.color(q == .both ? .fiveHour : q, at: now), instead: slice.agent.balanceText)
         }
     }
 }
@@ -442,7 +445,7 @@ struct BarListView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                             Spacer(minLength: 2)
-                            WidgetPercent(value: s.remaining(options.quota, at: now), size: 12, color: s.color(options.quota, at: now))
+                            WidgetPercent(value: s.remaining(options.quota, at: now), size: 12, color: s.color(options.quota, at: now), instead: s.agent.balanceText)
                                 .fixedSize()
                         }
                         QuotaBar(value: s.remaining(options.quota, at: now), color: s.color(options.quota, at: now), height: 6)
@@ -483,15 +486,15 @@ struct MediumBarRow: View {
                     WeeklyBar(value: w.left(at: now), height: 3)
                 }
             }
-            WidgetPercent(value: value, size: 13, color: color)
-                .frame(width: 44, alignment: .trailing)
+            WidgetPercent(value: value, size: 13, color: color, instead: slice.agent.balanceText)
+                .frame(width: slice.agent.balanceText == nil ? 44 : 72, alignment: .trailing)
             ResetLabel(window: slice.window(q), now: now, style: options.reset, alignment: .trailing)
                 .font(.system(size: 10, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Palette.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .frame(width: 54, alignment: .trailing)
+                .frame(width: slice.agent.balanceText == nil ? 54 : 26, alignment: .trailing)
         }
     }
 }
@@ -513,7 +516,7 @@ struct CompactList: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 4)
-                    WidgetPercent(value: s.remaining(options.quota, at: now), size: 14, color: s.color(options.quota, at: now))
+                    WidgetPercent(value: s.remaining(options.quota, at: now), size: 14, color: s.color(options.quota, at: now), instead: s.agent.balanceText)
                         .fixedSize()
                 }
             }
@@ -568,7 +571,7 @@ struct RingCell: View {
         VStack(spacing: 4) {
             QuotaRing(slice: slice, quota: options.quota, now: now)
                 .frame(maxWidth: 70)
-            WidgetPercent(value: slice.remaining(shown, at: now), size: 14, color: slice.color(shown, at: now))
+            WidgetPercent(value: slice.remaining(shown, at: now), size: 14, color: slice.color(shown, at: now), instead: slice.agent.balanceText)
             Text(verbatim: slice.widgetName)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Palette.secondaryText)
@@ -606,7 +609,7 @@ struct LargeHero: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                BigPercent(value: value, size: 36, color: color)
+                BigPercent(value: value, size: 36, color: color, instead: slice.agent.balanceText)
                     .fixedSize()
             }
             QuotaBar(value: value, color: color, height: 10)
@@ -658,8 +661,8 @@ struct CircularView: View {
                     .padding(2)
             }
             VStack(spacing: -2) {
-                Text(verbatim: value.map { "\(Int($0.rounded()))" } ?? "–")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                Text(verbatim: value.map { "\(Int($0.rounded()))" } ?? slice.agent.balanceText ?? "–")
+                    .font(.system(size: slice.agent.balanceText == nil ? 16 : 11, weight: .heavy, design: .rounded))
                     .monospacedDigit()
                     .minimumScaleFactor(0.6)
                 Text(verbatim: String(slice.agent.name.prefix(3)))
@@ -688,7 +691,7 @@ struct RectangularView: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .lineLimit(1)
                             Spacer(minLength: 2)
-                            Text(verbatim: s.remaining(q, at: now).map { "\(Int($0.rounded()))%" } ?? "–")
+                            Text(verbatim: s.remaining(q, at: now).map { "\(Int($0.rounded()))%" } ?? s.agent.balanceText ?? "–")
                                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                                 .monospacedDigit()
                                 .fixedSize()
@@ -711,7 +714,7 @@ struct RectangularView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         Spacer(minLength: 2)
-                        Text(verbatim: s.remaining(q, at: now).map { "\(Int($0.rounded()))%" } ?? "–")
+                        Text(verbatim: s.remaining(q, at: now).map { "\(Int($0.rounded()))%" } ?? s.agent.balanceText ?? "–")
                             .font(.system(size: 15, weight: .heavy, design: .rounded))
                             .monospacedDigit()
                             .fixedSize()
@@ -738,7 +741,7 @@ struct InlineView: View {
 
     var body: some View {
         let q = options.quota
-        let pct = slice.remaining(q, at: now).map { "\(Int($0.rounded()))%" } ?? "–"
+        let pct = slice.remaining(q, at: now).map { "\(Int($0.rounded()))%" } ?? slice.agent.balanceText ?? "–"
         var text = "\(slice.widgetName) \(pct)"
         if let w = slice.window(q), let r = w.upcomingReset(at: now) {
             text += " · " + String(format: String(localized: "%@ 恢復"), Names.clock(r, now: now))
@@ -799,7 +802,7 @@ struct DualRingSmall: View {
             }
             DualRing(agent: slice.agent, now: now)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            WidgetPercent(value: g.main, size: 18, color: g.blocked ? Palette.muted : Palette.color(g.level))
+            WidgetPercent(value: g.main, size: 18, color: g.blocked ? Palette.muted : Palette.color(g.level), instead: slice.agent.balanceText)
         }
     }
 }

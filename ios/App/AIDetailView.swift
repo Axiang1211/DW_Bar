@@ -133,7 +133,16 @@ struct SliceCard: View {
             ForEach(Array(ordered.enumerated()), id: \.offset) { _, w in
                 WindowDetailRow(window: w, now: now)
             }
-            if slice.agent.windows.isEmpty {
+            if let balance = slice.agent.balanceText {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("API 餘額")
+                        .font(.body)
+                        .foregroundStyle(Palette.text)
+                    Spacer(minLength: 8)
+                    PercentLabel(value: nil, color: Palette.text, instead: balance)
+                }
+                .accessibilityElement(children: .combine)
+            } else if slice.agent.windows.isEmpty {
                 Text("沒有資料")
                     .font(.subheadline)
                     .foregroundStyle(Palette.muted)

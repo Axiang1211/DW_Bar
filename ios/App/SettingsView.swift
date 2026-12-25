@@ -21,6 +21,7 @@ struct SettingsView: View {
                 }
             } else {
                 accountSection
+                aiSection
                 devicesSection
             }
 
@@ -119,6 +120,28 @@ struct SettingsView: View {
             Text("帳號")
         } footer: {
             Text("在電腦和手機用同一個帳號登入，就能在這裡看到每台裝置。")
+        }
+    }
+
+    private var aiSection: some View {
+        Section {
+            NavigationLink {
+                DeepSeekView()
+            } label: {
+                LabeledContent {
+                    Text(verbatim: model.deepSeekLinked ? model.deepSeek?.balanceText ?? String(localized: "已登入") : String(localized: "未登入"))
+                } label: {
+                    Label {
+                        Text(verbatim: "DeepSeek")
+                    } icon: {
+                        Image(systemName: "key")
+                    }
+                }
+            }
+        } header: {
+            Text("在這台裝置登入 AI")
+        } footer: {
+            Text("用你的 API key 直接讀 DeepSeek 的餘額，不用開電腦。其他 AI 由電腦同步。")
         }
     }
 

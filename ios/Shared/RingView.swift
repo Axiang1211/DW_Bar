@@ -266,18 +266,20 @@ struct BigPercent: View {
     var dim = false
     /// The number's colour (default: the text colour).
     var color: Color? = nil
+    /// Shown instead of "–" when there is no percentage (an AI with a balance).
+    var instead: String? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 1) {
-            Text(verbatim: value.map { String(Int($0.rounded())) } ?? "–")
-                .font(.system(size: size, weight: .heavy, design: .rounded))
+            Text(verbatim: value.map { String(Int($0.rounded())) } ?? instead ?? "–")
+                .font(.system(size: value == nil && instead != nil ? size * 0.72 : size, weight: .heavy, design: .rounded))
             if value != nil {
                 Text(verbatim: "%")
                     .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
             }
         }
         .monospacedDigit()
-        .foregroundStyle(dim ? Palette.muted : (color ?? Palette.text))
+        .foregroundStyle(dim ? Palette.muted : (value == nil && instead != nil ? Palette.text : color ?? Palette.text))
         .lineLimit(1)
         .minimumScaleFactor(0.5)
     }

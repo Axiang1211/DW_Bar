@@ -71,6 +71,7 @@ final class CloudStore: @unchecked Sendable {
     func clearAccountData() {
         if let url = stateURL { try? FileManager.default.removeItem(at: url) }
         defaults.removeObject(forKey: "stateFetched")
+        PhoneAI.clearReading()
     }
 
     static func reloadWidgets() {
