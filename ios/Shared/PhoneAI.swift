@@ -173,7 +173,7 @@ enum DeepSeekAPI {
     }
 
     static func agent(ok: Bool, balance: String? = nil, notice: String? = nil) -> Agent {
-        Agent(agent: "deepseek", name: "DeepSeek", ok: ok, plan: "API", notice: notice,
+        Agent(agent: "deepseek", name: "DeepSeek", ok: ok, plan: nil, notice: notice,
               updated: Int(Date().timeIntervalSince1970), account: nil, windows: [], balance: balance)
     }
 
