@@ -453,7 +453,7 @@
 "手錶" = "Watch";
 "筆電" = "Laptop";
 
-/* DeepSeek 直接讀取 (2.0.11) */
+/* DeepSeek 直接讀取 (2.1.0) */
 "在這台裝置登入 AI" = "Sign in to an AI on this device";
 "用你的 API key 直接讀 DeepSeek 的餘額，不用開電腦。其他 AI 由電腦同步。" = "Reads your DeepSeek balance with your API key, no computer needed. The other AIs sync from your computer.";
 "在這台裝置登入 DeepSeek" = "Sign in to DeepSeek on this device";

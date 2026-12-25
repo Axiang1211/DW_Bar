@@ -51,7 +51,7 @@ struct TokenResponse: Decodable, Sendable {
     var account: AccountSummary
 }
 
-/// The Keychain items the app and the widget share: the session, and (2.0.11) the AI sign-ins
+/// The Keychain items the app and the widget share: the session, and (2.1.0) the AI sign-ins
 /// made on this device (`PhoneAI`).
 enum Keychain {
     enum Item: String {

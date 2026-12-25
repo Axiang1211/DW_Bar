@@ -1,6 +1,6 @@
 import Foundation
 
-/// AIs this iPhone or iPad reads by itself (2.0.11), without a computer running DW Bar.
+/// AIs this iPhone or iPad reads by itself (2.1.0), without a computer running DW Bar.
 ///
 /// Only services that offer an official way to do it belong here. DeepSeek does: its API's
 /// `GET /user/balance`, with a key the user made for their own account. The others have no such
