@@ -212,7 +212,7 @@ const D = {
   "帳號、所有裝置和上傳的資料會立即刪除，無法復原。每台裝置都會被登出。": ["The account, its devices and everything they uploaded are deleted right away. This can't be undone. Every device is signed out.", "账号、所有设备和上传的数据会立即删除，无法恢复。每台设备都会被退出登录。"],
   "錯誤回報": ["Error reports", "错误反馈"],
   "自動上傳錯誤報告": ["Send error reports automatically", "自动上传错误报告"],
-  "出問題時如果沒有回答「要回報這個問題嗎？」，就匿名上傳錯誤紀錄（不含 email 和帳號資料），幫助我們修正問題。": ["When you don't answer “Report this problem?”, the error log is sent anonymously (no email, no account details) to help fix it.", "出问题时如果没有回答“要反馈这个问题吗？”，就匿名上传错误日志（不含 email 和账号数据），帮助我们修正问题。"],
+  "出問題時如果沒有回答「要回報這個問題嗎？」，就自動上傳錯誤紀錄（不含 email，路徑裡的使用者名稱會先濾掉），幫助我們修正問題。按「不用」就不會上傳。": ["When you don't answer “Report this problem?”, the error log is sent (without your email, and with the user name taken out of file paths) to help fix it. Choose “No thanks” and nothing is sent.", "出问题时如果没有回答“要反馈这个问题吗？”，就自动上传错误日志（不含 email，路径里的用户名会先去掉），帮助我们修正问题。按“不用”就不会上传。"],
   "登入暫時無法使用": ["Sign-in isn't available right now", "登录暂时无法使用"],
   "連不到 DW Bar 伺服器，請檢查網路後再試一次。": ["Can't reach the DW Bar server. Check your connection and try again.", "连不上 DW Bar 服务器，请检查网络后再试一次。"],
   "等太久沒有完成登入，請再試一次。": ["Sign-in took too long. Please try again.", "等太久没有完成登录，请再试一次。"],
