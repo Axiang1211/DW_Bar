@@ -29,6 +29,10 @@ pub fn end_peek() {
 }
 
 pub fn start(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if !crate::mac::make_shared_folder() {
+        dwbar_core::log::write("link", "no shared folder");
+    }
     // On a Mac `dwbar://` is in Info.plist.
     #[cfg(any(windows, feature = "lint-win"))]
     if let Err(e) = dwbar_core::win::protocol::register(link::SCHEME, "DW Bar") {

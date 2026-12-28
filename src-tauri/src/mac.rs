@@ -6,7 +6,14 @@ use objc2_core_graphics::{
     kCGNullWindowID, kCGWindowAlpha, kCGWindowBounds, kCGWindowLayer, CGDisplayBounds, CGGetActiveDisplayList,
     CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption,
 };
+use objc2_foundation::{NSFileManager, NSString};
 use tauri::WebviewWindow;
+
+/// Have macOS make the folder of the App Group (`dwbar_core::link::GROUP`). DeskD writes in it,
+/// but from its sandbox it can't create the folder itself.
+pub fn make_shared_folder() -> bool {
+    NSFileManager::defaultManager().containerURLForSecurityApplicationGroupIdentifier(&NSString::from_str(dwbar_core::link::GROUP)).is_some()
+}
 
 /// On the screen without becoming the key window: the user keeps typing where they were.
 /// Runs on the UI thread.
