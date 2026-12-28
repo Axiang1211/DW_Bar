@@ -1,7 +1,6 @@
 //! DeskD on the same computer: keep `dwbar.json` current (see `dwbar_core::link`), and show the
 //! usage panel for a moment when DeskD asks (`dwbar://peek`), without taking the keyboard, and
-//! press its close button when DeskD's character does.
-//! Windows only for now.
+//! press its close button when DeskD's character does. Windows and macOS.
 use dwbar_core::{layout::Rect, link::{self, Peek, Status, Tracker}};
 use std::{sync::Mutex, time::Duration};
 use tauri::{AppHandle, Emitter, Manager};
@@ -30,6 +29,8 @@ pub fn end_peek() {
 }
 
 pub fn start(app: &AppHandle) {
+    // On a Mac `dwbar://` is in Info.plist.
+    #[cfg(any(windows, feature = "lint-win"))]
     if let Err(e) = dwbar_core::win::protocol::register(link::SCHEME, "DW Bar") {
         dwbar_core::log::write("link", &e);
     }
@@ -66,11 +67,15 @@ fn status(app: &AppHandle) -> Status {
     // As long as the panel itself keeps a number after failed reads (keep_good_readings).
     let max_age = (3 * s.config.refresh_minutes as i64 * 60).max(900);
     let ai = TRACKER.lock().unwrap().get_or_insert_with(Tracker::default).read(&s.quotas, max_age, now);
-    let door = s.placement.capsule.map(Into::into);
+    let door = s.placement.capsule.map(|r| units(r, s.placement.scale).into());
+    #[cfg(target_os = "macos")]
+    let fullscreen = crate::mac::fullscreen();
+    #[cfg(not(target_os = "macos"))]
+    let fullscreen = s.fullscreen;
     let at = crate::widgets::now_ms();
     // Where the panel is only matters just after it opened.
     let peek = LAST.lock().unwrap().filter(|p| at - p.at < 60_000);
-    Status { v: 1, at, fullscreen: s.fullscreen, ai, door, peek }
+    Status { v: 1, at, fullscreen, ai, door, peek }
 }
 
 fn save(status: &Status) {
@@ -90,7 +95,8 @@ fn tell(app: &AppHandle, peek: Peek) {
 fn look(app: &AppHandle, at: i64, hands: bool) -> Option<Peek> {
     let win = app.get_webview_window(PANEL)?;
     let r = rect(app)?;
-    let close = (*CLOSE.lock().unwrap()).zip(win.scale_factor().ok()).map(|(b, scale)| link::on_screen(b, (r.left, r.top), scale));
+    let scale = if POINTS { 1.0 } else { win.scale_factor().ok()? };
+    let close = (*CLOSE.lock().unwrap()).map(|b| link::on_screen(b, (r.left, r.top), scale));
     Some(Peek { at, panel: r.into(), close, open: true, hands })
 }
 
@@ -130,10 +136,13 @@ fn watch(app: &AppHandle) {
     let now = crate::widgets::now_ms;
     let at = now();
     let stay = Duration::from_millis(link::stay(at));
-    let cursor = || app.cursor_position().ok().map(|p| (p.x as i32, p.y as i32));
+    // Given in px of the primary screen.
+    let primary = if POINTS { app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor()) } else { 1.0 };
+    let cursor = || app.cursor_position().ok().map(|p| ((p.x / primary) as i32, (p.y / primary) as i32));
     let start = cursor();
     let mut quiet = Duration::ZERO;
     let mut asked = false;
+    let mut turned = 0;
     let over = |app: &AppHandle| {
         // The panel is gone, or the user's now.
         end_peek();
@@ -159,6 +168,10 @@ fn watch(app: &AppHandle) {
         if let Some(p) = look(app, at, hands) {
             tell(app, p);
         }
+        if let Some(by) = link::turned(now(), at).filter(|&by| !hands && by != turned) {
+            let _ = app.emit_to(PANEL, "panel-turn", by - turned);
+            turned = by;
+        }
         if !asked && !hands && link::pressed(now(), at) {
             asked = true;
             let _ = app.emit_to(PANEL, "panel-press-close", ());
@@ -174,8 +187,21 @@ fn watch(app: &AppHandle) {
     }
 }
 
+/// DeskD reads physical px on Windows and points on a Mac, where every screen has a scale of its
+/// own and px of two screens don't line up.
+const POINTS: bool = cfg!(target_os = "macos");
+
+/// A box in physical px of a screen with this scale, as DeskD reads it.
+fn units(r: Rect, scale: f64) -> Rect {
+    if !POINTS || scale <= 0.0 {
+        return r;
+    }
+    let pt = |v: i32| (v as f64 / scale).round() as i32;
+    Rect::new(pt(r.left), pt(r.top), pt(r.right), pt(r.bottom))
+}
+
 fn rect(app: &AppHandle) -> Option<Rect> {
     let win = app.get_webview_window(PANEL)?;
     let (p, z) = (win.outer_position().ok()?, win.outer_size().ok()?);
-    Some(Rect::new(p.x, p.y, p.x + z.width as i32, p.y + z.height as i32))
+    Some(units(Rect::new(p.x, p.y, p.x + z.width as i32, p.y + z.height as i32), win.scale_factor().ok()?))
 }

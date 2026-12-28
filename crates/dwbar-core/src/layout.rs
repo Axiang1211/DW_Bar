@@ -121,6 +121,17 @@ pub fn place(tb: &TaskbarInfo, slot: Slot, offset_x: i32, width: i32, height: i3
     Rect::new(x, y, x + width, y + height)
 }
 
+/// macOS: the front window (`front`, top-left origin, points) fills one of `screens`. In full
+/// screen a Mac with a notch leaves the strip beside the camera free; with the menu bar on that
+/// screen (`bar`) it is only a large window.
+pub fn fills_screen(front: &Rect, screens: &[(Rect, bool)]) -> bool {
+    const NOTCH: i32 = 44;
+    screens.iter().any(|(s, bar)| {
+        let wide = front.left <= s.left + 1 && front.right >= s.right - 1 && front.bottom >= s.bottom - 1;
+        wide && (front.top <= s.top + 1 || (!bar && front.top <= s.top + NOTCH))
+    })
+}
+
 /// Thickness of the floating HUD in logical px (its height, or width when vertical).
 pub const HUD_THICKNESS: f64 = 44.0;
 /// Logical px between the floating HUD and the screen edge.
@@ -274,6 +285,18 @@ mod tests {
         // left-edge HUD → to the right
         let r = place_tip(&Rect::new(12, 500, 56, 544), &screen, TipSide::Right, 8, 260, 150);
         assert_eq!((r.left, r.top), (64, 447));
+    }
+
+    #[test]
+    fn full_screen_on_a_mac() {
+        let screen = Rect::new(0, 0, 1512, 982);
+        assert!(fills_screen(&screen, &[(screen, true)]));
+        let below_notch = Rect::new(0, 38, 1512, 982);
+        assert!(fills_screen(&below_notch, &[(screen, false)]));
+        assert!(!fills_screen(&below_notch, &[(screen, true)])); // zoomed under the menu bar
+        assert!(!fills_screen(&Rect::new(0, 0, 1000, 982), &[(screen, false)]));
+        let second = Rect::new(-1920, 0, 0, 1080);
+        assert!(fills_screen(&second, &[(screen, true), (second, false)]));
     }
 
     #[test]

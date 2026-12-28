@@ -167,6 +167,10 @@ function reportClose() {
   invoke("panel_close_button", { button: seen ? [panel.offsetLeft + x, panel.offsetTop + y, b.width / k, b.height / k] : null });
 }
 $("#panel").addEventListener("scroll", () => open && reportClose(), { passive: true });
+// On a Mac DeskD's character flips through the list: as far as that many notches of a mouse wheel.
+listen("panel-turn", (e) => {
+  if (open && !widgetId) $("#panel").scrollBy({ top: e.payload * 100, behavior: "smooth" });
+});
 // DeskD pressed it: show it going down, then really click it.
 listen("panel-press-close", () => {
   if (!open || widgetId) return;
