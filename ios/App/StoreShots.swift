@@ -13,7 +13,7 @@ enum StoreShots {
         guard on else { return }
         CloudStore.shared.isDemo = true
         ToolsFile.save(doc())
-        if UserDefaults.standard.bool(forKey: "dwrender") { render() }
+        if UserDefaults.standard.bool(forKey: "dwrender") { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { MainActor.assumeIsolated { render() } } }
     }
 
     static func doc() -> ToolsDoc {
@@ -37,6 +37,7 @@ enum StoreShots {
     @MainActor static func render() {
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let now = Date()
+        var log: [String] = []
         func opts(_ mode: ShowMode, _ style: WidgetStyle, _ quota: QuotaKind = .fiveHour) -> UsageOptions {
             var o = UsageOptions(); o.mode = mode; o.style = style; o.quota = quota; return o
         }
@@ -57,8 +58,8 @@ enum StoreShots {
                     .environment(\.colorScheme, scheme))
                 r.scale = 4
                 r.isOpaque = false
-                guard let png = r.uiImage?.pngData() else { print("no image \(name)"); return }
-                try? png.write(to: dir.appendingPathComponent("\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                guard let png = r.uiImage?.pngData() else { log.append("no image \(name)"); return }
+                do { try png.write(to: dir.appendingPathComponent("\(name)-\(scheme == .dark ? "dark" : "light").png")); log.append("\(name) \(png.count)") } catch { log.append("\(name) \(error)") }
             }
         }
         let feed = WidgetLoader.sample
@@ -76,7 +77,7 @@ enum StoreShots {
         put("progress-small", .systemSmall, ProgressWidgetView(entry: tool("w_s7")))
         put("code-small", .systemSmall, CodeWidgetView(entry: tool("w_s5")))
         put("board-large", .systemLarge, BoardWidgetView(entry: BoardProvider.sample()))
-        try? Data("done".utf8).write(to: dir.appendingPathComponent("render.txt"))
+        try? Data(log.joined(separator: "\n").utf8).write(to: dir.appendingPathComponent("render.txt"))
     }
 }
 

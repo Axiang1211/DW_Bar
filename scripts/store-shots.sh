@@ -42,12 +42,14 @@ pages() { # prefix, extra arguments
 # iPhone, large
 fresh '^iPhone \d+ Pro Max$' iOS "$APP"
 lang=zh-Hant; go; sleep 15
-for lang in zh-Hant en zh-Hans; do pages phone
+for lang in zh-Hant en zh-Hans; do
   for ap in light dark; do xcrun simctl ui "$device" appearance $ap; sleep 1; D="$(xcrun simctl get_app_container "$device" $ID data)/Documents"; rm -f "$D"/*
     go -dwrender YES; for _ in $(seq 30); do [ -f "$D/render.txt" ] && break; sleep 1; done
+    echo "== $lang $ap"; ls -la "$D" | head -20; cat "$D/render.txt"; echo
     for f in "$D"/*.png; do [ -f "$f" ] && cp "$f" "$OUT/w-$lang-$(basename "$f")"; done; done
-  emit "phone-*.png"; emit "w-*.png" png
+  emit "w-*.png" png
 done
+echo ALLDONE; exit 0
 xcrun simctl shutdown "$device"
 # iPad 13", landscape
 fresh '^iPad Pro 13' iOS "$APP"
