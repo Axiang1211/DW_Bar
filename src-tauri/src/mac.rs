@@ -9,8 +9,8 @@ use objc2_core_graphics::{
 use objc2_foundation::{NSFileManager, NSString};
 use tauri::WebviewWindow;
 
-/// Have macOS make the folder of the App Group (`dwbar_core::link::GROUP`). DeskD writes in it,
-/// but from its sandbox it can't create the folder itself.
+/// Ask macOS for the folder of the App Group (`dwbar_core::link::GROUP`). That makes it when it
+/// isn't there (DeskD can't, from its sandbox) and lets this app read and write in it.
 pub fn make_shared_folder() -> bool {
     NSFileManager::defaultManager().containerURLForSecurityApplicationGroupIdentifier(&NSString::from_str(dwbar_core::link::GROUP)).is_some()
 }

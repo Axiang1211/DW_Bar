@@ -8,6 +8,14 @@ let focusAgent = null;
 let open = false; // only an open panel may resize / show its window
 let widgetId = null; // the 小工具 popover shows this widget instead of the AI cards
 
+/** At the next frame. A hidden window on a Mac may get none, and measuring this page is what
+    shows its window: then a moment later. */
+function soon(f) {
+  let done = false;
+  const go = () => { if (!done) { done = true; f(); } };
+  requestAnimationFrame(go);
+  setTimeout(go, 100);
+}
 function close() {
   open = false;
   invoke("hide_panel");
@@ -117,7 +125,7 @@ function render() {
     applyMaterial(state.config.material, { theme: state.config.theme, blur: true, platform: state.platform, round: state.round_corners });
     renderWidget();
     if (open) {
-      requestAnimationFrame(() => {
+      soon(() => {
         const w = $("#wrap");
         invoke("panel_resize", { width: Math.ceil(w.offsetWidth), height: Math.ceil(w.offsetHeight) });
       });
@@ -148,7 +156,7 @@ function render() {
     $("#foot").textContent = t("每 {n} 分鐘自動更新", { n: state.config.refresh_minutes });
   }
   if (!open) return;
-  requestAnimationFrame(() => {
+  soon(() => {
     const w = $("#wrap");
     invoke("panel_resize", { width: Math.ceil(w.offsetWidth), height: Math.ceil(w.offsetHeight) });
     reportClose();

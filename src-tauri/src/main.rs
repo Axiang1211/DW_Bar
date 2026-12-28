@@ -994,7 +994,8 @@ fn main() {
         #[cfg(target_os = "macos")]
         if let RunEvent::Opened { urls } = &event {
             if urls.iter().any(|u| u.as_str().starts_with(dwbar_core::link::PEEK_URL)) {
-                link::peek(app);
+                let app = app.clone();
+                off_ui_thread(move || link::peek(&app));
             }
         }
         if let RunEvent::ExitRequested { code, api, .. } = event {
