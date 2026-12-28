@@ -30,6 +30,10 @@ struct OverviewView: View {
             }
         }
         .refreshable { await Task { await model.refresh() }.value }
+        .task {
+            guard let a = StoreShots.detail, let e = model.entries.first(where: { $0.agent.agent == a }), showsAccountButton else { return }
+            if UIDevice.current.userInterfaceIdiom == .phone, UIScreen.main.bounds.width < 600 { detail = DetailRef(id: e.id) }
+        }
         .sheet(item: $detail) { ref in
             AIDetailSheet(entryId: ref.id)
                 .environmentObject(model)

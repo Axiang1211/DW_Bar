@@ -28,6 +28,7 @@ targets:
     sources:
       - App
       - Shared
+      - PreviewWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.dwbar.ios

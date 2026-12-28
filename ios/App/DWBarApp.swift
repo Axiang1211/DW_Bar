@@ -13,6 +13,7 @@ struct DWBarApp: App {
 
     init() {
         // Here and not in a view: the watch can start the app in the background, without a window.
+        StoreShots.prepare()
         PhoneLink.shared.start()
     }
 
@@ -97,6 +98,9 @@ final class AppModel: ObservableObject {
             phase = .demo
             state = .demo()
             lastFetch = Date()
+        }
+        if StoreShots.on {
+            tab = ["devices": .devices, "widgets": .widgets, "settings": .settings][StoreShots.tab] ?? .overview
         }
         localBattery = DeviceUploader.battery()
         bluetoothAccess = Self.readBluetoothAccess()

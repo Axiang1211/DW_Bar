@@ -700,46 +700,48 @@ extension CloudState {
                                resets_at: hours.map { t + Int($0 * 3600) })
         }
         let cg = "Claude and GPT models", gm = "Gemini models"
+        let lang = Locale.preferredLanguages.first ?? "zh-Hant"
+        func say(_ hant: String, _ hans: String, _ en: String) -> String { lang.hasPrefix("en") ? en : lang.hasPrefix("zh-Hans") ? hans : hant }
         let mac = DeviceInfo(
-            id: "demo-mac", name: "Mac mini", os: "macos", kind: "computer", app_version: "2.0.1",
-            updated: t - 120, online: true,
+            id: "demo-mac", name: "MacBook Pro", os: "macos", kind: "computer", app_version: "2.1.0",
+            updated: t - 40, online: true,
             snapshot: DeviceSnapshot(
-                v: 2, at: t - 120, battery: nil,
+                v: 2, at: t - 40, battery: Battery(percent: 88, charging: true),
                 agents: [
-                    Agent(agent: "antigravity", name: "Antigravity", ok: true, plan: "Pro", notice: nil, updated: t - 120,
+                    Agent(agent: "claude", name: "Claude", ok: true, plan: "Max", notice: nil, updated: t - 40,
+                          account: "c3d4e5f60718293a", windows: [w("five_hour", 28, 2.24), w("week", 42, 90)]),
+                    Agent(agent: "codex", name: "Codex", ok: true, plan: "Plus", notice: nil, updated: t - 40,
+                          account: "b2c3d4e5f6071829", windows: [w("five_hour", 62, 1.4), w("week", 36, 70)]),
+                    Agent(agent: "gemini", name: "Gemini", ok: true, plan: "Pro", notice: nil, updated: t - 40,
+                          account: "d4e5f60718293a4b", windows: [w("five_hour", 86, 0.8), w("week", 53, 69)]),
+                    Agent(agent: "antigravity", name: "Antigravity", ok: true, plan: "Pro", notice: nil, updated: t - 40,
                           account: "a1b2c3d4e5f60718",
-                          windows: [w("five_hour", 81, 3.4, group: cg), w("week", 20, 163, group: cg),
-                                    w("five_hour", 0, nil, group: gm), w("week", 0, 163, group: gm)]),
-                    Agent(agent: "codex", name: "Codex", ok: true, plan: "Plus", notice: nil, updated: t - 120,
-                          account: "b2c3d4e5f6071829", windows: [w("five_hour", 0, 5), w("week", 12, 70)]),
-                    Agent(agent: "claude", name: "Claude", ok: true, plan: "Pro", notice: nil, updated: t - 120,
-                          account: "c3d4e5f60718293a", windows: [w("five_hour", 0, 4.4), w("week", 8, 99)]),
-                    Agent(agent: "gemini", name: "Gemini", ok: true, plan: "Pro", notice: nil, updated: t - 120,
-                          account: "d4e5f60718293a4b", windows: [w("five_hour", 0, 4.9), w("week", 2, 69)]),
+                          windows: [w("five_hour", 12, 3.4, group: cg), w("week", 20, 120, group: cg),
+                                    w("five_hour", 9, 3.4, group: gm), w("week", 31, 120, group: gm)]),
                 ],
                 bluetooth: [
                     BluetoothDevice(id: "bt:demo01", name: "AirPods Pro", kind: "headphones", percent: 80, charging: false),
                     BluetoothDevice(id: "bt:demo02", name: "Magic Mouse", kind: "mouse", percent: 45, charging: false),
                 ]))
         let pc = DeviceInfo(
-            id: "demo-pc", name: "ThinkPad", os: "windows", kind: "computer", app_version: "2.0.1",
-            updated: t - 7200, online: false,
+            id: "demo-pc", name: say("Windows 筆電", "Windows 笔记本", "Windows laptop"), os: "windows", kind: "computer", app_version: "2.1.0",
+            updated: t - 55, online: true,
             snapshot: DeviceSnapshot(
-                v: 2, at: t - 7200, battery: Battery(percent: 76, charging: false),
+                v: 2, at: t - 55, battery: Battery(percent: 76, charging: false),
                 agents: [
-                    Agent(agent: "claude", name: "Claude", ok: true, plan: "Pro", notice: nil, updated: t - 7200,
-                          account: "c3d4e5f60718293a", windows: [w("five_hour", 30, 2), w("week", 10, 97)]),
+                    Agent(agent: "claude", name: "Claude", ok: true, plan: "Max", notice: nil, updated: t - 55,
+                          account: "c3d4e5f60718293a", windows: [w("five_hour", 28, 2.24), w("week", 42, 90)]),
                 ],
                 bluetooth: [
-                    BluetoothDevice(id: "bt:demo03", name: "WH-1000XM5", kind: "headphones", percent: 60, charging: false),
-                    BluetoothDevice(id: "bt:demo04", name: "MX Keys", kind: "keyboard", percent: 12, charging: false),
+                    BluetoothDevice(id: "bt:demo03", name: say("藍牙耳機", "蓝牙耳机", "Headphones"), kind: "headphones", percent: 60, charging: false),
+                    BluetoothDevice(id: "bt:demo04", name: say("藍牙鍵盤", "蓝牙键盘", "Keyboard"), kind: "keyboard", percent: 12, charging: false),
                 ]))
         let pad = DeviceInfo(
-            id: "demo-ipad", name: "iPad", os: "ios", kind: "phone", app_version: "2.0.7",
-            updated: t - 1500, online: true,
+            id: "demo-ipad", name: UserDefaults.standard.bool(forKey: "dwpad") ? "iPhone" : "iPad", os: "ios", kind: "phone", app_version: "2.1.0",
+            updated: t - 90, online: true,
             snapshot: DeviceSnapshot(
-                v: 2, at: t - 1500, battery: Battery(percent: 64, charging: true), agents: [],
-                bluetooth: [BluetoothDevice(id: "bt:demo05", name: "Magic Keyboard", kind: "keyboard", percent: 88, charging: false)]))
+                v: 2, at: t - 90, battery: Battery(percent: 64, charging: true), agents: [],
+                bluetooth: []))
         return CloudState(now: t, devices: [mac, pc, pad])
     }
 }

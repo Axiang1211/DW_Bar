@@ -239,7 +239,7 @@ struct ToolsView: View {
     @ViewBuilder
     private var footer: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if model.isDemo {
+            if model.isDemo && !StoreShots.on {
                 Text("示範模式：小工具只存在這支 iPhone，登入後會和電腦同步。")
             } else {
                 Text("登入同一個帳號的 Windows、Mac 和 iPhone 共用這份清單。")

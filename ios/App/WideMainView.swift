@@ -48,7 +48,10 @@ struct WideMainView: View {
                 detail
             }
         }
-        .onAppear { selection = item(for: model.tab) }
+        .onAppear {
+            selection = item(for: model.tab)
+            if let a = StoreShots.detail, let e = model.entries.first(where: { $0.agent.agent == a }) { selection = .ai(e.id) }
+        }
         .onChange(of: model.tab) { _, tab in
             // The account button on 總覽 asks for 設定.
             if selection != item(for: tab) { selection = item(for: tab) }

@@ -30,6 +30,7 @@ enum DeviceUploader {
 
     @MainActor
     static func battery() -> Battery? {
+        if UserDefaults.standard.bool(forKey: "dwstore") { return Battery(percent: 82, charging: false) }
         #if os(watchOS)
         let d = WKInterfaceDevice.current()
         #else

@@ -19,7 +19,7 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if model.isDemo { DemoBanner() }
+            if model.isDemo && !StoreShots.on { DemoBanner() }
         }
         .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button("好") { model.notice = nil }
