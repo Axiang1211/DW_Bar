@@ -8,6 +8,14 @@ let focusAgent = null;
 let open = false; // only an open panel may resize / show its window
 let widgetId = null; // the 小工具 popover shows this widget instead of the AI cards
 
+/** At the next frame. A hidden window on a Mac may get none, and measuring this page is what
+    shows its window: then a moment later. */
+function soon(f) {
+  let done = false;
+  const go = () => { if (!done) { done = true; f(); } };
+  requestAnimationFrame(go);
+  setTimeout(go, 100);
+}
 function close() {
   open = false;
   invoke("hide_panel");
@@ -116,7 +124,7 @@ function render() {
     applyMaterial(state.config.material, { theme: state.config.theme, blur: true, platform: state.platform, round: state.round_corners });
     renderWidget();
     if (open) {
-      requestAnimationFrame(() => {
+      soon(() => {
         const w = $("#wrap");
         invoke("panel_resize", { width: Math.ceil(w.offsetWidth), height: Math.ceil(w.offsetHeight) });
       });
@@ -147,7 +155,7 @@ function render() {
     $("#foot").textContent = t("每 {n} 分鐘自動更新", { n: state.config.refresh_minutes });
   }
   if (!open) return;
-  requestAnimationFrame(() => {
+  soon(() => {
     const w = $("#wrap");
     invoke("panel_resize", { width: Math.ceil(w.offsetWidth), height: Math.ceil(w.offsetHeight) });
     reportClose();
@@ -166,6 +174,10 @@ function reportClose() {
   invoke("panel_close_button", { button: seen ? [panel.offsetLeft + x, panel.offsetTop + y, b.width / k, b.height / k] : null });
 }
 $("#panel").addEventListener("scroll", () => open && reportClose(), { passive: true });
+// On a Mac DeskD's character flips through the list: as far as that many notches of a mouse wheel.
+listen("panel-turn", (e) => {
+  if (open && !widgetId) $("#panel").scrollBy({ top: e.payload * 100, behavior: "smooth" });
+});
 // DeskD pressed it: show it going down, then really click it.
 listen("panel-press-close", () => {
   if (!open || widgetId) return;

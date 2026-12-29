@@ -56,6 +56,7 @@
     },
     "macOS": {
       "minimumSystemVersion": "11.0",
+      "entitlements": "macos/DWBar.entitlements",
       "signingIdentity": "-"
     },
     "createUpdaterArtifacts": true

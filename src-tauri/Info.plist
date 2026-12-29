@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the app's Info.plist by Tauri. -->
+<plist version="1.0">
+<dict>
+  <!-- dwbar://peek: DeskD asks DW Bar to show the usage panel (src/link.rs) -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>app.dwbar.desktop</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>dwbar</string>
+      </array>
+    </dict>
+  </array>
+  <!-- Tells DeskD that this version answers -->
+  <key>DreamsworldLink</key>
+  <true/>
+</dict>
+</plist>

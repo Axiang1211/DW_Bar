@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The folder shared with DeskD and CopyC: only how much each AI has left (crates/dwbar-core/src/link.rs).
+     A group that starts with the Team ID needs no provisioning profile. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>F3GFHJP3CN.top.dreamsworld.link</string>
+  </array>
+</dict>
+</plist>
