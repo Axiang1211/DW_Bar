@@ -10,6 +10,10 @@
 //! DeskD's character walks there and writes `press` into `deskd.json`; DW Bar then presses that
 //! very button. Not while the user is on the panel, and not when the panel was theirs already.
 //! (Not `%LOCALAPPDATA%`: Windows gives every Store app a private copy of it.)
+//!
+//! On a Mac the files are in the folder the three apps share as an App Group (`GROUP`): DeskD
+//! runs in the App Store sandbox and can't reach the home folder. DeskD can't scroll another
+//! app's window from there either, so it writes `turn` and DW Bar moves its own list.
 use crate::{
     layout::Rect,
     quota::{Period, Reading, Window},
@@ -42,7 +46,10 @@ pub struct Ai {
     pub refilled_at: Option<i64>,
 }
 
-/// A box on the screen, in physical px.
+/// The App Group of DeskD, CopyC and DW Bar on a Mac, as in src-tauri/macos/DWBar.entitlements.
+pub const GROUP: &str = "F3GFHJP3CN.top.dreamsworld.link";
+
+/// A box on the screen: physical px on Windows, points on a Mac.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Spot {
     pub x: i32,
@@ -154,8 +161,12 @@ fn summary(q: &Reading, now: i64) -> Option<Ai> {
 }
 
 fn dir() -> Option<PathBuf> {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
-    Some(PathBuf::from(home).join(".dreamsworld"))
+    let home = PathBuf::from(std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?);
+    Some(if cfg!(target_os = "macos") {
+        home.join("Library/Group Containers").join(GROUP).join("apps")
+    } else {
+        home.join(".dreamsworld")
+    })
 }
 
 /// DeskD renews its permit every minute; one older than this (ms) no longer counts.
@@ -170,6 +181,8 @@ struct Permit {
     closes: bool,
     #[serde(default)]
     press: Option<Press>,
+    #[serde(default)]
+    turn: Option<Turn>,
 }
 
 /// Whose close button DeskD pressed, and when.
@@ -177,6 +190,15 @@ struct Permit {
 struct Press {
     app: String,
     at: i64,
+}
+
+/// DeskD's character flips through the list (Mac): how far down it is from where this panel
+/// opened, in notches of a mouse wheel. A total, so nothing is lost when a write is missed.
+#[derive(Deserialize)]
+struct Turn {
+    app: String,
+    at: i64,
+    by: i32,
 }
 
 /// Unreadable, old or switched off: none.
@@ -205,6 +227,14 @@ pub fn pressed(now: i64, since: i64) -> bool {
 }
 fn pressed_in(dir: &Path, now: i64, since: i64) -> bool {
     permit(dir, now).and_then(|p| p.press).is_some_and(|p| p.app == "dwbar" && p.at >= since)
+}
+
+/// How far DeskD has turned the list of the panel opened at `since`.
+pub fn turned(now: i64, since: i64) -> Option<i32> {
+    dir().and_then(|d| turned_in(&d, now, since))
+}
+fn turned_in(dir: &Path, now: i64, since: i64) -> Option<i32> {
+    permit(dir, now).and_then(|p| p.turn).filter(|t| t.app == "dwbar" && t.at >= since).map(|t| t.by.clamp(-50, 50))
 }
 
 /// DeskD is running and its link is switched on (`now` in Unix ms).
@@ -368,6 +398,20 @@ mod tests {
         assert!(!pressed_in(&dir, 1_000_600, 1_000_501)); // that was the last panel
         say(r#","press":{"app":"copyc","at":1000500}"#);
         assert!(!pressed_in(&dir, 1_000_600, 0));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn turns_only_its_own_list_of_this_panel() {
+        let dir = folder("turn");
+        let say = |extra: &str| std::fs::write(dir.join("deskd.json"), format!(r#"{{"v":1,"at":1000000,"share":true{extra}}}"#)).unwrap();
+        say("");
+        assert_eq!(turned_in(&dir, 1_000_000, 0), None);
+        say(r#","turn":{"app":"dwbar","at":1000500,"by":4}"#);
+        assert_eq!(turned_in(&dir, 1_000_600, 1_000_200), Some(4));
+        assert_eq!(turned_in(&dir, 1_000_600, 1_000_501), None); // that was the last panel
+        say(r#","turn":{"app":"copyc","at":1000500,"by":4}"#);
+        assert_eq!(turned_in(&dir, 1_000_600, 0), None);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

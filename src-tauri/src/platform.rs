@@ -334,6 +334,16 @@ pub fn show_panel(app: &AppHandle, w_logical: f64, h_logical: f64) {
         let rect = layout::place_tip(&anchor, &screen, side, (10.0 * scale).round() as i32, w, h);
         let _ = win.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
         let _ = win.set_position(tauri::PhysicalPosition::new(rect.left, rect.top));
+        // DeskD is having a look: on the screen, but the keyboard stays where it was.
+        if crate::link::peeking() {
+            let first = !win.is_visible().unwrap_or(false);
+            #[cfg(target_os = "macos")]
+            crate::mac::show_quietly(&win);
+            #[cfg(not(target_os = "macos"))]
+            let _ = win.show();
+            crate::link::shown(app, first);
+            return;
+        }
     }
     let _ = win.show();
     let _ = win.set_focus();

@@ -421,7 +421,7 @@ pub async fn fetch_state(app: &AppHandle) {
     }
 }
 
-/// The usage panel opened: show the other devices as they are now.
+/// The usage panel opened, or 立即更新: show the other devices as they are now.
 pub fn panel_opened(app: &AppHandle) {
     if signed_in() && now() - LAST_STATE.load(Ordering::SeqCst) >= STATE_ON_OPEN_SECS {
         let app = app.clone();

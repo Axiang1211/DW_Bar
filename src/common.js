@@ -101,6 +101,12 @@ export function agoText(unix) {
   return t("{n} 天前", { n: Math.floor(s / 86400) });
 }
 
+/** "來自 Mac mini · 5 分鐘前" under numbers another computer of the account read. */
+export function fromText(q) {
+  const names = q.remote ? q.sources || [] : q.device ? [q.device] : [];
+  return names.length || q.remote ? `${t("來自 {device}", { device: names.join(t("、")) })} · ${agoText(q.updated)}` : "";
+}
+
 /** "還有 2 小時 14 分" */
 export function untilText(unix) {
   if (!unix) return "";
@@ -365,6 +371,7 @@ export function tooltip(reading) {
     const reset = resetPassed(w) ? t("（已重置）") : w.resets_at ? t("（{time} 重置）", { time: resetText(w.resets_at) }) : "";
     lines.push(`${windowLabel(w)}　${t("剩 {n}%", { n: Math.round(r) })}${reset}`);
   }
+  if (reading.device) lines.push(fromText(reading));
   if (reading.plan) lines.push(`${t("方案")}　${reading.plan}`);
   if (reading.balance) lines.push(`${t("餘額")}　${tb(reading.balance)}`);
   return lines.join("\n");

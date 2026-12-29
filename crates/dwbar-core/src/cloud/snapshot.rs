@@ -25,6 +25,11 @@ pub fn period(p: Period) -> &'static str {
     }
 }
 
+/// The other way round, for a snapshot read back.
+pub fn period_from(s: &str) -> Period {
+    [Period::FiveHour, Period::Day, Period::Week, Period::Month].into_iter().find(|p| period(*p) == s).unwrap_or(Period::Other)
+}
+
 /// `sha256(accountId + ':' + lower(email))`, first 16 hex; `None` without an email.
 pub fn account_hash(account_id: &str, email: Option<&str>) -> Option<String> {
     let email = email.map(str::trim).filter(|e| e.contains('@'))?.to_lowercase();

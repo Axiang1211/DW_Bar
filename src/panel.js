@@ -1,4 +1,4 @@
-import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile, windowLabel, agoText, batteryLevel } from "./common.js";
+import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile, windowLabel, agoText, fromText, batteryLevel } from "./common.js";
 import { applyMaterial } from "./material.js";
 import { GLYPHS } from "./bar.js";
 import { cardHTML, findWidget, codeOf, copyCodeImage, widgetName } from "./widgets.js";
@@ -8,6 +8,14 @@ let focusAgent = null;
 let open = false; // only an open panel may resize / show its window
 let widgetId = null; // the 小工具 popover shows this widget instead of the AI cards
 
+/** At the next frame. A hidden window on a Mac may get none, and measuring this page is what
+    shows its window: then a moment later. */
+function soon(f) {
+  let done = false;
+  const go = () => { if (!done) { done = true; f(); } };
+  requestAnimationFrame(go);
+  setTimeout(go, 100);
+}
 function close() {
   open = false;
   invoke("hide_panel");
@@ -47,9 +55,8 @@ function card(q) {
     const act = a.local ? `<div class="mc-act"><button class="btn" data-refresh>${t("重新偵測")}</button></div>` : `<div class="mc-act"><button class="btn" data-connect="${q.agent}">${q.connected ? t("重新登入") : t("連結帳號")}</button></div>`;
     body = `<div class="mc-note">${esc(tb(q.notice) || t("沒有資料"))}</div>${act}`;
   }
-  const from = q.remote
-    ? `<div class="mc-from">${esc(t("來自 {device}", { device: (q.sources || []).join(t("、")) }))} · ${esc(agoText(q.updated))}</div>`
-    : "";
+  const where = fromText(q);
+  const from = where ? `<div class="mc-from">${esc(where)}</div>` : "";
   return `<article class="mc${q.agent === focusAgent && !q.remote ? " focus" : ""}${q.remote ? " remote" : ""}">
     <div class="mc-top">${aiTile(q.agent)}<span class="mc-name">${esc(q.name)}</span>${q.plan ? `<span class="chip">${esc(q.plan)}</span>` : ""}<span class="grow"></span>${num}</div>
     ${from}${body}</article>`;
@@ -117,7 +124,7 @@ function render() {
     applyMaterial(state.config.material, { theme: state.config.theme, blur: true, platform: state.platform, round: state.round_corners });
     renderWidget();
     if (open) {
-      requestAnimationFrame(() => {
+      soon(() => {
         const w = $("#wrap");
         invoke("panel_resize", { width: Math.ceil(w.offsetWidth), height: Math.ceil(w.offsetHeight) });
       });
@@ -148,7 +155,7 @@ function render() {
     $("#foot").textContent = t("每 {n} 分鐘自動更新", { n: state.config.refresh_minutes });
   }
   if (!open) return;
-  requestAnimationFrame(() => {
+  soon(() => {
     const w = $("#wrap");
     invoke("panel_resize", { width: Math.ceil(w.offsetWidth), height: Math.ceil(w.offsetHeight) });
     reportClose();
@@ -167,6 +174,10 @@ function reportClose() {
   invoke("panel_close_button", { button: seen ? [panel.offsetLeft + x, panel.offsetTop + y, b.width / k, b.height / k] : null });
 }
 $("#panel").addEventListener("scroll", () => open && reportClose(), { passive: true });
+// On a Mac DeskD's character flips through the list: as far as that many notches of a mouse wheel.
+listen("panel-turn", (e) => {
+  if (open && !widgetId) $("#panel").scrollBy({ top: e.payload * 100, behavior: "smooth" });
+});
 // DeskD pressed it: show it going down, then really click it.
 listen("panel-press-close", () => {
   if (!open || widgetId) return;

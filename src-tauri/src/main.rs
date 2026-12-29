@@ -5,8 +5,9 @@ mod accounts;
 mod cards;
 mod cloud;
 mod i18n;
-#[cfg(any(windows, feature = "lint-win"))]
 mod link;
+#[cfg(target_os = "macos")]
+mod mac;
 mod platform;
 mod pods;
 mod report;
@@ -568,6 +569,7 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
 #[tauri::command]
 async fn refresh_quotas(app: AppHandle) {
     request_refresh(&app);
+    cloud::panel_opened(&app); // and what the other computers read by now
 }
 
 // ───────────────────────── DW Bar account ─────────────────────────
@@ -696,7 +698,6 @@ static PANEL_AGENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(Non
 
 #[tauri::command]
 async fn open_panel(app: AppHandle, agent: Option<String>, widget: Option<String>) {
-    #[cfg(any(windows, feature = "lint-win"))]
     link::end_peek(); // a click on a ring while DeskD looks: from now on it is the user's panel
     let key = widget.as_ref().map(|w| format!("w:{w}")).or_else(|| agent.clone());
     // Clicking the ring while the panel is open closes it. The click first blurs the
@@ -748,10 +749,7 @@ async fn panel_resize(app: AppHandle, width: f64, height: f64) {
 /// Where the panel's close button is inside its window (logical px), for DeskD (see link.rs).
 #[tauri::command]
 fn panel_close_button(button: Option<[f64; 4]>) {
-    #[cfg(any(windows, feature = "lint-win"))]
     link::set_close(button);
-    #[cfg(not(any(windows, feature = "lint-win")))]
-    let _ = button;
 }
 
 #[tauri::command]
@@ -841,7 +839,6 @@ fn quit(app: AppHandle) {
 
 fn quit_app(app: AppHandle) {
     app.state::<AppState>().inner.lock().unwrap().quitting = true;
-    #[cfg(any(windows, feature = "lint-win"))]
     dwbar_core::link::remove();
     log::write("app", "quit");
     app.exit(0);
@@ -886,12 +883,10 @@ fn sync_autostart(app: &AppHandle, on: bool) {
 // ───────────────────────── main ─────────────────────────
 
 fn second_launch(app: &AppHandle, args: &[String]) {
-    #[cfg(any(windows, feature = "lint-win"))]
     if args.iter().any(|a| a.starts_with(dwbar_core::link::PEEK_URL)) {
         link::peek(app);
         return;
     }
-    let _ = args;
     open_settings(app, None);
 }
 
@@ -903,7 +898,7 @@ fn main() {
 
     let app = tauri::Builder::default()
         // Must be first: a second launch just opens the settings of the running one.
-        // DeskD asking for a look (`dwbar://peek`) also arrives as a second launch.
+        // On Windows DeskD asking for a look (`dwbar://peek`) also arrives as a second launch.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| second_launch(app, &args)))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Pending::default())
@@ -986,7 +981,6 @@ fn main() {
             start_quota_thread(&handle);
             start_battery_thread(&handle);
             pods::start(&handle);
-            #[cfg(any(windows, feature = "lint-win"))]
             link::start(&handle);
             updates::start(&handle);
             let autostart = handle.state::<AppState>().inner.lock().unwrap().config.autostart;
@@ -997,6 +991,14 @@ fn main() {
         .expect("failed to build DW Bar");
 
     app.run(|app, event| {
+        // macOS hands `dwbar://peek` (Info.plist) to the running app.
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { urls } = &event {
+            if urls.iter().any(|u| u.as_str().starts_with(dwbar_core::link::PEEK_URL)) {
+                let app = app.clone();
+                off_ui_thread(move || link::peek(&app));
+            }
+        }
         if let RunEvent::ExitRequested { code, api, .. } = event {
             // Closing the settings window, or Explorer taking the capsule down with it
             // on restart, must not quit the app. Only "結束 DW Bar" does.
