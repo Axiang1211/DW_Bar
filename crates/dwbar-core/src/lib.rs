@@ -46,7 +46,39 @@ pub fn data_dir() -> std::path::PathBuf {
     std::env::temp_dir().join("DWBar")
 }
 
+/// The user's own home. In the App Sandbox `HOME` is the app's private copy
+/// (`~/Library/Containers/<id>/Data`), so that tail is cut off.
+pub fn real_home() -> Option<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from)?;
+    Some(outside_container(&home))
+}
+
+fn outside_container(home: &std::path::Path) -> std::path::PathBuf {
+    let text = home.to_string_lossy();
+    match text.find("/Library/Containers/") {
+        Some(at) if at > 0 => std::path::PathBuf::from(&text[..at]),
+        _ => home.to_path_buf(),
+    }
+}
+
+/// Opens a web address another way than `/usr/bin/open`, which the App Sandbox may refuse.
+/// Set once at start by the Mac App Store version.
+pub static OPEN_URL: std::sync::OnceLock<fn(&str) -> bool> = std::sync::OnceLock::new();
+
 /// Seconds since the Unix epoch.
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::outside_container;
+    use std::path::Path;
+
+    #[test]
+    fn home_outside_the_sandbox() {
+        let real = Path::new("/Users/ann");
+        assert_eq!(outside_container(Path::new("/Users/ann/Library/Containers/app.dwbar.ios/Data")), real);
+        assert_eq!(outside_container(real), real);
+    }
 }

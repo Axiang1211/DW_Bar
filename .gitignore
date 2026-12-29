@@ -9,3 +9,6 @@ Thumbs.db
 *.key
 ios/DWBar.xcodeproj/
 ios/build/
+
+# Mac App Store profile (made by src-tauri/appstore/mas-profile.sh)
+*.provisionprofile

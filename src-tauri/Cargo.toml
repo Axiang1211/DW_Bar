@@ -7,6 +7,11 @@ description = "DW Bar – AI quota capsule for the Windows taskbar"
 default-run = "dw-bar"
 
 [features]
+default = ["updater"]
+# The site's version updates itself; the App Store updates the Mac App Store version.
+updater = ["dep:tauri-plugin-updater"]
+# The Mac App Store version (--no-default-features --features appstore), see appstore/README.md.
+appstore = ["dwbar-core/appstore", "dep:objc2", "dep:objc2-service-management", "objc2-app-kit/NSApplication", "objc2-app-kit/NSOpenPanel", "objc2-app-kit/NSPanel", "objc2-app-kit/NSSavePanel", "objc2-app-kit/NSWorkspace", "objc2-foundation/NSArray", "objc2-foundation/NSData", "objc2-foundation/NSError"]
 # Type-check the Windows-only code paths on another OS (cargo check only).
 lint-win = ["dwbar-core/lint-win"]
 
@@ -18,7 +23,7 @@ dwbar-core = { path = "../crates/dwbar-core" }
 tauri = { version = "2.12", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-single-instance = "2.5"
 tauri-plugin-autostart = "2.7"
-tauri-plugin-updater = "2"
+tauri-plugin-updater = { version = "2", optional = true }
 # iPhone widget sync uploads (same HTTP stack the updater already ships).
 reqwest = { version = "0.13", default-features = false }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
@@ -31,3 +36,6 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFCGTypes", "CFDictionary", "CFNumber", "CFString"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSString", "NSURL"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "objc2", "CGDirectDisplay", "CGError", "CGGeometry", "CGWindow"] }
+# Mac App Store version only (feature "appstore").
+objc2 = { version = "0.6", optional = true }
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"], optional = true }

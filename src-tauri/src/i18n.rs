@@ -21,6 +21,12 @@ pub fn tr(lang: &str, key: &'static str) -> &'static str {
             "Sign-in didn't finish. You can close this tab and try again in DW Bar.",
             "登录没有完成，可以关闭这个标签页，回到 DW Bar 再试一次。",
         ],
+        // Mac App Store version: the panel that asks for Antigravity's folder (sandbox.rs).
+        "DW Bar 只讀這個「daemon」資料夾裡的用量連線資訊。已經幫你選好，直接按「允許」。" => [
+            "DW Bar reads only this “daemon” folder, to ask Antigravity for your usage. It is already chosen: just press Allow.",
+            "DW Bar 只读取这个“daemon”文件夹里的用量连接信息。已经帮你选好，直接点“允许”。",
+        ],
+        "允許" => ["Allow", "允许"],
         "回報問題" => ["Report a problem", "反馈问题"],
         _ => return key,
     };

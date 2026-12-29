@@ -96,6 +96,10 @@ pub fn child_path(program: &Path) -> std::ffi::OsString {
 
 /// Resolve `command` (e.g. `"claude"`). `custom` is a file or a folder the user picked.
 pub fn find(command: &str, custom: Option<&str>) -> Option<PathBuf> {
+    // The App Sandbox lets neither DW Bar nor a program it starts reach the CLI or its sign-in.
+    if cfg!(feature = "appstore") {
+        return None;
+    }
     if let Some(custom) = custom.map(str::trim).filter(|s| !s.is_empty()) {
         let p = Path::new(custom);
         if p.is_file() {

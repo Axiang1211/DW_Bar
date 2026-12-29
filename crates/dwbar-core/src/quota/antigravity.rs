@@ -141,7 +141,8 @@ pub fn read() -> Reading {
     }
     #[cfg(not(windows))]
     {
-        let mut r = Reading::failed("antigravity", NAME, "打開 Antigravity 後就會顯示用量");
+        let why = if needs_permission() { NOT_ALLOWED } else { "打開 Antigravity 後就會顯示用量" };
+        let mut r = Reading::failed("antigravity", NAME, why);
         r.source = Some("app".into());
         r
     }
@@ -166,12 +167,42 @@ pub fn parse_hub(text: &str) -> Option<(Option<u16>, String)> {
     Some((port("httpPort").or_else(|| port("http_port")), token))
 }
 
+/// Mac App Store version: the folder of hub files the user let DW Bar read. The App Sandbox
+/// keeps everything in the home folder closed until the user picks it once.
+static ALLOWED: std::sync::RwLock<Option<std::path::PathBuf>> = std::sync::RwLock::new(None);
+
+pub const NOT_ALLOWED: &str = "要先允許 DW Bar 讀取 Antigravity 的用量（設定 → AI 帳號）";
+
+pub fn allow(folder: Option<std::path::PathBuf>) {
+    *ALLOWED.write().unwrap_or_else(|e| e.into_inner()) = folder;
+}
+
+/// The user still has to let DW Bar read the folder.
+pub fn needs_permission() -> bool {
+    cfg!(feature = "appstore") && ALLOWED.read().unwrap_or_else(|e| e.into_inner()).is_none()
+}
+
+/// Where Antigravity announces itself.
+pub fn hub_dir() -> Option<std::path::PathBuf> {
+    if cfg!(feature = "appstore") {
+        if let Some(dir) = ALLOWED.read().unwrap_or_else(|e| e.into_inner()).clone() {
+            return Some(dir);
+        }
+    }
+    let home = std::env::var_os("USERPROFILE").map(std::path::PathBuf::from).or_else(crate::real_home)?;
+    Some(home.join(".gemini").join("antigravity").join("daemon"))
+}
+
+/// The folder of hub files for what the user picked: the folder itself, or one or two levels
+/// above it (`antigravity`, `.gemini`). `None` when it is some other folder.
+pub fn hub_dir_in(picked: &std::path::Path) -> Option<std::path::PathBuf> {
+    let is_hub_dir = |p: &std::path::Path| p.ends_with("antigravity/daemon");
+    [picked.to_path_buf(), picked.join("daemon"), picked.join("antigravity").join("daemon")].into_iter().find(|p| is_hub_dir(p) && p.is_dir())
+}
+
 /// Hub files, newest first (stale ones from earlier launches simply refuse the connection).
 fn hub_files() -> Vec<Hub> {
-    let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) else {
-        return Vec::new();
-    };
-    let dir = std::path::PathBuf::from(home).join(".gemini").join("antigravity").join("daemon");
+    let Some(dir) = hub_dir() else { return Vec::new() };
     let Ok(entries) = std::fs::read_dir(&dir) else {
         return Vec::new();
     };
@@ -456,6 +487,18 @@ pub fn parse(v: &Value) -> Reading {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn picked_folder() {
+        let root = std::env::temp_dir().join(format!("dwbar-hub-dir-{}", std::process::id()));
+        let hubs = root.join(".gemini").join("antigravity").join("daemon");
+        std::fs::create_dir_all(&hubs).unwrap();
+        for picked in [&hubs, &root.join(".gemini/antigravity"), &root.join(".gemini")] {
+            assert_eq!(hub_dir_in(picked).as_ref(), Some(&hubs));
+        }
+        assert_eq!(hub_dir_in(&root), None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
     use serde_json::json;
 
     #[test]

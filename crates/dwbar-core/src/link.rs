@@ -161,7 +161,7 @@ fn summary(q: &Reading, now: i64) -> Option<Ai> {
 }
 
 fn dir() -> Option<PathBuf> {
-    let home = PathBuf::from(std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?);
+    let home = if cfg!(windows) { PathBuf::from(std::env::var_os("USERPROFILE")?) } else { crate::real_home()? };
     Some(if cfg!(target_os = "macos") {
         home.join("Library/Group Containers").join(GROUP).join("apps")
     } else {

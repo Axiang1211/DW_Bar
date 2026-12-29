@@ -8,6 +8,8 @@ description = "DW Bar core: taskbar placement, fullscreen detection, AI quota re
 [features]
 # Type-check the Win32 code on a non-Windows machine (cargo check only, never links).
 lint-win = []
+# The Mac App Store version: it runs in the App Sandbox (src-tauri/appstore/README.md).
+appstore = []
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

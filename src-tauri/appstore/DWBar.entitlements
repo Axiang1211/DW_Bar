@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Mac App Store version only; the site's DMG uses macos/DWBar.entitlements and no sandbox.
+     network.client: usage pages, the DW Bar account, Antigravity on 127.0.0.1
+     network.server: the browser coming back to 127.0.0.1 after signing in to the DW Bar account
+     files.user-selected.read-only + bookmarks.app-scope: Antigravity's folder, picked once by the user (src/sandbox.rs)
+     application-groups: the folder shared with DeskD and CopyC (crates/dwbar-core/src/link.rs) -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <key>com.apple.security.network.client</key>
+  <true/>
+  <key>com.apple.security.network.server</key>
+  <true/>
+  <key>com.apple.security.files.user-selected.read-only</key>
+  <true/>
+  <key>com.apple.security.files.bookmarks.app-scope</key>
+  <true/>
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>F3GFHJP3CN.top.dreamsworld.link</string>
+  </array>
+  <key>com.apple.application-identifier</key>
+  <string>F3GFHJP3CN.app.dwbar.ios</string>
+  <key>com.apple.developer.team-identifier</key>
+  <string>F3GFHJP3CN</string>
+</dict>
+</plist>

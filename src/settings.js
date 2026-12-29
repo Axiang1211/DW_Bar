@@ -141,6 +141,10 @@ function bindControls() {
       toast(t("請在跳出的視窗中登入"));
       return;
     }
+    if (e.target.closest("[data-allow]")) {
+      invoke("allow_antigravity").then((ok) => ok && toast(t("已允許，正在讀取…")), (err) => toast(tb(String(err))));
+      return;
+    }
     if (e.target.closest("[data-refresh]")) {
       invoke("refresh_quotas");
       toast(t("正在重新偵測…"));
@@ -277,7 +281,9 @@ function renderUpdate() {
   $("#updateSwitch").hidden = !state.updater;
   $("#updateDesc").textContent = state.updater
     ? t("有新版本時，開啟 DW Bar 就會自動下載並安裝。")
-    : state.platform === "windows"
+    : state.appstore
+      ? t("Mac App Store 版會由 App Store 自動更新。")
+      : state.platform === "windows"
       ? t("Microsoft Store 版會由商店自動更新。")
       : t("這個版本不支援自動更新。");
   const text = {
@@ -468,12 +474,14 @@ function renderAgents() {
     $('input[type="checkbox"]', row).checked = c.enabled;
     const path = $(".path", row);
     if (document.activeElement !== path) path.value = c.custom_path || "";
+    // The Mac App Store version can't run other apps' command-line tools.
+    $("details", row).hidden = !a.cli || state.appstore;
     const acct = $(".acct", row);
     if (a.local) {
       acct.innerHTML = q?.ok
         ? `<i class="dot ok"></i>${q.device ? escapeHtml(fromText(q)) : t("正在讀取 Antigravity")}${q.account ? `（${escapeHtml(q.account)}）` : ""}`
-        : `<i class="dot"></i>${escapeHtml(t(a.site))}`;
-      $(".link-btn", row).innerHTML = "";
+        : `<i class="dot"></i>${escapeHtml(state.antigravity_locked ? t("按「允許讀取」一次，之後打開 Antigravity 時就會自動讀取，不需要登入") : t(a.site))}`;
+      $(".link-btn", row).innerHTML = state.antigravity_locked && !q?.ok ? `<button class="btn primary" data-allow="${id}">${t("允許讀取")}</button>` : "";
     } else if (c.connected) {
       acct.innerHTML = `<i class="dot ok"></i>${escapeHtml(t("已連結 {account}", { account: t(a.account) }))}${q?.account ? `（${escapeHtml(q.account)}）` : ""}`;
       $(".link-btn", row).innerHTML = `<button class="btn" data-disconnect="${id}">${t("中斷連結")}</button>`;
@@ -678,8 +686,10 @@ function renderAll() {
   if (!onWindows()) {
     $("#posHint").textContent = t("九宮格八向定位：中間是 Dock 上方，其他位置會變成懸浮膠囊。");
     $("#themeHint").textContent = t("跟隨系統會依 macOS 的深色／淺色模式切換。");
+    $("#autostartNote").textContent = t("macOS 還沒允許。到「系統設定 → 一般 → 登入項目」把 DW Bar 打開，登入後就會自動啟動。");
     $("#quitDesc").textContent = t("關閉膠囊與背景更新。之後可從「應用程式」檔案夾或 Launchpad 再開啟。");
   }
+  if (state.appstore) $("#refreshHint").textContent = t("多久向各家讀一次用量。");
   applyTheme(config.theme);
   applyIconStyle(config.icon_style);
   const bat = config.gauge_style === "battery";

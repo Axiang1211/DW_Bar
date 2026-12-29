@@ -11,7 +11,10 @@ mod mac;
 mod platform;
 mod pods;
 mod report;
+#[cfg(all(target_os = "macos", feature = "appstore"))]
+mod sandbox;
 mod state;
+#[cfg_attr(not(feature = "updater"), path = "updates_off.rs")]
 mod updates;
 mod widgets;
 
@@ -23,8 +26,9 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
+#[cfg(not(feature = "appstore"))]
 use tauri_plugin_autostart::MacosLauncher;
-#[cfg(not(any(windows, feature = "lint-win")))]
+#[cfg(not(any(windows, feature = "lint-win", feature = "appstore")))]
 use tauri_plugin_autostart::ManagerExt;
 
 pub const CAPSULE: &str = "capsule";
@@ -549,8 +553,13 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
     to_save.save().map_err(|e| format!("無法儲存設定：{e}"))?;
     if let Some(on) = autostart {
         set_autostart(&app, on);
-        // Turning it on from here also clears a Task Manager "disabled" mark.
-        app.state::<AppState>().inner.lock().unwrap().autostart_blocked = false;
+        // Turning it on from here also clears a Task Manager "disabled" mark; a Mac's login
+        // item can still wait for the user's OK in System Settings.
+        #[cfg(all(target_os = "macos", feature = "appstore"))]
+        let blocked = on && sandbox::login_item_blocked();
+        #[cfg(not(all(target_os = "macos", feature = "appstore")))]
+        let blocked = false;
+        app.state::<AppState>().inner.lock().unwrap().autostart_blocked = blocked;
     }
     platform::apply(&app);
     if agents_changed {
@@ -825,6 +834,32 @@ async fn disconnect_account(app: AppHandle, agent: String) {
     broadcast(&app);
 }
 
+/// Mac App Store version: the user lets DW Bar read Antigravity's folder (see sandbox.rs).
+/// `Ok(false)` when they cancel.
+#[tauri::command]
+async fn allow_antigravity(app: AppHandle) -> Result<bool, String> {
+    #[cfg(all(target_os = "macos", feature = "appstore"))]
+    {
+        let lang = app.state::<AppState>().inner.lock().unwrap().ui_lang.clone();
+        let (tx, rx) = mpsc::channel();
+        app.run_on_main_thread(move || {
+            let _ = tx.send(sandbox::ask_for_folder(&lang));
+        })
+        .map_err(|e| e.to_string())?;
+        let allowed = tauri::async_runtime::spawn_blocking(move || rx.recv()).await.ok().and_then(Result::ok).unwrap_or(Ok(false))?;
+        if allowed {
+            request_refresh(&app);
+            broadcast(&app);
+        }
+        Ok(allowed)
+    }
+    #[cfg(not(all(target_os = "macos", feature = "appstore")))]
+    {
+        let _ = app;
+        Ok(false)
+    }
+}
+
 #[tauri::command]
 async fn clear_accounts(app: AppHandle) {
     accounts::clear_sessions(&app);
@@ -854,7 +889,12 @@ fn set_autostart(app: &AppHandle, on: bool) {
             log::write("app", &format!("autostart: {e}"));
         }
     }
-    #[cfg(not(any(windows, feature = "lint-win")))]
+    #[cfg(all(target_os = "macos", feature = "appstore"))]
+    {
+        let _ = app;
+        sandbox::set_login_item(on);
+    }
+    #[cfg(not(any(windows, feature = "lint-win", feature = "appstore")))]
     {
         let launcher = app.autolaunch();
         let result = if on { launcher.enable() } else { launcher.disable() };
@@ -871,7 +911,16 @@ fn sync_autostart(app: &AppHandle, on: bool) {
         let blocked = dwbar_core::win::autostart::sync(on);
         app.state::<AppState>().inner.lock().unwrap().autostart_blocked = blocked;
     }
-    #[cfg(not(any(windows, feature = "lint-win")))]
+    #[cfg(all(target_os = "macos", feature = "appstore"))]
+    {
+        // Switched off in System Settings: leave it, and say so on the settings page.
+        let blocked = sandbox::login_item_blocked();
+        if !(on && blocked) && sandbox::login_item_on() != on {
+            set_autostart(app, on);
+        }
+        app.state::<AppState>().inner.lock().unwrap().autostart_blocked = on && blocked;
+    }
+    #[cfg(not(any(windows, feature = "lint-win", feature = "appstore")))]
     {
         let launcher = app.autolaunch();
         if launcher.is_enabled().unwrap_or(false) != on {
@@ -882,6 +931,7 @@ fn sync_autostart(app: &AppHandle, on: bool) {
 
 // ───────────────────────── main ─────────────────────────
 
+#[cfg(not(feature = "appstore"))]
 fn second_launch(app: &AppHandle, args: &[String]) {
     if args.iter().any(|a| a.starts_with(dwbar_core::link::PEEK_URL)) {
         link::peek(app);
@@ -894,15 +944,23 @@ fn main() {
     report::install_panic_hook();
     let at_login = std::env::args().any(|a| a == dwbar_core::startup::ARG);
     log::write("app", &format!("DW Bar {} starting{}", env!("CARGO_PKG_VERSION"), if at_login { " (at login)" } else { "" }));
+    #[cfg(all(target_os = "macos", feature = "appstore"))]
+    sandbox::init();
     let config = Config::load();
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Not in the Mac App Store version: macOS itself keeps one copy running, the login item is
+    // the system's, and the App Store updates it.
+    #[cfg(not(feature = "appstore"))]
+    let builder = builder
         // Must be first: a second launch just opens the settings of the running one.
         // On Windows DeskD asking for a look (`dwbar://peek`) also arrives as a second launch.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| second_launch(app, &args)))
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![dwbar_core::startup::ARG])));
+    #[cfg(feature = "updater")]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let app = builder
         .manage(updates::Pending::default())
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![dwbar_core::startup::ARG])))
         .manage(AppState::new(config))
         .invoke_handler(tauri::generate_handler![
             get_state,
@@ -929,6 +987,7 @@ fn main() {
             read_log,
             connect_account,
             disconnect_account,
+            allow_antigravity,
             set_widgets,
             show_tip,
             tip_resize,
@@ -998,6 +1057,11 @@ fn main() {
                 let app = app.clone();
                 off_ui_thread(move || link::peek(&app));
             }
+        }
+        // Opened again while it runs: show the settings, or it would look as if nothing happened.
+        #[cfg(all(target_os = "macos", feature = "appstore"))]
+        if let RunEvent::Reopen { .. } = &event {
+            open_settings(app, None);
         }
         if let RunEvent::ExitRequested { code, api, .. } = event {
             // Closing the settings window, or Explorer taking the capsule down with it

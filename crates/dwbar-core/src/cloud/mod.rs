@@ -136,6 +136,9 @@ pub fn open_url(url: &str) -> bool {
     }
     #[cfg(target_os = "macos")]
     {
+        if let Some(open) = crate::OPEN_URL.get() {
+            return open(url);
+        }
         std::process::Command::new("/usr/bin/open").arg(url).spawn().is_ok()
     }
     #[cfg(not(any(windows, target_os = "macos")))]

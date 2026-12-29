@@ -99,6 +99,10 @@ pub struct Snapshot {
     pub version: &'static str,
     /// "windows" / "macos" / "linux": the pages hide options that don't apply.
     pub platform: &'static str,
+    /// The Mac App Store version: the App Store updates it, and it can't reach other apps' tools.
+    pub appstore: bool,
+    /// It still needs the user's OK to read Antigravity's folder.
+    pub antigravity_locked: bool,
     pub log_path: String,
     pub config_path: String,
     pub autostart_blocked: bool,
@@ -140,6 +144,8 @@ impl Inner {
             placement: self.placement.clone(),
             version: env!("CARGO_PKG_VERSION"),
             platform: std::env::consts::OS,
+            appstore: cfg!(feature = "appstore"),
+            antigravity_locked: dwbar_core::quota::antigravity::needs_permission(),
             log_path: dwbar_core::log::path().display().to_string(),
             config_path: Config::path().display().to_string(),
             autostart_blocked: self.autostart_blocked && self.config.autostart,

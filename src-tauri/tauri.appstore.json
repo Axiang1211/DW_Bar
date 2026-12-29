@@ -1,0 +1,14 @@
+{
+  "identifier": "app.dwbar.ios",
+  "plugins": { "updater": null },
+  "bundle": {
+    "targets": ["app"],
+    "createUpdaterArtifacts": false,
+    "copyright": "© 2026 Dreamsworld",
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "entitlements": "appstore/DWBar.entitlements",
+      "files": { "embedded.provisionprofile": "appstore/embedded.provisionprofile" }
+    }
+  }
+}
