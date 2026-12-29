@@ -125,9 +125,16 @@ pub struct Snapshot {
 
 impl Inner {
     pub fn snapshot(&self) -> Snapshot {
+        use dwbar_core::cloud::merge;
+        let (id, account) = (&self.cloud.device_id, &self.cloud.account_id);
+        let mut remote = match (&self.remote, self.cloud.signed_in) {
+            (Some((state, at)), true) => merge::view(Some(state), *at, id, account, &self.quotas, dwbar_core::now()),
+            _ => Default::default(),
+        };
+        let quotas = merge::stand_in(&self.quotas, &mut remote, account);
         Snapshot {
             config: self.config.clone(),
-            quotas: self.quotas.clone(),
+            quotas,
             refreshing: self.refreshing,
             fullscreen: self.fullscreen,
             placement: self.placement.clone(),
@@ -143,17 +150,7 @@ impl Inner {
             battery: self.battery,
             devices: self.devices.clone(),
             cloud: self.cloud.clone(),
-            remote: match (&self.remote, self.cloud.signed_in) {
-                (Some((state, at)), true) => dwbar_core::cloud::merge::view(
-                    Some(state),
-                    *at,
-                    &self.cloud.device_id,
-                    &self.cloud.account_id,
-                    &self.quotas,
-                    dwbar_core::now(),
-                ),
-                _ => Default::default(),
-            },
+            remote,
             device_name: dwbar_core::cloud::device_name(),
             widgets: self.widgets.clone(),
             pomodoro: self.pomodoro.clone(),

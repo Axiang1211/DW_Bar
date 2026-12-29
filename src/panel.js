@@ -1,4 +1,4 @@
-import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile, windowLabel, agoText, batteryLevel } from "./common.js";
+import { $, invoke, listen, shortWin, longWin, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS, t, tb, setLang, localizePage, locale, gauge, quotaBars, bigNumber, aiTile, windowLabel, agoText, fromText, batteryLevel } from "./common.js";
 import { applyMaterial } from "./material.js";
 import { GLYPHS } from "./bar.js";
 import { cardHTML, findWidget, codeOf, copyCodeImage, widgetName } from "./widgets.js";
@@ -47,9 +47,8 @@ function card(q) {
     const act = a.local ? `<div class="mc-act"><button class="btn" data-refresh>${t("重新偵測")}</button></div>` : `<div class="mc-act"><button class="btn" data-connect="${q.agent}">${q.connected ? t("重新登入") : t("連結帳號")}</button></div>`;
     body = `<div class="mc-note">${esc(tb(q.notice) || t("沒有資料"))}</div>${act}`;
   }
-  const from = q.remote
-    ? `<div class="mc-from">${esc(t("來自 {device}", { device: (q.sources || []).join(t("、")) }))} · ${esc(agoText(q.updated))}</div>`
-    : "";
+  const where = fromText(q);
+  const from = where ? `<div class="mc-from">${esc(where)}</div>` : "";
   return `<article class="mc${q.agent === focusAgent && !q.remote ? " focus" : ""}${q.remote ? " remote" : ""}">
     <div class="mc-top">${aiTile(q.agent)}<span class="mc-name">${esc(q.name)}</span>${q.plan ? `<span class="chip">${esc(q.plan)}</span>` : ""}<span class="grow"></span>${num}</div>
     ${from}${body}</article>`;

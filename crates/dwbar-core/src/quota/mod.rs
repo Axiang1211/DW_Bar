@@ -72,6 +72,9 @@ pub struct Reading {
     pub notice: Option<String>,
     /// Unix seconds of this reading.
     pub updated: i64,
+    /// Read by another computer of the DW Bar account (its name), where the app is open.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
 }
 
 impl Reading {
@@ -91,6 +94,7 @@ impl Reading {
             windows: Vec::new(),
             notice: None,
             updated: crate::now(),
+            device: None,
         }
     }
     pub fn failed(agent: &str, name: &str, notice: impl Into<String>) -> Self {

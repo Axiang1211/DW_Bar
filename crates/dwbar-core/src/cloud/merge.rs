@@ -4,7 +4,7 @@
 //! `updated` wins; `sources` are the devices that reported it).
 use super::api::{AgentV2, BatteryV2, BluetoothV2, RemoteDevice, StateResponse};
 use super::snapshot::account_hash;
-use crate::quota::Reading;
+use crate::quota::{Reading, Window};
 use serde::Serialize;
 
 /// A device counts as online when it uploaded within this long.
@@ -14,6 +14,10 @@ pub const ONLINE_SECS: i64 = 50 * 60;
 /// when an app may run in the background, often hours apart, so a phone can't send the
 /// computers' 30-minute heartbeat. Its Bluetooth devices still go by [`ONLINE_SECS`].
 pub const PHONE_BATTERY_SECS: i64 = 6 * 3600;
+
+/// AIs that can only be read on a computer where their own app is open, with nothing to sign
+/// in to here. Closed on this computer, another computer's numbers stand in (see [`stand_in`]).
+const ONLY_WHILE_OPEN: [&str; 1] = ["antigravity"];
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct RemoteWindow {
@@ -39,6 +43,10 @@ pub struct RemoteAgent {
     pub windows: Vec<RemoteWindow>,
     /// Names of the devices that reported it, newest first.
     pub sources: Vec<String>,
+    /// The device these numbers are from.
+    pub device: String,
+    /// That device is online, so it would have said so if it could not read the AI any more.
+    pub live: bool,
     pub installed: bool,
     pub remote: bool,
 }
@@ -75,14 +83,22 @@ fn agent_order(agent: &str) -> usize {
     crate::config::AGENTS.iter().position(|a| *a == agent).unwrap_or(usize::MAX)
 }
 
+fn online(d: &RemoteDevice, server_now: i64) -> bool {
+    if d.updated > 0 {
+        server_now - d.updated <= ONLINE_SECS
+    } else {
+        d.online
+    }
+}
+
 /// Merge the agents of every device but `skip_id` (this computer).
-pub fn merge_agents(devices: &[RemoteDevice], skip_id: &str) -> Vec<RemoteAgent> {
-    // (entry, device name) of every agent reported elsewhere.
-    let mut all: Vec<(&AgentV2, &str)> = Vec::new();
+pub fn merge_agents(devices: &[RemoteDevice], skip_id: &str, server_now: i64) -> Vec<RemoteAgent> {
+    // (entry, its device) of every agent reported elsewhere.
+    let mut all: Vec<(&AgentV2, &RemoteDevice)> = Vec::new();
     for d in devices.iter().filter(|d| d.id != skip_id) {
         for a in d.snapshot.iter().flat_map(|s| s.agents.iter()) {
             if !a.agent.is_empty() {
-                all.push((a, d.name.as_str()));
+                all.push((a, d));
             }
         }
     }
@@ -106,7 +122,7 @@ pub fn merge_agents(devices: &[RemoteDevice], skip_id: &str) -> Vec<RemoteAgent>
             (a.agent.clone(), None)
         }
     };
-    type Group<'a> = ((String, Option<String>), Vec<(&'a AgentV2, &'a str)>);
+    type Group<'a> = ((String, Option<String>), Vec<(&'a AgentV2, &'a RemoteDevice)>);
     let mut groups: Vec<Group> = Vec::new();
     for (a, dev) in &all {
         let k = key_of(a);
@@ -119,12 +135,14 @@ pub fn merge_agents(devices: &[RemoteDevice], skip_id: &str) -> Vec<RemoteAgent>
         .into_iter()
         .map(|((agent, hash), mut list)| {
             list.sort_by_key(|x| std::cmp::Reverse(x.0.updated));
-            // The newest good reading wins; a newer error only shows when nothing is good.
-            let best = list.iter().find(|(a, _)| a.ok).unwrap_or(&list[0]).0;
+            // The newest good reading wins, from a device that is online if there is one; a newer
+            // error only shows when nothing is good.
+            let good = |live: bool| list.iter().find(|(a, d)| a.ok && (!live || online(d, server_now)));
+            let (best, from) = *good(true).or_else(|| good(false)).unwrap_or(&list[0]);
             let mut sources: Vec<String> = Vec::new();
             for (_, dev) in &list {
-                if !sources.iter().any(|s| s == dev) {
-                    sources.push(dev.to_string());
+                if !sources.contains(&dev.name) {
+                    sources.push(dev.name.clone());
                 }
             }
             RemoteAgent {
@@ -147,6 +165,8 @@ pub fn merge_agents(devices: &[RemoteDevice], skip_id: &str) -> Vec<RemoteAgent>
                     })
                     .collect(),
                 sources,
+                device: from.name.clone(),
+                live: online(from, server_now),
                 installed: true,
                 remote: true,
             }
@@ -156,13 +176,63 @@ pub fn merge_agents(devices: &[RemoteDevice], skip_id: &str) -> Vec<RemoteAgent>
     out
 }
 
+/// The same AI with the same account (or either side doesn't know the account).
+fn same(l: &Reading, r: &RemoteAgent, account_id: &str) -> bool {
+    let mine = account_hash(account_id, l.account.as_deref());
+    l.agent == r.agent && (mine.is_none() || r.account_hash.is_none() || mine == r.account_hash)
+}
+
+/// This computer has numbers of its own to show rather than `r`'s. Not the last ones from
+/// before the app was closed (they are kept for a while, with a notice) when `r`'s are newer.
+fn has_own(l: &Reading, r: &RemoteAgent) -> bool {
+    let left_over = ONLY_WHILE_OPEN.contains(&l.agent.as_str()) && l.notice.is_some();
+    l.ok && !(left_over && r.live && r.updated > l.updated)
+}
+
 /// A remote entry is already on screen when this computer shows the same AI with the same
-/// account (or either side doesn't know the account).
+/// account. A reading that failed here hides only numbers that are old as well.
 fn covered(r: &RemoteAgent, local: &[Reading], account_id: &str) -> bool {
-    local.iter().filter(|l| l.installed && l.agent == r.agent).any(|l| {
-        let mine = account_hash(account_id, l.account.as_deref());
-        mine.is_none() || r.account_hash.is_none() || mine == r.account_hash
-    })
+    local.iter().any(|l| l.installed && same(l, r, account_id) && (has_own(l, r) || !r.live))
+}
+
+/// The readings as the pages show them: an AI that is closed on this computer but open on
+/// another one takes that computer's numbers (and leaves `view.agents`, so it is on screen
+/// once). For the screen only: what this computer uploads stays its own.
+pub fn stand_in(local: &[Reading], view: &mut RemoteView, account_id: &str) -> Vec<Reading> {
+    let mut shown = local.to_vec();
+    for l in shown.iter_mut().filter(|l| ONLY_WHILE_OPEN.contains(&l.agent.as_str())) {
+        let newest = (0..view.agents.len())
+            .filter(|&i| view.agents[i].live && same(l, &view.agents[i], account_id) && !has_own(l, &view.agents[i]))
+            .max_by_key(|&i| view.agents[i].updated);
+        if let Some(i) = newest {
+            let r = view.agents.remove(i);
+            *l = Reading {
+                name: r.name,
+                installed: true,
+                source: None,
+                ok: true,
+                plan: r.plan,
+                account: None,
+                balance: None,
+                windows: r
+                    .windows
+                    .into_iter()
+                    .map(|w| Window {
+                        period: super::snapshot::period_from(&w.period),
+                        label: w.label,
+                        used_percent: w.used_percent,
+                        resets_at: w.resets_at,
+                        group: w.group,
+                    })
+                    .collect(),
+                notice: None,
+                updated: r.updated,
+                device: Some(r.device),
+                ..l.clone()
+            };
+        }
+    }
+    shown
 }
 
 /// Everything the pages need from the last `/api/state`.
@@ -175,7 +245,7 @@ pub fn view(state: Option<&StateResponse>, fetched_at: i64, own_id: &str, accoun
         .iter()
         .map(|d| {
             let age = server_now - d.updated;
-            let online = if d.updated > 0 { age <= ONLINE_SECS } else { d.online };
+            let online = online(d, server_now);
             let phone = d.kind == "phone" || d.os == "ios";
             DeviceRow {
                 id: d.id.clone(),
@@ -193,7 +263,7 @@ pub fn view(state: Option<&StateResponse>, fetched_at: i64, own_id: &str, accoun
         })
         .collect();
     devices.sort_by(|a, b| b.this.cmp(&a.this).then(b.online.cmp(&a.online)).then(b.updated.cmp(&a.updated)));
-    let agents = merge_agents(&state.devices, own_id)
+    let agents = merge_agents(&state.devices, own_id, server_now)
         .into_iter()
         .filter(|a| a.ok && !a.windows.is_empty() && !covered(a, local, account_id))
         .collect();
@@ -204,6 +274,7 @@ pub fn view(state: Option<&StateResponse>, fetched_at: i64, own_id: &str, accoun
 mod tests {
     use super::*;
     use crate::cloud::api::{SnapshotV2, WindowV2};
+    use crate::quota::Period;
 
     fn agent(id: &str, hash: Option<&str>, updated: i64, used: f64, ok: bool) -> AgentV2 {
         AgentV2 {
@@ -237,7 +308,7 @@ mod tests {
             device("mac", "Mac mini", 90, vec![agent("claude", Some("h1"), 90, 10.0, true), agent("codex", None, 90, 5.0, true)]),
             device("air", "MacBook Air", 95, vec![agent("claude", Some("h1"), 95, 20.0, true), agent("claude", Some("h2"), 80, 50.0, true)]),
         ];
-        let m = merge_agents(&devices, "me");
+        let m = merge_agents(&devices, "me", 100);
         assert_eq!(m.len(), 3);
         let c1 = m.iter().find(|a| a.account_hash.as_deref() == Some("h1")).unwrap();
         assert_eq!(c1.windows[0].used_percent, 20.0, "newest of the other devices");
@@ -254,7 +325,7 @@ mod tests {
             device("a", "A", 90, vec![agent("claude", Some("h1"), 90, 10.0, true)]),
             device("b", "B", 95, vec![agent("claude", None, 95, 30.0, true)]),
         ];
-        let m = merge_agents(&devices, "me");
+        let m = merge_agents(&devices, "me", 100);
         assert_eq!(m.len(), 1);
         assert_eq!(m[0].windows[0].used_percent, 30.0);
         assert_eq!(m[0].sources, vec!["B", "A"]);
@@ -263,7 +334,7 @@ mod tests {
             device("a", "A", 90, vec![agent("claude", Some("h1"), 90, 10.0, true), agent("claude", Some("h2"), 90, 10.0, true)]),
             device("b", "B", 95, vec![agent("claude", None, 95, 30.0, true)]),
         ];
-        assert_eq!(merge_agents(&devices, "me").len(), 3);
+        assert_eq!(merge_agents(&devices, "me", 100).len(), 3);
     }
 
     #[test]
@@ -272,7 +343,7 @@ mod tests {
             device("a", "A", 90, vec![agent("codex", None, 90, 40.0, true)]),
             device("b", "B", 99, vec![agent("codex", None, 99, 0.0, false)]),
         ];
-        let m = merge_agents(&devices, "me");
+        let m = merge_agents(&devices, "me", 100);
         assert!(m[0].ok);
         assert_eq!(m[0].windows[0].used_percent, 40.0);
     }
@@ -336,5 +407,99 @@ mod tests {
         anon.ok = true;
         let v = view(Some(&state), 9_900, "me", acct, &[anon], 9_900);
         assert_eq!(v.agents.len(), 1);
+    }
+
+    fn antigravity(account: Option<&str>, ok: bool, updated: i64) -> Reading {
+        let mut r = Reading::empty("antigravity", "Antigravity");
+        r.account = account.map(str::to_owned);
+        r.ok = ok;
+        r.updated = updated;
+        if ok {
+            r.windows.push(Window { period: Period::FiveHour, label: "5 小時".into(), used_percent: 11.0, resets_at: None, group: None });
+        } else {
+            r.notice = Some("打開 Antigravity 後就會顯示用量".into());
+        }
+        r
+    }
+
+    /// What the pages get: (used %, device) of this computer's Antigravity entry, and how many
+    /// more Antigravity cards there are.
+    fn screen(devices: Vec<RemoteDevice>, local: Reading) -> (Option<f64>, Option<String>, usize) {
+        let state = StateResponse { now: 10_000, devices };
+        let local = [local];
+        let mut v = view(Some(&state), 10_000, "me", "acc", &local, 10_000);
+        let shown = stand_in(&local, &mut v, "acc");
+        assert_eq!(shown.len(), 1);
+        let q = &shown[0];
+        assert_eq!(q.ok, !q.windows.is_empty());
+        (q.windows.first().map(|w| w.used_percent), q.device.clone(), v.agents.len())
+    }
+
+    #[test]
+    fn antigravity_open_on_either_computer_shows() {
+        let h = account_hash("acc", Some("me@x.com")).unwrap();
+        let mac = |updated: i64, ok: bool| vec![
+            device("me", "PC", 9_990, vec![]),
+            device("mac", "Mac mini", updated, vec![agent("antigravity", Some(&h), updated, 40.0, ok)]),
+        ];
+        let theirs = (Some(40.0), Some("Mac mini".to_string()), 0);
+        // Closed here, open there. Installed here or not makes no difference.
+        assert_eq!(screen(mac(9_900, true), antigravity(None, false, 9_990)), theirs);
+        let mut absent = antigravity(None, false, 9_990);
+        absent.installed = false;
+        assert_eq!(screen(mac(9_900, true), absent), theirs);
+        // Open on both, or only here: this computer's own numbers, once.
+        assert_eq!(screen(mac(9_995, true), antigravity(Some("me@x.com"), true, 9_990)), (Some(11.0), None, 0));
+        assert_eq!(screen(mac(9_995, true), antigravity(None, true, 9_990)), (Some(11.0), None, 0));
+        assert_eq!(screen(mac(9_995, false), antigravity(Some("me@x.com"), true, 9_990)), (Some(11.0), None, 0));
+        // Just closed here: the last numbers are kept with a notice, and give way to newer ones.
+        let mut kept = antigravity(Some("me@x.com"), true, 9_800);
+        kept.notice = Some("打開 Antigravity 後就會顯示用量".into());
+        assert_eq!(screen(mac(9_900, true), kept.clone()), theirs);
+        assert_eq!(screen(mac(9_700, true), kept), (Some(11.0), None, 0));
+    }
+
+    #[test]
+    fn antigravity_closed_on_both_shows_no_old_numbers() {
+        let nothing = (None, None, 0);
+        let closed = || antigravity(None, false, 9_990);
+        let mac = |updated: i64, ok: bool| vec![device("mac", "Mac mini", updated, vec![agent("antigravity", Some("h"), updated, 40.0, ok)])];
+        assert_eq!(screen(mac(9_900, false), closed()), nothing);
+        // The other computer is asleep or off: it can't say that the app is closed.
+        assert_eq!(screen(mac(10_000 - ONLINE_SECS - 1, true), closed()), nothing);
+        assert_eq!(screen(vec![], closed()), nothing);
+    }
+
+    #[test]
+    fn two_antigravity_accounts_stay_apart() {
+        let h1 = account_hash("acc", Some("me@x.com")).unwrap();
+        let h2 = account_hash("acc", Some("work@x.com")).unwrap();
+        let devices = || vec![
+            device("mac", "Mac mini", 9_900, vec![agent("antigravity", Some(&h1), 9_900, 40.0, true)]),
+            device("air", "MacBook Air", 9_950, vec![agent("antigravity", Some(&h2), 9_950, 70.0, true)]),
+        ];
+        // Closed here: the newest stands in, the other keeps its own card.
+        assert_eq!(screen(devices(), antigravity(None, false, 9_990)), (Some(70.0), Some("MacBook Air".into()), 1));
+        // Open here with one of them: only the other one is extra.
+        assert_eq!(screen(devices(), antigravity(Some("me@x.com"), true, 9_990)), (Some(11.0), None, 1));
+        // The numbers are named after the computer they are from, not one that failed later.
+        let devices = vec![
+            device("mac", "Mac mini", 9_900, vec![agent("antigravity", Some(&h1), 9_900, 40.0, true)]),
+            device("air", "MacBook Air", 9_950, vec![agent("antigravity", None, 9_950, 0.0, false)]),
+        ];
+        assert_eq!(screen(devices, antigravity(None, false, 9_990)), (Some(40.0), Some("Mac mini".into()), 0));
+    }
+
+    #[test]
+    fn a_failed_reading_here_does_not_hide_a_live_one() {
+        let mac = |updated: i64| StateResponse { now: 10_000, devices: vec![device("mac", "Mac mini", updated, vec![agent("claude", Some("h"), updated, 40.0, true)])] };
+        let local = [Reading::failed("claude", "Claude", "尚未連結帳號")];
+        let mut v = view(Some(&mac(9_900)), 10_000, "me", "acc", &local, 10_000);
+        assert_eq!(v.agents.len(), 1);
+        // Claude can be linked here, so its own card (with the button) stays as it is.
+        assert_eq!(stand_in(&local, &mut v, "acc"), local);
+        assert_eq!(v.agents.len(), 1);
+        let v = view(Some(&mac(10_000 - ONLINE_SECS - 1)), 10_000, "me", "acc", &local, 10_000);
+        assert!(v.agents.is_empty());
     }
 }

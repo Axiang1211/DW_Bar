@@ -1,7 +1,7 @@
 import {
   $, $$, invoke, listen, ringSVG, level, applyTheme, applyIconStyle, resetText, untilText, resetPassed, AGENTS,
   t, tb, setLang, localizePage, locale, batterySVG, gauge, quotaBars, bigNumber, aiTile, shortWin, longWin,
-  windowLabel, agoText,
+  windowLabel, agoText, fromText,
 } from "./common.js";
 import { LANGS } from "./i18n.js";
 import { KINDS, GRADIENTS, METALS, applyMaterial, osBlurs, prefersDark } from "./material.js";
@@ -392,10 +392,10 @@ function renderUsage() {
             : connectButton(q.agent);
         body = `<div class="notice">${escapeHtml(tb(q.notice) || t("沒有資料"))}</div><div class="acts">${cta}</div>`;
       }
-      const src = q.source === "account" ? t("帳號") : q.source === "cli" ? t("命令列") : "";
+      const src = q.source === "account" ? t("帳號") : q.source === "cli" ? t("命令列") : q.device ? q.device : "";
       const meta = [
         `<span>${t("餘額")} <b>${q.balance ? escapeHtml(tb(q.balance)) : "—"}</b></span>`,
-        src && `<span class="src">${t("來源")} ${src}</span>`,
+        src && `<span class="src">${t("來源")} ${escapeHtml(src)}</span>`,
       ].filter(Boolean).join("");
       return `<article class="card">
         <div class="card-head">${aiTile(q.agent)}
@@ -471,7 +471,7 @@ function renderAgents() {
     const acct = $(".acct", row);
     if (a.local) {
       acct.innerHTML = q?.ok
-        ? `<i class="dot ok"></i>${t("正在讀取 Antigravity")}${q.account ? `（${escapeHtml(q.account)}）` : ""}`
+        ? `<i class="dot ok"></i>${q.device ? escapeHtml(fromText(q)) : t("正在讀取 Antigravity")}${q.account ? `（${escapeHtml(q.account)}）` : ""}`
         : `<i class="dot"></i>${escapeHtml(t(a.site))}`;
       $(".link-btn", row).innerHTML = "";
     } else if (c.connected) {

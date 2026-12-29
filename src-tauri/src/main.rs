@@ -568,6 +568,7 @@ fn save_config(app: AppHandle, mut config: Config) -> Result<Snapshot, String> {
 #[tauri::command]
 async fn refresh_quotas(app: AppHandle) {
     request_refresh(&app);
+    cloud::panel_opened(&app); // and what the other computers read by now
 }
 
 // ───────────────────────── DW Bar account ─────────────────────────
