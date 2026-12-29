@@ -148,7 +148,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("my-claude");
         std::fs::write(&file, "").unwrap();
-        assert_eq!(find("claude", file.to_str()), Some(file));
+        // The Mac App Store version never runs another app's tool.
+        assert_eq!(find("claude", file.to_str()), (!cfg!(feature = "appstore")).then_some(file));
     }
 
     #[test]
