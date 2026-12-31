@@ -42,7 +42,7 @@
             <a class="btn ghost" href="#how">怎麼使用</a>
           </div>
           <p class="meta" id="version">推薦 · Microsoft Store · Windows 10／11（x64／ARM64）</p>
-          <p class="meta others" id="others">其他版本：<a href="/download/mac">macOS（.dmg）</a> · iPhone／iPad（即將推出）</p>
+          <p class="meta others" id="others">其他版本：<a href="/download/mac">macOS（.dmg）</a> · <a href="https://apps.apple.com/app/id6849523702">iPhone／iPad（App Store）</a></p>
         </div>
         <div class="hero-art">
           <img class="logo" src="/assets/logo-512.png" alt="DW Bar 標誌：AI 字樣下方一條額度用量條" width="320" height="320" />
@@ -111,7 +111,7 @@
               <li><b>Windows</b>：Windows 11，或 Windows 10 版本 1809 以上（x64 與 ARM64 皆支援；從 Microsoft Store 安裝，會自動更新）</li>
               <li>需要 Microsoft Edge WebView2（Windows 11 已內建；Windows 10 若沒有，可到 Microsoft 官網免費安裝）</li>
               <li><b>Mac</b>：macOS 11 Big Sur 以上，Apple 晶片（M 系列）與 Intel 都可以用同一個檔案；已用 Apple 開發者簽章並通過公證，可以直接打開</li>
-              <li><b>iPhone／iPad</b>：即將推出</li>
+              <li><b>iPhone／iPad</b>：iOS 17 或 iPadOS 17 以上，從 <a href="https://apps.apple.com/app/id6849523702">App Store</a> 安裝</li>
               <li>不到 30 MB 磁碟空間，不需要系統管理員權限</li>
             </ul>
           </div>
@@ -157,7 +157,7 @@
             <span data-label>免費下載 DW Bar</span>
           </a>
           <span class="meta" id="version2">推薦 · Microsoft Store · Windows 10／11（x64／ARM64）</span>
-          <span class="meta others" id="others2">其他版本：<a href="/download/mac">macOS（.dmg）</a> · iPhone／iPad（即將推出）</span>
+          <span class="meta others" id="others2">其他版本：<a href="/download/mac">macOS（.dmg）</a> · <a href="https://apps.apple.com/app/id6849523702">iPhone／iPad（App Store）</a></span>
         </div>
       </div>
     </section>
@@ -187,9 +187,9 @@
 
     // Pick the right download for this computer, and list the other versions.
     const STORE_URL = "https://apps.microsoft.com/detail/9PK1N7M4P647";
-    // iPhone／iPad: put the App Store (or public TestFlight) link here once it exists.
-    // While it's empty the page shows the iPhone version as coming soon, with no link.
-    const IOS_URL = "";
+    // iPhone／iPad: the App Store page (Apple ID 6849523702).
+    // If it's emptied the page shows the iPhone version as coming soon, with no link.
+    const IOS_URL = "https://apps.apple.com/app/id6849523702";
     const BUILDS = {
       store: {
         name: "Microsoft Store",
@@ -213,7 +213,7 @@
     const OTHERS = [
       ["store", "Windows（Microsoft Store）", STORE_URL],
       ["mac", "macOS（.dmg）", "/download/mac"],
-      ["ios", "iPhone／iPad", IOS_URL],
+      ["ios", IOS_URL ? "iPhone／iPad（App Store）" : "iPhone／iPad", IOS_URL],
     ];
     let pick = "store";
     let mobile = false;
